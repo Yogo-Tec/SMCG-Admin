@@ -1,0 +1,802 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Services - Sri Mahavishnu Colour Graphicz: Brand Identity, Commercial Printing, Packaging & Finishing">
+  <title>Services | Sri Mahavishnu Colour Graphicz</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Bootstrap 5 CSS & Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/pages.css">
+  <link rel="stylesheet" href="../css/responsive.css">
+</head>
+
+<body>
+  <!-- Global Interactive Dot-Grid Canvas Background (Covers entire Body / all sections) -->
+  <canvas id="globalDotGridCanvas"></canvas>
+
+  <header class="site-header" id="top">
+    <div class="site-container header-row">
+      <a class="brand" href="../index.html" aria-label="Sri Mahavishnu Colour Graphicz home">
+        <span class="brand-mark">
+          <img src="../assets/images/logo/colour-graphicz.png" alt="Sri Mahavishnu Colour Graphicz logo">
+        </span>
+        <span class="brand-copy">
+          <span>Sri Mahavishnu</span>
+          <strong>Colour Graphicz</strong>
+        </span>
+      </a>
+
+      <div class="navbar-capsule navbar navbar-expand-lg" aria-label="Primary navigation">
+        <div class="collapse navbar-collapse" id="siteNavigation">
+          <ul class="navbar-nav nav-links mx-auto">
+            <li class="nav-item"><a class="nav-link" href="../index.html">Home</a></li>
+            <li class="nav-item"><a class="nav-link" href="about.html">About</a></li>
+            <li class="nav-item"><a class="nav-link active" aria-current="page" href="services.html">Services</a></li>
+            <li class="nav-item"><a class="nav-link" href="all-categories.html">All Categories</a></li>
+            <li class="nav-item"><a class="nav-link" href="portfolio.html">Portfolio</a></li>
+            <li class="nav-item"><a class="nav-link" href="gallery.html">Gallery</a></li>
+            <li class="nav-item"><a class="nav-link" href="contact.html">Contact Us</a></li>
+          </ul>
+          <div class="d-flex align-items-center gap-2">
+            <a class="quote-button" href="quotation.html">Get a Free Quotation <i class="bi bi-arrow-up-right"></i></a>
+            <button type="button" class="nav-cart-btn" data-bs-toggle="offcanvas" data-bs-target="#smcgCartOffcanvas" aria-label="View Cart">
+              <i class="bi bi-bag-check-fill"></i>
+              <span>Cart</span>
+              <span class="nav-cart-badge" id="navCartBadge">0</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="utility-tray header-actions" aria-label="Controls">
+        <button class="mobile-menu-btn nav-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#siteNavigation" aria-controls="siteNavigation" aria-expanded="false" aria-label="Toggle navigation">
+          <i class="bi bi-list"></i>
+          <span class="menu-text">Menu</span>
+        </button>
+
+        <button class="theme-toggle" type="button" id="themeToggleBtn" aria-label="Toggle dark mode" title="Toggle dark mode">
+          <i class="bi bi-moon-stars-fill"></i>
+        </button>
+
+        <div class="flip-clock" aria-label="Current India time">
+          <span class="clock-zone">IST</span>
+          <div class="clock-digits" id="indiaClock">
+            <span class="clock-digit">0</span><span class="clock-digit">0</span><span class="clock-separator">:</span><span class="clock-digit">0</span><span class="clock-digit">0</span><span class="clock-separator">:</span><span class="clock-digit">0</span><span class="clock-digit">0</span>
+          </div>
+          <span class="clock-meridiem" id="clockMeridiem">AM</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- HERO BANNER: 3-Slide Auto-Scroll Services Showcase -->
+    <section class="svc-hero-slider" id="svcHeroSlider" aria-label="Services Hero Banner">
+      <div class="svc-slider-track" id="svcSliderTrack">
+
+        <!-- Slide 1: Premium Print Production -->
+        <div class="svc-slide svc-slide--1" role="group" aria-label="Slide 1 of 3">
+          <div class="svc-slide-bg"></div>
+          <div class="svc-slide-inner site-container">
+            <div class="svc-slide-content">
+              <span class="svc-slide-kicker">{ Sivakasi Press House }</span>
+              <h1 class="svc-slide-title">Premium Print<br><em>Production</em> at Scale</h1>
+              <p class="svc-slide-desc">6-colour offset, digital UV, and specialty finishing — delivering world-class print quality direct from our factory floor to your hands.</p>
+              <div class="svc-slide-actions">
+                <a href="all-categories.html" class="svc-btn-primary">Explore Catalogue <i class="bi bi-arrow-right"></i></a>
+                <a href="quotation.html" class="svc-btn-outline">Get Free Quote</a>
+              </div>
+              <div class="svc-slide-stats">
+                <div class="svc-stat"><span class="svc-stat-num">10K+</span><span class="svc-stat-label">Orders Delivered</span></div>
+                <div class="svc-stat"><span class="svc-stat-num">24 Hrs</span><span class="svc-stat-label">Fast Turnaround</span></div>
+                <div class="svc-stat"><span class="svc-stat-num">500+</span><span class="svc-stat-label">Happy Clients</span></div>
+              </div>
+            </div>
+            <div class="svc-slide-visual">
+              <div class="svc-visual-card svc-visual-card--main">
+                <i class="bi bi-printer-fill"></i>
+                <span>Offset Printing</span>
+              </div>
+              <div class="svc-visual-card svc-visual-card--accent">
+                <i class="bi bi-stars"></i>
+                <span>Special Finish</span>
+              </div>
+              <div class="svc-visual-card svc-visual-card--sm">
+                <i class="bi bi-patch-check-fill"></i>
+                <span>ISO Quality</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Slide 2: Packaging & Boxes -->
+        <div class="svc-slide svc-slide--2" role="group" aria-label="Slide 2 of 3">
+          <div class="svc-slide-bg"></div>
+          <div class="svc-slide-inner site-container">
+            <div class="svc-slide-content">
+              <span class="svc-slide-kicker">{ Packaging Experts }</span>
+              <h2 class="svc-slide-title">Custom Packaging<br><em>Boxes &amp; Cartons</em></h2>
+              <p class="svc-slide-desc">Rigid magnetic boxes, thermal soft-touch cartons, mono-carton auto-lock packaging — crafted to perfection for luxury brands and retail shelves.</p>
+              <div class="svc-slide-actions">
+                <a href="all-categories.html?category=packaging" class="svc-btn-primary">Shop Packaging <i class="bi bi-arrow-right"></i></a>
+                <a href="contact.html" class="svc-btn-outline">Talk to Us</a>
+              </div>
+              <div class="svc-slide-tags">
+                <span class="svc-tag"><i class="bi bi-box-seam-fill"></i> Mono Carton</span>
+                <span class="svc-tag"><i class="bi bi-box2-heart-fill"></i> Rigid Boxes</span>
+                <span class="svc-tag"><i class="bi bi-recycle"></i> Eco Friendly</span>
+                <span class="svc-tag"><i class="bi bi-diamond-fill"></i> Luxury Finish</span>
+              </div>
+            </div>
+            <div class="svc-slide-visual">
+              <div class="svc-visual-card svc-visual-card--main svc-visual-card--pkg">
+                <i class="bi bi-box-seam-fill"></i>
+                <span>Packaging</span>
+              </div>
+              <div class="svc-visual-card svc-visual-card--accent svc-visual-card--foil">
+                <i class="bi bi-fire"></i>
+                <span>Hot Foil</span>
+              </div>
+              <div class="svc-visual-card svc-visual-card--sm">
+                <i class="bi bi-layers-fill"></i>
+                <span>6 Layers</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Slide 3: Brand Identity & Design -->
+        <div class="svc-slide svc-slide--3" role="group" aria-label="Slide 3 of 3">
+          <div class="svc-slide-bg"></div>
+          <div class="svc-slide-inner site-container">
+            <div class="svc-slide-content">
+              <span class="svc-slide-kicker">{ Brand Studio }</span>
+              <h2 class="svc-slide-title">Brand Identity<br><em>Design &amp; Print</em></h2>
+              <p class="svc-slide-desc">Logo systems, business cards with gold foil, corporate stationery kits, and product catalogues that make your brand unforgettable.</p>
+              <div class="svc-slide-actions">
+                <a href="all-categories.html?category=business" class="svc-btn-primary">Brand Products <i class="bi bi-arrow-right"></i></a>
+                <a href="portfolio.html" class="svc-btn-outline">View Portfolio</a>
+              </div>
+              <div class="svc-slide-tags">
+                <span class="svc-tag"><i class="bi bi-vector-pen"></i> Logo Design</span>
+                <span class="svc-tag"><i class="bi bi-credit-card-2-front-fill"></i> Business Cards</span>
+                <span class="svc-tag"><i class="bi bi-journal-richtext"></i> Catalogues</span>
+                <span class="svc-tag"><i class="bi bi-palette-fill"></i> Brand Kit</span>
+              </div>
+            </div>
+            <div class="svc-slide-visual">
+              <div class="svc-visual-card svc-visual-card--main svc-visual-card--brand">
+                <i class="bi bi-vector-pen"></i>
+                <span>Brand Design</span>
+              </div>
+              <div class="svc-visual-card svc-visual-card--accent svc-visual-card--card">
+                <i class="bi bi-credit-card-2-front-fill"></i>
+                <span>Business Card</span>
+              </div>
+              <div class="svc-visual-card svc-visual-card--sm">
+                <i class="bi bi-palette-fill"></i>
+                <span>Full Kit</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- /.svc-slider-track -->
+
+      <!-- Dots Navigation -->
+      <div class="svc-dots" role="tablist" aria-label="Slide navigation">
+        <button class="svc-dot active" role="tab" aria-selected="true"  data-slide="0" aria-label="Go to slide 1"></button>
+        <button class="svc-dot"        role="tab" aria-selected="false" data-slide="1" aria-label="Go to slide 2"></button>
+        <button class="svc-dot"        role="tab" aria-selected="false" data-slide="2" aria-label="Go to slide 3"></button>
+      </div>
+
+      <!-- Prev / Next Arrows -->
+      <button class="svc-arrow svc-arrow--prev" id="svcPrev" aria-label="Previous slide"><i class="bi bi-chevron-left"></i></button>
+      <button class="svc-arrow svc-arrow--next" id="svcNext" aria-label="Next slide"><i class="bi bi-chevron-right"></i></button>
+
+      <!-- Progress bar -->
+      <div class="svc-progress-bar"><div class="svc-progress-fill" id="svcProgressFill"></div></div>
+    </section>
+
+    <!-- SECTION 1: Specialized Printing Services Grid (01 - 09) -->
+    <section class="py-4 capabilities-section">
+      <div class="site-container">
+        <div class="services-section-header">
+          <span class="services-kicker">{ Full Capabilities }</span>
+          <h2 class="services-sec-title">Our Specialized Printing Capabilities</h2>
+          <p class="services-sec-subtitle">Comprehensive print infrastructure in Sivakasi spanning pre-press, offset, digital, and custom post-press embellishments.</p>
+        </div>
+        <div class="service-grid">
+          <div class="service-card"><span class="service-num">01</span><h3>BRAND IDENTITY</h3><p>Logo design, visual identity systems, brand guidelines, and corporate stationery design.</p></div>
+          <div class="service-card"><span class="service-num">02</span><h3>COMMERCIAL PRINTING</h3><p>High-precision offset printing and digital print solutions for brochures, catalogues, and magazines.</p></div>
+          <div class="service-card"><span class="service-num">03</span><h3>PRODUCT PACKAGING</h3><p>Custom folding cartons, product boxes, retail packaging, and eco-friendly corrugated packaging.</p></div>
+          <div class="service-card"><span class="service-num">04</span><h3>LABELS &amp; STICKERS</h3><p>Custom die-cut stickers, roll labels, barcode labels, and metallic foil embellished labels.</p></div>
+          <div class="service-card"><span class="service-num">05</span><h3>CATALOGUES &amp; BROCHURES</h3><p>Multi-page catalogue layouts, saddle-stitched &amp; perfect-bound brochures for corporate marketing.</p></div>
+          <div class="service-card"><span class="service-num">06</span><h3>BOOKS &amp; PUBLISHING</h3><p>Hardcover, softcover, hardcover bookbinding, coffee table books, and editorial publishing.</p></div>
+          <div class="service-card"><span class="service-num">07</span><h3>LARGE FORMAT PRINT</h3><p>Vinyl banners, flex boards, outdoor signage, exhibition display stands, and wall graphics.</p></div>
+          <div class="service-card"><span class="service-num">08</span><h3>PROMO &amp; MERCHANDISE</h3><p>Custom corporate gifts, branded calendars, diaries, keychains, and promotional merchandise.</p></div>
+          <div class="service-card"><span class="service-num">09</span><h3>FINISHING &amp; SPECIAL EFFECTS</h3><p>Spot UV, foil stamping, embossing, debossing, matte/gloss lamination, and custom die-cutting.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: Best Selling Products (Hover Glass Shine & Add to Cart) -->
+    <section class="bestsellers-section pt-4 pb-5">
+      <div class="site-container">
+        <div class="services-section-header">
+          <span class="services-kicker">{ High-Demand Print }</span>
+          <h2 class="services-sec-title">Best Selling Products</h2>
+          <p class="services-sec-subtitle">
+            Direct from our Sivakasi manufacturing press. Factory-calibrated, high-volume favorites with fast dispatch and direct WhatsApp ordering.
+          </p>
+        </div>
+
+        <div class="bestsellers-grid">
+          <!-- Item 1: Custom Packaging Boxes -->
+          <div class="service-product-card">
+            <div class="service-product-thumb">
+              <img src="../assets/images/products/custom-boxes.jpg" alt="Custom Packaging Boxes" loading="lazy">
+              <span class="service-product-badge">Packaging</span>
+            </div>
+            <h3 class="service-product-title">Custom Packaging Boxes</h3>
+            <p class="service-product-desc">
+              Engineered mono carton packaging boxes with high-precision folding, auto-lock bases, and 6-color vivid offset printing.
+            </p>
+            <div class="service-product-bottom">
+              <div>
+                <span class="fs-5 fw-bold text-dark">₹3.50</span>
+                <span class="text-muted small">/ pc (500 pcs)</span>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm btn-add-to-cart px-3"
+                      data-id="PROD-01"
+                      data-title="Custom Packaging Boxes"
+                      data-price="3.50"
+                      data-img="../assets/images/products/custom-boxes.jpg"
+                      data-moq="500 pcs"
+                      data-unit="pc"
+                      data-category="packaging">
+                <i class="bi bi-cart-plus-fill"></i> Add to Cart
+              </button>
+            </div>
+          </div>
+
+          <!-- Item 2: Luxury Foil Business Cards -->
+          <div class="service-product-card">
+            <div class="service-product-thumb">
+              <img src="../assets/images/products/foil-business-cards.jpg" alt="Luxury Foil Business Cards" loading="lazy">
+              <span class="service-product-badge">Executive</span>
+            </div>
+            <h3 class="service-product-title">Luxury Foil Business Cards</h3>
+            <p class="service-product-desc">
+              400 GSM Cotton Velvet with hot gold foil stamping, gilded painted edges, and velvety soft-touch lamination.
+            </p>
+            <div class="service-product-bottom">
+              <div>
+                <span class="fs-5 fw-bold text-dark">₹499</span>
+                <span class="text-muted small">/ set (100 pcs)</span>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm btn-add-to-cart px-3"
+                      data-id="PROD-04"
+                      data-title="Luxury Foil Business Cards"
+                      data-price="499"
+                      data-img="../assets/images/products/foil-business-cards.jpg"
+                      data-moq="100 pcs"
+                      data-unit="set"
+                      data-category="business">
+                <i class="bi bi-cart-plus-fill"></i> Add to Cart
+              </button>
+            </div>
+          </div>
+
+          <!-- Item 3: Waterproof Roll Labels -->
+          <div class="service-product-card">
+            <div class="service-product-thumb">
+              <img src="../assets/images/agency_desk.png" alt="Waterproof Roll Labels" loading="lazy">
+              <span class="service-product-badge">Labels</span>
+            </div>
+            <h3 class="service-product-title">Waterproof Roll Labels</h3>
+            <p class="service-product-desc">
+              Continuously wound roll labels calibrated for automated packaging applicators, cosmetics, and food containers.
+            </p>
+            <div class="service-product-bottom">
+              <div>
+                <span class="fs-5 fw-bold text-dark">₹0.65</span>
+                <span class="text-muted small">/ label (1000 pcs)</span>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm btn-add-to-cart px-3"
+                      data-id="PROD-11"
+                      data-title="Waterproof Roll Labels"
+                      data-price="0.65"
+                      data-img="../assets/images/agency_desk.png"
+                      data-moq="1000 pcs"
+                      data-unit="label"
+                      data-category="stickers">
+                <i class="bi bi-cart-plus-fill"></i> Add to Cart
+              </button>
+            </div>
+          </div>
+
+          <!-- Item 4: Expo Roll-Up Banner Standee -->
+          <div class="service-product-card">
+            <div class="service-product-thumb">
+              <img src="../assets/images/products/expo-banner.jpg" alt="Expo Roll-Up Banner Standee" loading="lazy">
+              <span class="service-product-badge">Signage</span>
+            </div>
+            <h3 class="service-product-title">Expo Roll-Up Banner Standee</h3>
+            <p class="service-product-desc">
+              Heavy-duty retractable roll-up exhibition standee with aluminium foot stand, anti-curl canvas, and protective carry case.
+            </p>
+            <div class="service-product-bottom">
+              <div>
+                <span class="fs-5 fw-bold text-dark">₹1,450</span>
+                <span class="text-muted small">/ unit (1 pc)</span>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm btn-add-to-cart px-3"
+                      data-id="PROD-07"
+                      data-title="Expo Roll-Up Banner Standee"
+                      data-price="1450"
+                      data-img="../assets/images/products/expo-banner.jpg"
+                      data-moq="1 Unit"
+                      data-unit="unit"
+                      data-category="signage">
+                <i class="bi bi-cart-plus-fill"></i> Add to Cart
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: Modern Bento Grid Showcase Banner -->
+    <section class="bento-showcase-section py-5">
+      <div class="site-container">
+        <div class="services-section-header mb-4">
+          <span class="services-kicker">{ Live Infrastructure }</span>
+          <h2 class="services-sec-title">Our Production Ecosystem &amp; Facility</h2>
+          <p class="services-sec-subtitle">Experience high-speed precision manufacturing in Sivakasi — Heidelberg 6-color offset press runs, automated rigid box lines, and luxury foil relief.</p>
+        </div>
+
+        <div class="bento-grid-container">
+          <!-- TOP ROW (3 Columns: Tile 1, Tile 2, Tile 3) -->
+          
+          <!-- Tile 1: Media Player Card (Top-Left) -->
+          <div class="bento-card bento-media-card" style="background-image: linear-gradient(180deg, rgba(20,22,27,0.2) 0%, rgba(20,22,27,0.85) 100%), url('../assets/images/services/commercial.png');">
+            <button type="button" class="bento-play-btn" aria-label="Play Facility Video Tour">
+              <i class="bi bi-play-fill"></i>
+            </button>
+            <div class="bento-media-footer">
+              <div class="bento-media-title">6-Color Offset Press Run...</div>
+              <span class="bento-media-badge">04:20</span>
+            </div>
+          </div>
+
+          <!-- Tile 2: Pre-Press & CTP Dark Card (Top-Middle) -->
+          <div class="bento-card bento-dark-card bento-team-card">
+            <h3 class="bento-card-title">Pre-Press &amp; CTP</h3>
+            <div class="bento-skeleton-bars">
+              <div class="bento-bar-line bento-bar-1"><span>2400 DPI Thermal Laser</span></div>
+              <div class="bento-bar-line bento-bar-2"><span>Delta-E &lt; 1.5 Calibration</span></div>
+            </div>
+            <div class="bento-user-row">
+              <div class="bento-avatar-wrap">
+                <img src="../assets/images/logo/colour-graphicz.png" alt="Pre-Press Master" class="bento-avatar-img">
+              </div>
+              <div class="bento-user-info">
+                <span class="bento-user-name">Sivakasi Master Press</span>
+                <span class="bento-user-role">Pre-Press Automation</span>
+              </div>
+              <span class="bento-bookmark-icon"><i class="bi bi-bookmark-fill"></i></span>
+            </div>
+          </div>
+
+          <!-- Tile 3: City / Dispatch Metric Dark Card (Top-Right) -->
+          <div class="bento-card bento-dark-card bento-stat-card">
+            <div class="bento-stat-header">
+              <span class="bento-stat-city">Sivakasi Hub</span>
+              <button type="button" class="bento-dots-btn" aria-label="Options"><i class="bi bi-three-dots"></i></button>
+            </div>
+            <div class="bento-stat-badge-line">
+              <span class="bento-status-pill">Fast Dispatch 24/7</span>
+            </div>
+            <div class="bento-stat-main">
+              <div class="bento-stat-huge">24<span class="bento-stat-unit">h</span></div>
+              <div class="bento-stat-icon">
+                <i class="bi bi-sun-fill text-warning"></i>
+              </div>
+            </div>
+            <div class="bento-stat-sub">Same-Day Express Proofing</div>
+          </div>
+
+          <!-- BOTTOM ROW (Tile 4: 1 Col, Tile 5: 2 Col) -->
+
+          <!-- Tile 4: Vertical Product Showcase Card (Bottom-Left) -->
+          <div class="bento-card bento-vertical-card">
+            <div class="bento-vert-media" style="background-image: url('../assets/images/services/packaging.png');">
+              <button type="button" class="bento-heart-btn" aria-label="Save to Favorites">
+                <i class="bi bi-heart-fill"></i>
+              </button>
+              <div class="bento-carousel-dots">
+                <span class="active"></span>
+                <span></span>
+                <span></span>
+                <span></span>
+              </div>
+            </div>
+            <div class="bento-vert-footer">
+              <span class="bento-vert-title">Rigid Setup Box</span>
+              <span class="bento-vert-tag">Magnetic Closure</span>
+            </div>
+          </div>
+
+          <!-- Tile 5: Wide Panoramic Embellishments Card (Bottom-Right) -->
+          <div class="bento-card bento-wide-card" style="background-image: linear-gradient(90deg, rgba(20,22,27,0.92) 0%, rgba(20,22,27,0.7) 50%, rgba(20,22,27,0.2) 100%), url('../assets/images/products/foil-business-cards.jpg');">
+            <div class="bento-wide-top">
+              <span class="bento-category-pill">SPECIAL FINISHING</span>
+              <button type="button" class="bento-dots-btn bento-dots-btn-light" aria-label="Options"><i class="bi bi-three-dots"></i></button>
+            </div>
+            <div class="bento-wide-content">
+              <h3 class="bento-wide-title">Thermal Soft-Touch &amp; 3D Gold Foil</h3>
+              <a href="all-categories.html?category=business" class="bento-wide-link">
+                View Embellishments Range <i class="bi bi-arrow-right"></i>
+              </a>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4: { Complete Product Range } Our Manufactured Products -->
+    <section class="manufactured-products-section py-5">
+      <div class="site-container">
+        <div class="services-section-header text-center">
+          <span class="services-kicker">{ Complete Product Range }</span>
+          <h2 class="services-sec-title">Our Manufactured Products</h2>
+          <p class="services-sec-subtitle mx-auto" style="max-width: 760px;">
+            Manufactured in-house at our Sivakasi industrial printing press. Explore our signature product lines engineered with ISO precision, rapid dispatch, and direct order checkout.
+          </p>
+        </div>
+
+        <div class="manufactured-grid">
+          <!-- Card 1 -->
+          <div class="mfg-product-card">
+            <div class="mfg-card-thumb">
+              <img src="../assets/images/products/custom-boxes.jpg" alt="Folding Cartons & Packaging" loading="lazy">
+              <span class="mfg-tag">Packaging</span>
+            </div>
+            <div class="mfg-card-body">
+              <h3 class="mfg-card-title">Folding Cartons &amp; Product Boxes</h3>
+              <p class="mfg-card-desc">Engineered mono cartons, sleeve boxes, and corrugated dispatch shippers with auto-bottom lock.</p>
+              <div class="mfg-card-meta">
+                <span class="mfg-spec"><i class="bi bi-layers-fill"></i> 300–450 GSM</span>
+                <span class="mfg-price">From ₹3.50/pc</span>
+              </div>
+              <a href="all-categories.html?category=packaging" class="btn mfg-action-btn w-100">
+                <i class="bi bi-box-seam"></i> View Packaging Range
+              </a>
+            </div>
+          </div>
+
+          <!-- Card 2 -->
+          <div class="mfg-product-card">
+            <div class="mfg-card-thumb">
+              <img src="../assets/images/products/stickers-by-shape.jpg" alt="Die-Cut Stickers & Labels" loading="lazy">
+              <span class="mfg-tag">Stickers &amp; Labels</span>
+            </div>
+            <div class="mfg-card-body">
+              <h3 class="mfg-card-title">Precision Die-Cut &amp; Roll Labels</h3>
+              <p class="mfg-card-desc">Waterproof vinyl, clear PP, chrome metallic film, and machine applicator roll labels.</p>
+              <div class="mfg-card-meta">
+                <span class="mfg-spec"><i class="bi bi-droplet-half"></i> Waterproof Vinyl</span>
+                <span class="mfg-price">From ₹0.65/pc</span>
+              </div>
+              <a href="all-categories.html?category=stickers" class="btn mfg-action-btn w-100">
+                <i class="bi bi-tag-fill"></i> View Labels Range
+              </a>
+            </div>
+          </div>
+
+          <!-- Card 3 -->
+          <div class="mfg-product-card">
+            <div class="mfg-card-thumb">
+              <img src="../assets/images/products/foil-business-cards.jpg" alt="Luxury Business Cards" loading="lazy">
+              <span class="mfg-tag">Business Cards</span>
+            </div>
+            <div class="mfg-card-body">
+              <h3 class="mfg-card-title">Luxury Foil &amp; Velvet Cards</h3>
+              <p class="mfg-card-desc">400 GSM Cotton Velvet with hot gold/silver foil stamping, spot UV relief, and edge gilding.</p>
+              <div class="mfg-card-meta">
+                <span class="mfg-spec"><i class="bi bi-gem"></i> 400 GSM Velvet</span>
+                <span class="mfg-price">From ₹499/set</span>
+              </div>
+              <a href="all-categories.html?category=business" class="btn mfg-action-btn w-100">
+                <i class="bi bi-briefcase-fill"></i> View Business Cards
+              </a>
+            </div>
+          </div>
+
+          <!-- Card 4 -->
+          <div class="mfg-product-card">
+            <div class="mfg-card-thumb">
+              <img src="../assets/images/services/commercial.png" alt="Hardcover Catalogues & Corporate Brochures" loading="lazy">
+              <span class="mfg-tag">Catalogues &amp; Books</span>
+            </div>
+            <div class="mfg-card-body">
+              <h3 class="mfg-card-title">Hardcover Catalogues &amp; Brochures</h3>
+              <p class="mfg-card-desc">Multi-page corporate catalogues, saddle-stitched product brochures, and hardbound presentation folders.</p>
+              <div class="mfg-card-meta">
+                <span class="mfg-spec"><i class="bi bi-book-half"></i> Saddle / Perfect Bound</span>
+                <span class="mfg-price">From ₹12.50/pc</span>
+              </div>
+              <a href="all-categories.html?category=publishing" class="btn mfg-action-btn w-100">
+                <i class="bi bi-journal-richtext"></i> View Catalogues Range
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Banner redirect to Our Products page -->
+        <div class="manufactured-cta-bar text-center mt-4">
+          <a href="products.html" class="btn btn-primary px-5 py-3 fw-bold rounded-pill shadow">
+            <i class="bi bi-grid-3x3-gap-fill me-2"></i> Explore Complete Manufactured Range &rarr;
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 5: Customer Testimonials Grid (Image 2 Bottom Layout) -->
+    <section class="testimonials-section">
+      <div class="site-container">
+        <div class="services-section-header">
+          <span class="services-kicker">{ Client Proof }</span>
+          <h2 class="services-sec-title">Trusted by Leading Indian Brands</h2>
+          <p class="services-sec-subtitle">Over 15,000+ completed print assignments delivered on time across Tamil Nadu and Pan India.</p>
+        </div>
+
+        <div class="testimonials-grid">
+          <!-- Review 1 -->
+          <div class="testimonial-card">
+            <div class="testimonial-stars">
+              <i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i>
+            </div>
+            <p class="testimonial-text">
+              "The custom folding cartons we ordered arrived with immaculate Spot UV alignment and vivid color consistency across 50,000 boxes. The Sivakasi delivery arrived 2 days ahead of schedule!"
+            </p>
+            <div class="testimonial-author-row">
+              <div class="testimonial-avatar">RK</div>
+              <div>
+                <h4 class="testimonial-name">R. Karthikeyan</h4>
+                <p class="testimonial-company">Director, Confectionery & Sweets, Madurai</p>
+              </div>
+              <span class="testimonial-verified"><i class="bi bi-check-circle-fill"></i> Verified</span>
+            </div>
+          </div>
+
+          <!-- Review 2 -->
+          <div class="testimonial-card">
+            <div class="testimonial-stars">
+              <i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i>
+            </div>
+            <p class="testimonial-text">
+              "Our gold metallic foil stickers and soft-touch rigid boxes elevated our cosmetic brand's unboxing experience completely. The direct WhatsApp cart system made re-ordering effortless."
+            </p>
+            <div class="testimonial-author-row">
+              <div class="testimonial-avatar">PS</div>
+              <div>
+                <h4 class="testimonial-name">Pooja Sundaram</h4>
+                <p class="testimonial-company">Founder, Aura Botanicals, Chennai</p>
+              </div>
+              <span class="testimonial-verified"><i class="bi bi-check-circle-fill"></i> Verified</span>
+            </div>
+          </div>
+
+          <!-- Review 3 -->
+          <div class="testimonial-card">
+            <div class="testimonial-stars">
+              <i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i>
+            </div>
+            <p class="testimonial-text">
+              "We ordered 12 roll-up standees and 5,000 tri-fold brochures for our annual expo. The color fidelity on the 6-color Heidelberg press was sharper than any previous print vendor we used."
+            </p>
+            <div class="testimonial-author-row">
+              <div class="testimonial-avatar">VR</div>
+              <div>
+                <h4 class="testimonial-name">Venkatesh Rao</h4>
+                <p class="testimonial-company">Head of Marketing, Apex Expos, Bengaluru</p>
+              </div>
+              <span class="testimonial-verified"><i class="bi bi-check-circle-fill"></i> Verified</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Floating CTA Card Banner -->
+  <section class="site-cta-section">
+    <div class="site-container">
+      <div class="site-cta-card">
+        <h2 class="site-cta-title">Ready to Print Your Next Batch?</h2>
+        <p class="site-cta-subtitle">Quality • Creativity • Commitment. That's Our Promise to every business.</p>
+        <div class="site-cta-actions">
+          <a class="btn-cta-primary" href="quotation.html">
+            Request Free Sample Kit <i class="bi bi-box-seam-fill"></i>
+          </a>
+          <a class="btn-cta-phone" href="tel:+918438283441">
+            <i class="bi bi-telephone-fill"></i> +91 84382 83441
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Site Footer -->
+  <footer class="site-footer">
+    <div class="site-container">
+      <div class="footer-grid">
+        <!-- Col 1: Brand & Slogan -->
+        <div class="footer-col footer-col-brand">
+          <a class="brand footer-brand" href="../index.html">
+            <span class="brand-mark">
+              <img src="../assets/images/logo/colour-graphicz.png" alt="Sri Mahavishnu Colour Graphicz logo">
+            </span>
+            <span class="brand-copy">
+              <span>Sri Mahavishnu</span>
+              <strong>Colour Graphicz</strong>
+            </span>
+          </a>
+          <p class="footer-desc">
+            Designs That Speak; Prints That Impress. 6-Color offset printing & custom packaging manufacturer in Sivakasi.
+          </p>
+          <div class="footer-clock-box">
+            <i class="bi bi-clock-history"></i>
+            <span id="footerClockTime">07:42:51 PM</span> (IST)
+          </div>
+        </div>
+
+        <!-- Col 2: Navigation -->
+        <div class="footer-col">
+          <h4 class="footer-heading">Navigation</h4>
+          <ul class="footer-links">
+            <li><a href="../index.html">Home</a></li>
+            <li><a href="about.html">About Us</a></li>
+            <li><a href="services.html">Services</a></li>
+            <li><a href="products.html">Our Products</a></li>
+            <li><a href="all-categories.html">All Categories</a></li>
+            <li><a href="portfolio.html">Portfolio</a></li>
+          </ul>
+        </div>
+
+        <!-- Col 3: Quick Links -->
+        <div class="footer-col">
+          <h4 class="footer-heading">Quick Links</h4>
+          <ul class="footer-links">
+            <li><a href="gallery.html">Gallery</a></li>
+            <li><a href="quotation.html">Get Quote</a></li>
+            <li><a href="contact.html">Contact Us</a></li>
+          </ul>
+        </div>
+
+        <!-- Col 4: Main Office Contact Info -->
+        <div class="footer-col footer-col-contact">
+          <h4 class="footer-heading">Sivakasi Main Office</h4>
+          <ul class="footer-contact-list">
+            <li>
+              <i class="bi bi-geo-alt-fill"></i>
+              <span>1073/3 P.K.N. Road, near Nandhini Bakery, Sivakasi - 626189</span>
+            </li>
+            <li>
+              <i class="bi bi-telephone-fill"></i>
+              <a href="tel:+918438283441">+91 84382 83441</a>
+            </li>
+            <li>
+              <i class="bi bi-envelope-fill"></i>
+              <a href="mailto:colourgraphiczdesigner@gmail.com">colourgraphiczdesigner@gmail.com</a>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom-bar">
+        <p>© 2026 Sri Mahavishnu Colour Graphicz. All Rights Reserved.</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Bootstrap 5 JS Bundle -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <!-- Modular Scripts -->
+  <script src="../js/theme.js"></script>
+  <script src="../js/clock.js"></script>
+  <script src="../js/canvas.js"></script>
+  <script src="../js/navbar.js"></script>
+  <script src="../js/cart.js"></script>
+
+  <!-- Services Hero Slider Script -->
+  <script>
+  (function () {
+    const slider   = document.getElementById('svcHeroSlider');
+    const track    = document.getElementById('svcSliderTrack');
+    const dots     = document.querySelectorAll('.svc-dot');
+    const fill     = document.getElementById('svcProgressFill');
+    const prevBtn  = document.getElementById('svcPrev');
+    const nextBtn  = document.getElementById('svcNext');
+    const TOTAL    = 3;
+    const INTERVAL = 5000;
+    let current    = 0;
+    let timer      = null;
+    let progTimer  = null;
+
+    /* ── Core: move track by exact pixel width of the slider container ── */
+    function goTo(idx) {
+      current = (idx + TOTAL) % TOTAL;
+      const slideW = slider.offsetWidth;          // real pixel width of visible area
+      track.style.transform = `translateX(-${current * slideW}px)`;
+      dots.forEach((d, i) => {
+        d.classList.toggle('active', i === current);
+        d.setAttribute('aria-selected', String(i === current));
+      });
+      resetProgress();
+    }
+
+    function resetProgress() {
+      fill.style.transition = 'none';
+      fill.style.width      = '0%';
+      clearTimeout(progTimer);
+      progTimer = setTimeout(() => {
+        fill.style.transition = `width ${INTERVAL}ms linear`;
+        fill.style.width      = '100%';
+      }, 30);
+    }
+
+    function startAuto() {
+      stopAuto();
+      timer = setInterval(() => goTo(current + 1), INTERVAL);
+    }
+    function stopAuto() { clearInterval(timer); }
+
+    // Arrow buttons
+    prevBtn.addEventListener('click', () => { goTo(current - 1); startAuto(); });
+    nextBtn.addEventListener('click', () => { goTo(current + 1); startAuto(); });
+
+    // Dot clicks
+    dots.forEach(dot => {
+      dot.addEventListener('click', () => {
+        goTo(parseInt(dot.dataset.slide, 10));
+        startAuto();
+      });
+    });
+
+    // Pause on hover
+    slider.addEventListener('mouseenter', stopAuto);
+    slider.addEventListener('mouseleave', startAuto);
+
+    // Touch / swipe
+    let touchStartX = 0;
+    slider.addEventListener('touchstart', e => { touchStartX = e.changedTouches[0].clientX; }, { passive: true });
+    slider.addEventListener('touchend', e => {
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      if (Math.abs(dx) > 50) { goTo(dx < 0 ? current + 1 : current - 1); startAuto(); }
+    });
+
+    // Recalculate position on window resize (keeps current slide in view)
+    window.addEventListener('resize', () => goTo(current));
+
+    // Init
+    goTo(0);
+    startAuto();
+  })();
+  </script>
+</body>
+</html>
+

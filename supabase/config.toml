@@ -1,0 +1,61 @@
+# Supabase Project Configuration
+# Sri Mahavishnu Colour Graphicz
+project_id = "sri-mahavishnu-colour-graphicz"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "storage"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 15
+
+[db.pooler]
+enabled = false
+port = 54329
+pool_mode = "transaction"
+default_pool_size = 15
+
+[auth]
+enabled = true
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["https://*"]
+jwt_expiry = 3600
+enable_signup = true
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+enable_confirmations = false
+
+[storage]
+enabled = true
+file_size_limit = "50MiB"
+
+[storage.buckets.products]
+public = true
+file_size_limit = "10MiB"
+allowed_mime_types = ["image/png", "image/jpeg", "image/webp", "image/svg+xml"]
+
+[storage.buckets.banners]
+public = true
+file_size_limit = "10MiB"
+allowed_mime_types = ["image/png", "image/jpeg", "image/webp"]
+
+[storage.buckets.media]
+public = true
+file_size_limit = "25MiB"
+allowed_mime_types = ["image/*", "application/pdf"]
+
+[storage.buckets.bills]
+public = false
+file_size_limit = "15MiB"
+allowed_mime_types = ["application/pdf", "text/html"]
+
+[edge_runtime]
+enabled = true
+port = 54323
+inspector_port = 8083

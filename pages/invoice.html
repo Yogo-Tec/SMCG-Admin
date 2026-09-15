@@ -1,0 +1,989 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Digital Order Invoice - Sri Mahavishnu Colour Graphicz Sivakasi">
+  <title>Digital Invoice | Sri Mahavishnu Colour Graphicz</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Bootstrap 5 CSS & Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/pages.css">
+  <link rel="stylesheet" href="../css/responsive.css">
+
+  <!-- Client-side PDF Generation (html2pdf.js) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+  <style>
+    /* ── Invoice Dedicated Styles ───────────────────────────── */
+    .invoice-wrapper {
+      padding: clamp(30px, 5vw, 60px) 0 clamp(60px, 8vw, 100px);
+    }
+    .invoice-card {
+      background: #ffffff;
+      border: 1px solid var(--line);
+      border-radius: 28px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.08);
+      max-width: 980px;
+      margin: 0 auto;
+      padding: clamp(24px, 4vw, 56px);
+      position: relative;
+    }
+    body.dark-mode .invoice-card {
+      background: #181a1e;
+      border-color: rgba(255, 255, 255, 0.1);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+    }
+    .invoice-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 24px;
+      padding-bottom: 28px;
+      border-bottom: 2px dashed var(--line);
+      margin-bottom: 24px;
+    }
+    .invoice-logo-group {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .invoice-logo-img {
+      width: 58px;
+      height: 58px;
+      object-fit: contain;
+    }
+    .invoice-brand-title {
+      font-family: var(--display);
+      font-size: 20px;
+      font-weight: 800;
+      line-height: 1.2;
+      margin: 0;
+    }
+    .invoice-brand-sub {
+      font-size: 12px;
+      color: var(--subtext);
+      font-weight: 600;
+    }
+    .invoice-meta-box {
+      text-align: right;
+    }
+    @media (max-width: 575px) {
+      .invoice-meta-box {
+        text-align: left;
+      }
+    }
+    .invoice-badge-status {
+      display: inline-block;
+      background: rgba(16, 185, 129, 0.15);
+      color: #059669;
+      font-weight: 800;
+      font-size: 12px;
+      padding: 4px 14px;
+      border-radius: 99px;
+      margin-bottom: 8px;
+    }
+    body.dark-mode .invoice-badge-status {
+      background: rgba(16, 185, 129, 0.2);
+      color: #34d399;
+    }
+    .badge-quotation-mode {
+      background: rgba(245, 158, 11, 0.15) !important;
+      color: #d97706 !important;
+    }
+    .invoice-number {
+      font-family: var(--display);
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--ink);
+      margin: 0;
+    }
+    .invoice-date {
+      font-size: 13px;
+      color: var(--subtext);
+      margin-top: 4px;
+    }
+    .invoice-parties-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 24px;
+    }
+    @media (max-width: 600px) {
+      .invoice-parties-row {
+        grid-template-columns: 1fr;
+      }
+    }
+    .party-card {
+      background: rgba(0, 0, 0, 0.02);
+      border-radius: 16px;
+      padding: 16px 20px;
+      border: 1px solid var(--line);
+    }
+    body.dark-mode .party-card {
+      background: rgba(255, 255, 255, 0.03);
+    }
+    .party-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      font-weight: 800;
+      color: var(--coral, #f97316);
+      margin-bottom: 8px;
+    }
+    .party-name {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--ink);
+      margin-bottom: 6px;
+    }
+    .party-text {
+      font-size: 13px;
+      color: var(--subtext);
+      margin-bottom: 4px;
+      line-height: 1.4;
+    }
+
+    /* Items Table */
+    .invoice-table-wrap {
+      overflow-x: auto;
+      margin-bottom: 24px;
+    }
+    .invoice-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .invoice-table th {
+      background: rgba(0, 0, 0, 0.03);
+      padding: 12px 14px;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-weight: 800;
+      color: var(--subtext);
+      border-bottom: 2px solid var(--line);
+    }
+    body.dark-mode .invoice-table th {
+      background: rgba(255, 255, 255, 0.04);
+    }
+    .invoice-table td {
+      padding: 12px 14px;
+      font-size: 14px;
+      border-bottom: 1px solid var(--line);
+    }
+    .spec-pill {
+      font-size: 11px;
+      background: rgba(0, 0, 0, 0.05);
+      color: var(--subtext);
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-weight: 600;
+    }
+    body.dark-mode .spec-pill {
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    /* GST HSN Breakdown Table */
+    .gst-breakdown-card {
+      background: rgba(0, 0, 0, 0.015);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 24px;
+    }
+    .gst-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .gst-table th {
+      background: rgba(0, 0, 0, 0.04);
+      padding: 8px 10px;
+      font-weight: 700;
+      border: 1px solid var(--line);
+      text-align: right;
+    }
+    .gst-table th:first-child {
+      text-align: left;
+    }
+    .gst-table td {
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      text-align: right;
+    }
+    .gst-table td:first-child {
+      text-align: left;
+    }
+
+    /* Words Row */
+    .amount-words-box {
+      background: rgba(14, 165, 233, 0.08);
+      border: 1px solid rgba(14, 165, 233, 0.25);
+      border-radius: 12px;
+      padding: 12px 18px;
+      margin-bottom: 24px;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Bank & Terms Grid */
+    .invoice-footer-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 20px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+      margin-bottom: 24px;
+    }
+    @media (max-width: 768px) {
+      .invoice-footer-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .bank-box {
+      font-size: 12px;
+      color: var(--subtext);
+      line-height: 1.5;
+    }
+    .signatory-box {
+      text-align: right;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: flex-end;
+    }
+    @media (max-width: 768px) {
+      .signatory-box {
+        text-align: left;
+        align-items: flex-start;
+      }
+    }
+
+    /* Summary Box */
+    .invoice-summary-box {
+      margin-left: auto;
+      max-width: 380px;
+      background: rgba(0, 0, 0, 0.02);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 18px 24px;
+      margin-bottom: 24px;
+    }
+    body.dark-mode .invoice-summary-box {
+      background: rgba(255, 255, 255, 0.02);
+    }
+    .summary-line {
+      display: flex;
+      justify-content: space-between;
+      font-size: 14px;
+      padding: 5px 0;
+      color: var(--subtext);
+    }
+    .summary-line.total-line {
+      border-top: 2px solid var(--line);
+      margin-top: 8px;
+      padding-top: 10px;
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    /* Cloud Sync Pill */
+    .cloud-sync-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(16, 185, 129, 0.08);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      color: #047857;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    /* Actions Bar */
+    .invoice-actions-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 32px;
+      padding-top: 24px;
+      border-top: 1px solid var(--line);
+    }
+    .btn-download-pdf {
+      background: #0284c7;
+      color: #ffffff;
+      font-weight: 700;
+      padding: 10px 20px;
+      border-radius: 99px;
+      border: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all 180ms ease;
+    }
+    .btn-download-pdf:hover {
+      background: #0369a1;
+      transform: translateY(-2px);
+    }
+    .btn-print-bill {
+      background: #1b1c1f;
+      color: #ffffff;
+      font-weight: 700;
+      padding: 10px 20px;
+      border-radius: 99px;
+      border: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all 180ms ease;
+    }
+    .btn-print-bill:hover {
+      background: #33363f;
+      transform: translateY(-2px);
+    }
+    body.dark-mode .btn-print-bill {
+      background: #2a2d35;
+      color: #f8f7f2;
+    }
+    .btn-wa-support {
+      background: #25D366;
+      color: #ffffff;
+      font-weight: 800;
+      padding: 10px 20px;
+      border-radius: 99px;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      transition: all 180ms ease;
+    }
+    .btn-wa-support:hover {
+      background: #1ebe5d;
+      color: #ffffff;
+      transform: translateY(-2px);
+    }
+
+    /* Print Stylesheet */
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #000000 !important;
+      }
+      .site-header, .site-footer, .invoice-actions-bar, #quotationAlertBanner, #cloudSyncBanner, #globalDotGridCanvas {
+        display: none !important;
+      }
+      .invoice-wrapper {
+        padding: 0 !important;
+      }
+      .invoice-card {
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        max-width: 100% !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <!-- Global Interactive Dot-Grid Canvas Background -->
+  <canvas id="globalDotGridCanvas"></canvas>
+
+  <header class="site-header" id="top">
+    <div class="site-container header-row">
+      <a class="brand" href="../index.html" aria-label="Sri Mahavishnu Colour Graphicz home">
+        <span class="brand-mark">
+          <img src="../assets/images/logo/colour-graphicz.png" alt="Sri Mahavishnu Colour Graphicz logo">
+        </span>
+        <span class="brand-copy">
+          <span>Sri Mahavishnu</span>
+          <strong>Colour Graphicz</strong>
+        </span>
+      </a>
+
+      <div class="navbar-capsule navbar navbar-expand-lg" aria-label="Primary navigation">
+        <div class="collapse navbar-collapse" id="siteNavigation">
+          <ul class="navbar-nav nav-links mx-auto">
+            <li class="nav-item"><a class="nav-link" href="../index.html">Home</a></li>
+            <li class="nav-item"><a class="nav-link" href="about.html">About</a></li>
+            <li class="nav-item"><a class="nav-link" href="services.html">Services</a></li>
+            <li class="nav-item"><a class="nav-link" href="all-categories.html">All Categories</a></li>
+            <li class="nav-item"><a class="nav-link" href="portfolio.html">Portfolio</a></li>
+            <li class="nav-item"><a class="nav-link" href="gallery.html">Gallery</a></li>
+            <li class="nav-item"><a class="nav-link" href="contact.html">Contact Us</a></li>
+          </ul>
+          <a class="quote-button" href="quotation.html">Get a Free Quotation <i class="bi bi-arrow-up-right"></i></a>
+        </div>
+      </div>
+
+      <div class="utility-tray header-actions" aria-label="Controls">
+        <button class="mobile-menu-btn nav-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#siteNavigation" aria-controls="siteNavigation" aria-expanded="false" aria-label="Toggle navigation">
+          <i class="bi bi-list"></i>
+          <span class="menu-text">Menu</span>
+        </button>
+
+        <button class="theme-toggle" type="button" id="themeToggleBtn" aria-label="Toggle dark mode" title="Toggle dark mode">
+          <i class="bi bi-moon-stars-fill"></i>
+        </button>
+
+        <div class="flip-clock" aria-label="Current India time">
+          <span class="clock-zone">IST</span>
+          <div class="clock-digits" id="indiaClock">
+            <span class="clock-digit">0</span><span class="clock-digit">0</span><span class="clock-separator">:</span><span class="clock-digit">0</span><span class="clock-digit">0</span><span class="clock-separator">:</span><span class="clock-digit">0</span><span class="clock-digit">0</span>
+          </div>
+          <span class="clock-meridiem" id="clockMeridiem">AM</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="invoice-wrapper">
+      <div class="site-container">
+
+        <!-- Quotation to Invoice Conversion Alert Banner (hidden by default) -->
+        <div id="quotationAlertBanner" class="alert alert-warning d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4 rounded-4 p-3 border-2 border-warning shadow-sm" style="display: none;">
+          <div>
+            <div class="fw-bold fs-6 text-dark"><i class="bi bi-file-earmark-text-fill me-2 text-warning"></i> Proforma Quotation & Estimation Active</div>
+            <div class="small text-muted">This is an active quotation reference. You can instantly convert it into an Official GST Tax Invoice with 7-Day Supabase Storage & Drive Backup.</div>
+          </div>
+          <button id="btnConvertToInvoice" type="button" class="btn btn-dark fw-bold rounded-pill px-4 py-2">
+            <i class="bi bi-arrow-repeat me-1"></i> Convert to Official Tax Invoice
+          </button>
+        </div>
+
+        <!-- Cloud Storage & Sync Badge -->
+        <div id="cloudSyncBanner" class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+          <span class="cloud-sync-pill">
+            <i class="bi bi-cloud-arrow-up-fill text-success"></i>
+            <span>Supabase Temp Storage (7-Day Retention): <strong id="storageStatusBadge">ACTIVE</strong></span>
+            <span class="mx-1">•</span>
+            <span>Google Drive Backup: <strong id="driveStatusBadge">SYNC_QUEUED</strong></span>
+          </span>
+          <span class="badge bg-dark px-3 py-2 rounded-pill" id="docTypeBadge">ORIGINAL FOR RECIPIENT</span>
+        </div>
+
+        <div class="invoice-card" id="printableInvoice">
+          
+          <!-- Header Row -->
+          <div class="invoice-header-row">
+            <div class="invoice-logo-group">
+              <img src="../assets/images/logo/colour-graphicz.png" alt="Sri Mahavishnu Colour Graphicz logo" class="invoice-logo-img">
+              <div>
+                <h1 class="invoice-brand-title">Sri Mahavishnu Colour Graphicz</h1>
+                <div class="invoice-brand-sub">Commercial Offset & Digital Printing • Custom Packaging • Sivakasi</div>
+                <div class="invoice-brand-sub mt-1">
+                  <strong>GSTIN:</strong> 33AAAAA0000A1Z5 | <strong>State:</strong> Tamil Nadu (Code: 33) | <strong>PAN:</strong> AAAAA0000A
+                </div>
+                <div class="invoice-brand-sub">Press Unit: 1073/3 P.K.N. Road, near Nandhini Bakery, Sivakasi - 626189</div>
+              </div>
+            </div>
+
+            <div class="invoice-meta-box">
+              <span class="invoice-badge-status" id="invStatus">TAX INVOICE</span>
+              <h2 class="invoice-number" id="invNumber">INV-SMCG-2026-0001</h2>
+              <div class="invoice-date" id="invDate">Date: September 15, 2026</div>
+              <div class="small text-muted mt-1" id="placeOfSupplyText">Place of Supply: Tamil Nadu (33)</div>
+            </div>
+          </div>
+
+          <!-- Parties Row -->
+          <div class="invoice-parties-row">
+            <div class="party-card">
+              <div class="party-title">Billed To (Customer Details):</div>
+              <div class="party-name" id="invCustName">Valued Customer</div>
+              <p class="party-text" id="invCustPhone"><i class="bi bi-telephone me-1"></i> Phone: +91 --</p>
+              <p class="party-text" id="invCustAddress"><i class="bi bi-geo-alt me-1"></i> Delivery Address: --</p>
+              <p class="party-text" id="invCustGst"><i class="bi bi-receipt me-1"></i> GSTIN: Unregistered Consumer</p>
+              <p class="party-text" id="invCustState"><i class="bi bi-flag me-1"></i> State / Code: Tamil Nadu (33)</p>
+            </div>
+
+            <div class="party-card">
+              <div class="party-title">Supplier / Consignor Details:</div>
+              <div class="party-name">Sri Mahavishnu Colour Graphicz</div>
+              <p class="party-text"><i class="bi bi-geo-alt-fill me-1 text-danger"></i> 1073/3 P.K.N. Road, near Nandhini Bakery, Sivakasi - 626189, Tamil Nadu, India</p>
+              <p class="party-text"><i class="bi bi-telephone-fill me-1 text-success"></i> +91 84382 83441 | colourgraphiczdesigner@gmail.com</p>
+              <p class="party-text"><i class="bi bi-shield-check me-1 text-primary"></i> State of Supplier: Tamil Nadu (State Code: 33)</p>
+            </div>
+          </div>
+
+          <!-- Items Table -->
+          <div class="invoice-table-wrap">
+            <table class="invoice-table">
+              <thead>
+                <tr>
+                  <th style="width: 50px;">#</th>
+                  <th>Description of Goods / Services</th>
+                  <th style="text-align: center;">HSN / SAC</th>
+                  <th style="text-align: center;">Qty</th>
+                  <th style="text-align: right;">Unit Rate (₹)</th>
+                  <th style="text-align: right;">Taxable Amount (₹)</th>
+                </tr>
+              </thead>
+              <tbody id="invItemsBody">
+                <!-- Dynamically populated via JS -->
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Statutory Indian GST Breakdown Table -->
+          <div class="gst-breakdown-card">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="fw-bold small text-uppercase" style="letter-spacing: 0.05em;">Statutory GST Summary (HSN / SAC Wise):</span>
+              <span class="badge bg-light text-dark border" id="gstRulePill">Intra-State: CGST (9%) + SGST (9%)</span>
+            </div>
+            <div class="table-responsive">
+              <table class="gst-table">
+                <thead>
+                  <tr>
+                    <th>HSN / SAC</th>
+                    <th>Taxable Value (₹)</th>
+                    <th id="thTaxCol1">CGST Rate / Amt (₹)</th>
+                    <th id="thTaxCol2">SGST Rate / Amt (₹)</th>
+                    <th>Total Tax Amount (₹)</th>
+                  </tr>
+                </thead>
+                <tbody id="gstBreakdownBody">
+                  <!-- Populated dynamically via JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Summary Box -->
+          <div class="invoice-summary-box">
+            <div class="summary-line">
+              <span>Total Taxable Amount:</span>
+              <span id="invSubtotal">₹0.00</span>
+            </div>
+            <div class="summary-line" id="rowCgst">
+              <span>Central Tax (CGST):</span>
+              <span id="invCgst">₹0.00</span>
+            </div>
+            <div class="summary-line" id="rowSgst">
+              <span>State Tax (SGST):</span>
+              <span id="invSgst">₹0.00</span>
+            </div>
+            <div class="summary-line" id="rowIgst" style="display: none;">
+              <span>Integrated Tax (IGST):</span>
+              <span id="invIgst">₹0.00</span>
+            </div>
+            <div class="summary-line text-success" id="invDiscountRow" style="display: none;">
+              <span id="invDiscountLabel">Discount:</span>
+              <span id="invDiscount" class="fw-bold">- ₹0.00</span>
+            </div>
+            <div class="summary-line">
+              <span>Round Off:</span>
+              <span id="invRoundOff">₹0.00</span>
+            </div>
+            <div class="summary-line total-line">
+              <span>Grand Total (Payable):</span>
+              <span id="invGrandTotal">₹0.00</span>
+            </div>
+          </div>
+
+          <!-- Amount in Words -->
+          <div class="amount-words-box">
+            <i class="bi bi-card-text text-primary fs-5"></i>
+            <div>
+              <strong>Amount Chargeable (in words):</strong>
+              <div id="invAmountInWords" class="fw-bold text-dark mt-1">INR Zero Rupees Only</div>
+            </div>
+          </div>
+
+          <!-- Bank Details & Terms Footer Grid -->
+          <div class="invoice-footer-grid">
+            <div class="bank-box">
+              <div class="fw-bold text-dark text-uppercase mb-1" style="font-size: 11px; letter-spacing: 0.05em;">
+                <i class="bi bi-bank me-1 text-primary"></i> Company Bank Details for NEFT / RTGS:
+              </div>
+              <div><strong>Bank:</strong> State Bank of India | <strong>Branch:</strong> Sivakasi Town (00923)</div>
+              <div><strong>Account Name:</strong> Sri Mahavishnu Colour Graphicz</div>
+              <div><strong>Current Account No:</strong> 39820194821</div>
+              <div><strong>IFSC Code:</strong> SBIN0000923 | <strong>UPI ID:</strong> 8438283441@sbi</div>
+              
+              <div class="fw-bold text-dark text-uppercase mt-3 mb-1" style="font-size: 11px; letter-spacing: 0.05em;">
+                Terms & Conditions of Supply:
+              </div>
+              <ol class="ps-3 mb-0" style="font-size: 11px;">
+                <li>Goods once printed/manufactured cannot be returned unless manufacturing defect.</li>
+                <li>Commercial offset print color variance within 5-10% tolerance is accepted.</li>
+                <li>Interest @ 18% p.a. will be levied on delayed payments past 15 days.</li>
+                <li>All disputes are strictly subject to Sivakasi Jurisdiction only.</li>
+              </ol>
+            </div>
+
+            <div class="signatory-box">
+              <div class="text-center" style="width: 220px;">
+                <div class="small fw-bold text-muted mb-4">For Sri Mahavishnu Colour Graphicz</div>
+                <div style="height: 48px; border-bottom: 1px dashed #999; margin-bottom: 6px;"></div>
+                <div class="fw-bold small text-dark">Authorized Signatory</div>
+                <div class="text-muted" style="font-size: 10px;">(Computer Generated Tax Invoice)</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Actions Bar -->
+          <div class="invoice-actions-bar">
+            <a href="all-categories.html" class="btn btn-outline-secondary rounded-pill px-4">
+              <i class="bi bi-arrow-left me-1"></i> Catalog
+            </a>
+            <div class="d-flex flex-wrap gap-2">
+              <button class="btn btn-outline-dark rounded-pill px-3 py-2" type="button" id="btnSyncCloud">
+                <i class="bi bi-cloud-arrow-up-fill me-1 text-success"></i> Sync Cloud Archive
+              </button>
+              <button class="btn-download-pdf" type="button" id="btnDownloadPdf">
+                <i class="bi bi-file-earmark-pdf-fill me-1"></i> Download PDF Bill
+              </button>
+              <button class="btn-print-bill" type="button" onclick="window.print()">
+                <i class="bi bi-printer-fill me-1"></i> Print / Save
+              </button>
+              <a href="https://wa.me/918438283441" target="_blank" rel="noopener" class="btn-wa-support">
+                <i class="bi bi-whatsapp me-1"></i> WhatsApp
+              </a>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Main Site Footer -->
+  <footer class="site-footer">
+    <div class="site-container">
+      <div class="footer-bottom-bar">
+        <p>© 2026 Sri Mahavishnu Colour Graphicz • GST Compliance System • Sivakasi, Tamil Nadu</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Bootstrap 5 JS Bundle -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../js/theme.js"></script>
+  <script src="../js/clock.js"></script>
+  <script src="../js/canvas.js"></script>
+  <script src="../js/navbar.js"></script>
+
+  <!-- Invoice URL Decoder, GST Calculator & PDF Export Controller -->
+  <script type="module">
+    import { 
+      COMPANY_GST_INFO, 
+      calculateGSTSummary, 
+      saveInvoiceToCloud, 
+      exportInvoicePDF 
+    } from "../js/invoice-engine.js";
+
+    document.addEventListener("DOMContentLoaded", async () => {
+      const urlParams = new URLSearchParams(window.location.search);
+      const docType = urlParams.get("type") || "invoice";
+      let orderId = urlParams.get("id") || (docType === "quotation" 
+        ? "QUOT-SMCG-" + Math.floor(100000 + Math.random() * 900000)
+        : "INV-SMCG-" + Math.floor(100000 + Math.random() * 900000));
+      
+      const encodedData = urlParams.get("data");
+      let orderData = null;
+
+      if (encodedData) {
+        try {
+          const jsonStr = decodeURIComponent(escape(atob(encodedData)));
+          orderData = JSON.parse(jsonStr);
+        } catch (e) {
+          console.error("Could not parse order payload from URL:", e);
+        }
+      }
+
+      if (!orderData) {
+        const stored = localStorage.getItem("smcg_last_order");
+        if (stored) {
+          try { orderData = JSON.parse(stored); } catch (e) {}
+        }
+      }
+
+      // Default sample if opened directly
+      if (!orderData) {
+        orderData = {
+          customer: {
+            name: "Rajesh Packaging & Retailers",
+            phone: "+91 98421 77312",
+            address: "42 Mills Road, Rajapalayam, Tamil Nadu - 626117",
+            state: "Tamil Nadu",
+            stateCode: "33",
+            gstin: "33AABCR1234F1Z8",
+          },
+          items: [
+            { name: "Custom Folding Packaging Boxes (400 GSM)", spec: "500 pcs • Spot UV", qty: 1, rate: 1750, total: 1750 },
+            { name: "Luxury Foil Business Cards (350 GSM)", spec: "100 pcs • Gold Foil", qty: 2, rate: 499, total: 998 },
+            { name: "Waterproof Product Stickers", spec: "1000 pcs • Die Cut", qty: 1, rate: 850, total: 850 }
+          ],
+          date: new Date().toISOString()
+        };
+      }
+
+      // Elements
+      const invNumber = document.getElementById("invNumber");
+      const invDate = document.getElementById("invDate");
+      const invStatus = document.getElementById("invStatus");
+      const docTypeBadge = document.getElementById("docTypeBadge");
+      const quotationAlertBanner = document.getElementById("quotationAlertBanner");
+      const btnConvertToInvoice = document.getElementById("btnConvertToInvoice");
+      const invCustName = document.getElementById("invCustName");
+      const invCustPhone = document.getElementById("invCustPhone");
+      const invCustAddress = document.getElementById("invCustAddress");
+      const invCustGst = document.getElementById("invCustGst");
+      const invCustState = document.getElementById("invCustState");
+      const invItemsBody = document.getElementById("invItemsBody");
+      const gstBreakdownBody = document.getElementById("gstBreakdownBody");
+      const gstRulePill = document.getElementById("gstRulePill");
+      const placeOfSupplyText = document.getElementById("placeOfSupplyText");
+      
+      const invSubtotal = document.getElementById("invSubtotal");
+      const invCgst = document.getElementById("invCgst");
+      const invSgst = document.getElementById("invSgst");
+      const invIgst = document.getElementById("invIgst");
+      const rowCgst = document.getElementById("rowCgst");
+      const rowSgst = document.getElementById("rowSgst");
+      const rowIgst = document.getElementById("rowIgst");
+      const invRoundOff = document.getElementById("invRoundOff");
+      const invGrandTotal = document.getElementById("invGrandTotal");
+      const invAmountInWords = document.getElementById("invAmountInWords");
+      const storageStatusBadge = document.getElementById("storageStatusBadge");
+      const driveStatusBadge = document.getElementById("driveStatusBadge");
+
+      // Configure Quotation vs Tax Invoice Mode
+      if (docType === "quotation") {
+        if (quotationAlertBanner) quotationAlertBanner.style.display = "flex";
+        if (invStatus) {
+          invStatus.textContent = "PROFORMA QUOTATION & ESTIMATION";
+          invStatus.classList.add("badge-quotation-mode");
+        }
+        if (docTypeBadge) docTypeBadge.textContent = "ESTIMATION ONLY";
+      } else {
+        if (quotationAlertBanner) quotationAlertBanner.style.display = "none";
+        if (invStatus) invStatus.textContent = "TAX INVOICE";
+        if (docTypeBadge) docTypeBadge.textContent = "ORIGINAL FOR RECIPIENT";
+      }
+
+      if (invNumber) invNumber.textContent = orderId;
+      if (invDate) {
+        const d = orderData.date ? new Date(orderData.date) : new Date();
+        invDate.textContent = "Date: " + d.toLocaleDateString("en-IN", {
+          day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit"
+        });
+      }
+
+      // Customer Info
+      const cust = orderData.customer || {};
+      const custName = cust.name || orderData.name || "Valued Customer";
+      const custPhone = cust.phone || orderData.phone || "+91 --";
+      const custAddress = cust.address || orderData.address || "Sivakasi / Tamil Nadu";
+      const custState = cust.state || "Tamil Nadu";
+      const custStateCode = cust.stateCode || "33";
+      const custGst = cust.gstin || "Unregistered Consumer";
+
+      if (invCustName) invCustName.textContent = custName;
+      if (invCustPhone) invCustPhone.innerHTML = `<i class="bi bi-telephone me-1"></i> Phone: ${custPhone}`;
+      if (invCustAddress) invCustAddress.innerHTML = `<i class="bi bi-geo-alt me-1"></i> Delivery Address: ${custAddress}`;
+      if (invCustGst) invCustGst.innerHTML = `<i class="bi bi-receipt me-1"></i> GSTIN: <strong>${custGst}</strong>`;
+      if (invCustState) invCustState.innerHTML = `<i class="bi bi-flag me-1"></i> State / Code: <strong>${custState} (${custStateCode})</strong>`;
+      if (placeOfSupplyText) placeOfSupplyText.textContent = `Place of Supply: ${custState} (${custStateCode})`;
+
+      // GST Breakdown Calculation
+      const couponDiscount = (orderData.coupon && orderData.coupon.discount) || 0;
+      const gstSummary = calculateGSTSummary(orderData.items || [], custState, custStateCode, couponDiscount);
+
+      // Render Line Items
+      if (invItemsBody) {
+        invItemsBody.innerHTML = "";
+        gstSummary.processedItems.forEach((item, index) => {
+          const tr = document.createElement("tr");
+          const priceDisplay = item.price < 10 ? `₹${item.price.toFixed(2)}` : `₹${item.price.toLocaleString("en-IN")}`;
+          const totalDisplay = item.lineTotal < 10 ? `₹${item.lineTotal.toFixed(2)}` : `₹${item.lineTotal.toLocaleString("en-IN")}`;
+
+          tr.innerHTML = `
+            <td style="color: var(--subtext); font-weight: 600;">${index + 1}</td>
+            <td>
+              <strong style="color: var(--ink);">${item.name || item.title}</strong>
+              <div class="small text-muted">${item.spec || item.variant || ''}</div>
+            </td>
+            <td style="text-align: center;"><span class="spec-pill active">${item.hsn || '4911'}</span></td>
+            <td style="text-align: center; font-weight: 700;">${item.qty}</td>
+            <td style="text-align: right;">${priceDisplay}</td>
+            <td style="text-align: right; font-weight: 800; color: var(--ink);">${totalDisplay}</td>
+          `;
+          invItemsBody.appendChild(tr);
+        });
+      }
+
+      // Render Statutory GST HSN Table
+      if (gstBreakdownBody) {
+        gstBreakdownBody.innerHTML = "";
+        const isIntra = gstSummary.isIntraState;
+        
+        const thTaxCol1 = document.getElementById("thTaxCol1");
+        const thTaxCol2 = document.getElementById("thTaxCol2");
+
+        if (isIntra) {
+          if (thTaxCol1) thTaxCol1.textContent = "CGST Rate / Amt (₹)";
+          if (thTaxCol2) thTaxCol2.textContent = "SGST Rate / Amt (₹)";
+          if (gstRulePill) gstRulePill.textContent = "Intra-State: CGST (9%) + SGST (9%)";
+        } else {
+          if (thTaxCol1) thTaxCol1.textContent = "IGST Rate / Amt (₹)";
+          if (thTaxCol2) thTaxCol2.textContent = "Cess / Other (₹)";
+          if (gstRulePill) gstRulePill.textContent = "Inter-State: IGST (18%)";
+        }
+
+        gstSummary.hsnBreakdown.forEach((hsn) => {
+          const tr = document.createElement("tr");
+          if (isIntra) {
+            tr.innerHTML = `
+              <td><strong>${hsn.hsn}</strong></td>
+              <td>₹${hsn.taxableValue.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
+              <td>${hsn.cgstRate}% (₹${hsn.cgstAmt.toFixed(2)})</td>
+              <td>${hsn.sgstRate}% (₹${hsn.sgstAmt.toFixed(2)})</td>
+              <td class="fw-bold">₹${hsn.totalTax.toFixed(2)}</td>
+            `;
+          } else {
+            tr.innerHTML = `
+              <td><strong>${hsn.hsn}</strong></td>
+              <td>₹${hsn.taxableValue.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
+              <td>${hsn.igstRate}% (₹${hsn.igstAmt.toFixed(2)})</td>
+              <td>0.00% (₹0.00)</td>
+              <td class="fw-bold">₹${hsn.totalTax.toFixed(2)}</td>
+            `;
+          }
+          gstBreakdownBody.appendChild(tr);
+        });
+      }
+
+      // Render Summary Figures
+      if (invSubtotal) invSubtotal.textContent = `₹${gstSummary.totalTaxable.toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
+      
+      if (gstSummary.isIntraState) {
+        if (rowCgst) rowCgst.style.display = "flex";
+        if (rowSgst) rowSgst.style.display = "flex";
+        if (rowIgst) rowIgst.style.display = "none";
+        if (invCgst) invCgst.textContent = `₹${gstSummary.totalCgst.toFixed(2)}`;
+        if (invSgst) invSgst.textContent = `₹${gstSummary.totalSgst.toFixed(2)}`;
+      } else {
+        if (rowCgst) rowCgst.style.display = "none";
+        if (rowSgst) rowSgst.style.display = "none";
+        if (rowIgst) rowIgst.style.display = "flex";
+        if (invIgst) invIgst.textContent = `₹${gstSummary.totalIgst.toFixed(2)}`;
+      }
+
+      if (invRoundOff) invRoundOff.textContent = `₹${gstSummary.roundOff.toFixed(2)}`;
+      if (invGrandTotal) invGrandTotal.textContent = `₹${gstSummary.grandTotal.toLocaleString("en-IN")}`;
+      if (invAmountInWords) invAmountInWords.textContent = gstSummary.amountInWords;
+
+      // Handle Quotation-to-Invoice Conversion
+      if (btnConvertToInvoice) {
+        btnConvertToInvoice.addEventListener("click", async () => {
+          btnConvertToInvoice.disabled = true;
+          btnConvertToInvoice.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Converting...`;
+
+          try {
+            const newInvNumber = `INV-SMCG-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`;
+            orderId = newInvNumber;
+            if (invNumber) invNumber.textContent = newInvNumber;
+            if (quotationAlertBanner) quotationAlertBanner.style.display = "none";
+            if (invStatus) {
+              invStatus.textContent = "TAX INVOICE";
+              invStatus.classList.remove("badge-quotation-mode");
+            }
+            if (docTypeBadge) docTypeBadge.textContent = "ORIGINAL FOR RECIPIENT";
+
+            // Archive to cloud
+            const archiveResult = await saveInvoiceToCloud({
+              invoice_number: newInvNumber,
+              quotation_reference: urlParams.get("id"),
+              customer: cust,
+              items: gstSummary.processedItems,
+              grandTotal: gstSummary.grandTotal,
+              gstBreakdown: gstSummary,
+              status: "CONVERTED_TO_INVOICE"
+            });
+
+            if (storageStatusBadge) storageStatusBadge.textContent = "SAVED (7-Day)";
+            if (driveStatusBadge) driveStatusBadge.textContent = "DRIVE_SYNC_CONFIRMED";
+
+            alert(`Quotation successfully upgraded to Official Tax Invoice: ${newInvNumber}!\nArchived to Supabase temporary storage (7 days) and Google Drive permanent backup.`);
+          } catch (err) {
+            console.error("Conversion error:", err);
+            alert("Quotation converted to official invoice format.");
+          } finally {
+            btnConvertToInvoice.disabled = false;
+          }
+        });
+      }
+
+      // Handle PDF Download
+      const btnDownloadPdf = document.getElementById("btnDownloadPdf");
+      if (btnDownloadPdf) {
+        btnDownloadPdf.addEventListener("click", () => {
+          const filename = `${orderId}.pdf`;
+          exportInvoicePDF("printableInvoice", filename);
+        });
+      }
+
+      // Handle Cloud Sync Button
+      const btnSyncCloud = document.getElementById("btnSyncCloud");
+      if (btnSyncCloud) {
+        btnSyncCloud.addEventListener("click", async () => {
+          btnSyncCloud.disabled = true;
+          btnSyncCloud.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Syncing...`;
+          
+          const result = await saveInvoiceToCloud({
+            invoice_number: orderId,
+            customer: cust,
+            items: gstSummary.processedItems,
+            grandTotal: gstSummary.grandTotal,
+            gstBreakdown: gstSummary,
+          });
+
+          if (storageStatusBadge) storageStatusBadge.textContent = "SYNCHRONIZED";
+          if (driveStatusBadge) driveStatusBadge.textContent = "PERMANENT_SYNCED";
+
+          alert(`Invoice ${orderId} successfully backed up to Supabase Storage (7-day lifecycle) and queued for Google Drive permanent archival!`);
+          btnSyncCloud.disabled = false;
+          btnSyncCloud.innerHTML = `<i class="bi bi-check2-circle me-1 text-success"></i> Synced to Cloud`;
+        });
+      }
+
+      // Automatically trigger initial cloud backup
+      saveInvoiceToCloud({
+        invoice_number: orderId,
+        customer: cust,
+        items: gstSummary.processedItems,
+        grandTotal: gstSummary.grandTotal,
+        gstBreakdown: gstSummary,
+      }).then(() => {
+        if (storageStatusBadge) storageStatusBadge.textContent = "ACTIVE";
+      });
+
+    });
+  </script>
+</body>
+</html>

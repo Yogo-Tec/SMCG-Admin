@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Request a Free Quote - Sri Mahavishnu Colour Graphicz: Get instant custom print & packaging quotes">
+  <title>Get a Free Quotation | Sri Mahavishnu Colour Graphicz</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Bootstrap 5 CSS & Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/pages.css">
+  <link rel="stylesheet" href="../css/responsive.css">
+</head>
+
+<body>
+  <!-- Global Interactive Dot-Grid Canvas Background (Covers entire Body / all sections) -->
+  <canvas id="globalDotGridCanvas"></canvas>
+
+  <header class="site-header" id="top">
+    <div class="site-container header-row">
+      <a class="brand" href="../index.html" aria-label="Sri Mahavishnu Colour Graphicz home">
+        <span class="brand-mark">
+          <img src="../assets/images/logo/colour-graphicz.png" alt="Sri Mahavishnu Colour Graphicz logo">
+        </span>
+        <span class="brand-copy">
+          <span>Sri Mahavishnu</span>
+          <strong>Colour Graphicz</strong>
+        </span>
+      </a>
+
+      <div class="navbar-capsule navbar navbar-expand-lg" aria-label="Primary navigation">
+        <div class="collapse navbar-collapse" id="siteNavigation">
+          <ul class="navbar-nav nav-links mx-auto">
+            <li class="nav-item"><a class="nav-link" href="../index.html">Home</a></li>
+            <li class="nav-item"><a class="nav-link" href="about.html">About</a></li>
+            <li class="nav-item"><a class="nav-link" href="services.html">Services</a></li>
+            <li class="nav-item"><a class="nav-link" href="all-categories.html">All Categories</a></li>
+            <li class="nav-item"><a class="nav-link" href="portfolio.html">Portfolio</a></li>
+            <li class="nav-item"><a class="nav-link" href="gallery.html">Gallery</a></li>
+            <li class="nav-item"><a class="nav-link" href="contact.html">Contact Us</a></li>
+          </ul>
+          <a class="quote-button active" href="quotation.html">Get a Free Quotation <i class="bi bi-arrow-up-right"></i></a>
+        </div>
+      </div>
+
+      <div class="utility-tray header-actions" aria-label="Controls">
+        <button class="mobile-menu-btn nav-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#siteNavigation" aria-controls="siteNavigation" aria-expanded="false" aria-label="Toggle navigation">
+          <i class="bi bi-list"></i>
+          <span class="menu-text">Menu</span>
+        </button>
+
+        <button class="theme-toggle" type="button" id="themeToggleBtn" aria-label="Toggle dark mode" title="Toggle dark mode">
+          <i class="bi bi-moon-stars-fill"></i>
+        </button>
+
+        <div class="flip-clock" aria-label="Current India time">
+          <span class="clock-zone">IST</span>
+          <div class="clock-digits" id="indiaClock">
+            <span class="clock-digit">0</span><span class="clock-digit">0</span><span class="clock-separator">:</span><span class="clock-digit">0</span><span class="clock-digit">0</span><span class="clock-separator">:</span><span class="clock-digit">0</span><span class="clock-digit">0</span>
+          </div>
+          <span class="clock-meridiem" id="clockMeridiem">AM</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-banner">
+      <div class="site-container">
+        <div class="banner-kicker">{ Instant Estimation & Quotation Engine }</div>
+        <h1 class="banner-title">Request Your Custom Print Quotation</h1>
+        <p class="text-muted mt-2">Get instant live pricing, statutory GST calculation, and seamless 1-click conversion to an Official Tax Invoice.</p>
+      </div>
+    </section>
+
+    <section class="py-5">
+      <div class="site-container">
+        <div class="row g-4">
+          
+          <!-- Left: Estimation Configuration Form -->
+          <div class="col-lg-7">
+            <div class="quote-form-card shadow-sm border p-4 p-md-5 rounded-4 bg-white">
+              <form id="quotationForm">
+                
+                <!-- Customer Details -->
+                <div class="form-section-title d-flex align-items-center gap-2 mb-3">
+                  <span class="badge bg-dark rounded-circle px-2 py-1">1</span>
+                  <span class="fw-bold fs-5">Customer & Delivery Details</span>
+                </div>
+                <div class="row g-3 mb-4">
+                  <div class="col-md-6">
+                    <label class="form-label fw-bold small text-muted">Full Name *</label>
+                    <input type="text" id="quoteCustName" class="form-control" placeholder="Rajesh Kumar" required value="Rajesh Kumar">
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label fw-bold small text-muted">Company Name</label>
+                    <input type="text" id="quoteCustCompany" class="form-control" placeholder="Acme Foods & Retail" value="Acme Foods & Retail">
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label fw-bold small text-muted">Phone / WhatsApp *</label>
+                    <input type="tel" id="quoteCustPhone" class="form-control" placeholder="+91 98421 77312" required value="+91 98421 77312">
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label fw-bold small text-muted">Delivery State (GST Rule) *</label>
+                    <select id="quoteCustState" class="form-select" required>
+                      <option value="Tamil Nadu" data-code="33" selected>Tamil Nadu (State Code 33 - CGST+SGST)</option>
+                      <option value="Karnataka" data-code="29">Karnataka (State Code 29 - IGST)</option>
+                      <option value="Kerala" data-code="32">Kerala (State Code 32 - IGST)</option>
+                      <option value="Andhra Pradesh" data-code="37">Andhra Pradesh (State Code 37 - IGST)</option>
+                      <option value="Maharashtra" data-code="27">Maharashtra (State Code 27 - IGST)</option>
+                      <option value="Other State" data-code="99">Other State (IGST)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- Project Specification -->
+                <div class="form-section-title d-flex align-items-center gap-2 mb-3">
+                  <span class="badge bg-dark rounded-circle px-2 py-1">2</span>
+                  <span class="fw-bold fs-5">Print & Packaging Specifications</span>
+                </div>
+                <div class="row g-3 mb-4">
+                  <div class="col-md-6">
+                    <label class="form-label fw-bold small text-muted">Primary Product / Service *</label>
+                    <select id="quoteService" class="form-select" required>
+                      <option value="Custom Packaging Boxes" data-base="3.50" data-hsn="4819" data-rate="18" selected>Custom Packaging Boxes & Cartons (HSN 4819)</option>
+                      <option value="Die-Cut Product Stickers" data-base="0.85" data-hsn="4821" data-rate="18">Die-Cut Product Stickers & Labels (HSN 4821)</option>
+                      <option value="Commercial Brochures & Books" data-base="14.00" data-hsn="4901" data-rate="12">Commercial Catalogues & Brochures (HSN 4901)</option>
+                      <option value="Premium Business Cards" data-base="4.99" data-hsn="4911" data-rate="18">Luxury Business Cards (HSN 4911)</option>
+                      <option value="Wedding & Invitation Cards" data-base="22.00" data-hsn="4909" data-rate="18">Custom Invitation Cards (HSN 4909)</option>
+                    </select>
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label fw-bold small text-muted">Estimated Quantity *</label>
+                    <select id="quoteQty" class="form-select" required>
+                      <option value="250">250 pcs</option>
+                      <option value="500" selected>500 pcs</option>
+                      <option value="1000">1,000 pcs (10% Volume Discount)</option>
+                      <option value="2500">2,500 pcs (18% Volume Discount)</option>
+                      <option value="5000">5,000 pcs (25% Volume Discount)</option>
+                    </select>
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label fw-bold small text-muted">Finished Dimensions</label>
+                    <input type="text" id="quoteDimensions" class="form-control" placeholder="e.g. 6 x 4 x 2 inches" value="6 x 4 x 2 inches">
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label fw-bold small text-muted">Special Finishing</label>
+                    <select id="quoteFinish" class="form-select">
+                      <option value="Standard CMYK" data-extra="0">Standard Offset CMYK</option>
+                      <option value="Matte Lamination" data-extra="0.40">Matte Thermal Lamination (+₹0.40/pc)</option>
+                      <option value="Spot UV Coating" data-extra="0.75" selected>Spot UV Gloss Highlight (+₹0.75/pc)</option>
+                      <option value="Gold Foil Stamping" data-extra="1.20">Gold Foil Stamping (+₹1.20/pc)</option>
+                      <option value="Embossing & Spot UV" data-extra="1.60">Embossing & Spot UV (+₹1.60/pc)</option>
+                    </select>
+                  </div>
+                  <div class="col-12">
+                    <label class="form-label fw-bold small text-muted">Project Notes & Artwork Details</label>
+                    <textarea id="quoteNotes" class="form-control" rows="2" placeholder="Custom dieline provided, 350 GSM Food-Grade Cyber XL Board requested."></textarea>
+                  </div>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2">
+                  <button type="submit" class="btn btn-dark rounded-pill px-4 py-2 fw-bold">
+                    <i class="bi bi-calculator me-1"></i> Update Live Estimate
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <!-- Right: Live Instant Estimation & 1-Click Invoice Converter -->
+          <div class="col-lg-5">
+            <div class="card border rounded-4 shadow-sm p-4 sticky-top" style="top: 100px; background: #fafafa;">
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <span class="badge bg-warning text-dark px-3 py-2 rounded-pill fw-bold">
+                  <i class="bi bi-receipt-cutoff me-1"></i> ESTIMATION PREVIEW
+                </span>
+                <span class="text-muted small fw-semibold" id="estRefBadge">QUOT-SMCG-2026-PENDING</span>
+              </div>
+
+              <h4 class="fw-bold mb-1" id="estProductTitle">Custom Packaging Boxes & Cartons</h4>
+              <div class="text-muted small mb-3" id="estSpecTitle">500 pcs • Spot UV Gloss Highlight</div>
+
+              <div class="bg-white border rounded-3 p-3 mb-3">
+                <div class="d-flex justify-content-between mb-2 small text-muted">
+                  <span>Base Unit Rate:</span>
+                  <span class="fw-bold text-dark" id="estUnitRate">₹4.25 / pc</span>
+                </div>
+                <div class="d-flex justify-content-between mb-2 small text-muted">
+                  <span>Taxable Subtotal:</span>
+                  <span class="fw-bold text-dark" id="estTaxable">₹2,125.00</span>
+                </div>
+                <div class="d-flex justify-content-between mb-2 small text-muted">
+                  <span id="estGstLabel">CGST (9%) + SGST (9%):</span>
+                  <span class="fw-bold text-dark" id="estGstAmount">₹382.50</span>
+                </div>
+                <hr class="my-2">
+                <div class="d-flex justify-content-between fs-5 fw-bold text-dark">
+                  <span>Estimated Total:</span>
+                  <span class="text-primary" id="estTotal">₹2,508.00</span>
+                </div>
+                <div class="text-muted small mt-1" id="estHsnMeta">HSN: 4819 • Inclusive of Sivakasi Press Unit Packaging</div>
+              </div>
+
+              <!-- Action Buttons -->
+              <div class="d-grid gap-2">
+                <button type="button" class="btn btn-success fw-bold py-3 rounded-pill" id="btnConvertAndGoInvoice">
+                  <i class="bi bi-arrow-repeat me-1"></i> Convert to Official Tax Invoice
+                </button>
+                <button type="button" class="btn btn-outline-dark fw-bold py-2 rounded-pill" id="btnSendQuoteWhatsapp">
+                  <i class="bi bi-whatsapp text-success me-1"></i> Send Quote to WhatsApp
+                </button>
+              </div>
+
+              <div class="small text-muted text-center mt-3">
+                <i class="bi bi-shield-check text-success me-1"></i> 7-Day Auto-Purge Supabase Storage & Permanent Google Drive Archival supported upon generation.
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Floating CTA Card Banner -->
+  <section class="site-cta-section">
+    <div class="site-container">
+      <div class="site-cta-card">
+        <h2 class="site-cta-title">Ready to Print Your Next Batch?</h2>
+        <p class="site-cta-subtitle">Quality • Creativity • Commitment. That's Our Promise to every business.</p>
+        <div class="site-cta-actions">
+          <a class="btn-cta-primary" href="quotation.html">
+            Request Free Sample Kit <i class="bi bi-box-seam-fill"></i>
+          </a>
+          <a class="btn-cta-phone" href="tel:+918438283441">
+            <i class="bi bi-telephone-fill"></i> +91 84382 83441
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Site Footer -->
+  <footer class="site-footer">
+    <div class="site-container">
+      <div class="footer-grid">
+        <!-- Col 1: Brand & Slogan -->
+        <div class="footer-col footer-col-brand">
+          <a class="brand footer-brand" href="../index.html">
+            <span class="brand-mark">
+              <img src="../assets/images/logo/colour-graphicz.png" alt="Sri Mahavishnu Colour Graphicz logo">
+            </span>
+            <span class="brand-copy">
+              <span>Sri Mahavishnu</span>
+              <strong>Colour Graphicz</strong>
+            </span>
+          </a>
+          <p class="footer-desc">
+            Designs That Speak; Prints That Impress. 6-Color offset printing & custom packaging manufacturer in Sivakasi.
+          </p>
+          <div class="footer-clock-box">
+            <i class="bi bi-clock-history"></i>
+            <span id="footerClockTime">07:42:51 PM</span> (IST)
+          </div>
+        </div>
+
+        <!-- Col 2: Navigation -->
+        <div class="footer-col">
+          <h4 class="footer-heading">Navigation</h4>
+          <ul class="footer-links">
+            <li><a href="../index.html">Home</a></li>
+            <li><a href="about.html">About Us</a></li>
+            <li><a href="services.html">Services</a></li>
+            <li><a href="products.html">Our Products</a></li>
+            <li><a href="all-categories.html">All Categories</a></li>
+            <li><a href="portfolio.html">Portfolio</a></li>
+          </ul>
+        </div>
+
+        <!-- Col 3: Quick Links -->
+        <div class="footer-col">
+          <h4 class="footer-heading">Quick Links</h4>
+          <ul class="footer-links">
+            <li><a href="gallery.html">Gallery</a></li>
+            <li><a href="quotation.html">Get Quote</a></li>
+            <li><a href="contact.html">Contact Us</a></li>
+          </ul>
+        </div>
+
+        <!-- Col 4: Main Office Contact Info -->
+        <div class="footer-col footer-col-contact">
+          <h4 class="footer-heading">Sivakasi Main Office</h4>
+          <ul class="footer-contact-list">
+            <li>
+              <i class="bi bi-geo-alt-fill"></i>
+              <span>1073/3 P.K.N. Road, near Nandhini Bakery, Sivakasi - 626189</span>
+            </li>
+            <li>
+              <i class="bi bi-telephone-fill"></i>
+              <a href="tel:+918438283441">+91 84382 83441</a>
+            </li>
+            <li>
+              <i class="bi bi-envelope-fill"></i>
+              <a href="mailto:colourgraphiczdesigner@gmail.com">colourgraphiczdesigner@gmail.com</a>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom-bar">
+        <p>© 2026 Sri Mahavishnu Colour Graphicz. All Rights Reserved.</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Bootstrap 5 JS Bundle -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <!-- Modular Scripts -->
+  <script src="../js/theme.js"></script>
+  <script src="../js/clock.js"></script>
+  <script src="../js/canvas.js"></script>
+  <script src="../js/navbar.js"></script>
+  <script src="../js/cart.js"></script>
+
+  <!-- Interactive Quotation Engine & Conversion Script -->
+  <script type="module">
+    import { calculateGSTSummary } from "../js/invoice-engine.js";
+
+    document.addEventListener("DOMContentLoaded", () => {
+      const quoteForm = document.getElementById("quotationForm");
+      const quoteCustName = document.getElementById("quoteCustName");
+      const quoteCustCompany = document.getElementById("quoteCustCompany");
+      const quoteCustPhone = document.getElementById("quoteCustPhone");
+      const quoteCustState = document.getElementById("quoteCustState");
+      
+      const quoteService = document.getElementById("quoteService");
+      const quoteQty = document.getElementById("quoteQty");
+      const quoteDimensions = document.getElementById("quoteDimensions");
+      const quoteFinish = document.getElementById("quoteFinish");
+      const quoteNotes = document.getElementById("quoteNotes");
+
+      // Preview elements
+      const estRefBadge = document.getElementById("estRefBadge");
+      const estProductTitle = document.getElementById("estProductTitle");
+      const estSpecTitle = document.getElementById("estSpecTitle");
+      const estUnitRate = document.getElementById("estUnitRate");
+      const estTaxable = document.getElementById("estTaxable");
+      const estGstLabel = document.getElementById("estGstLabel");
+      const estGstAmount = document.getElementById("estGstAmount");
+      const estTotal = document.getElementById("estTotal");
+      const estHsnMeta = document.getElementById("estHsnMeta");
+      
+      const btnConvertAndGoInvoice = document.getElementById("btnConvertAndGoInvoice");
+      const btnSendQuoteWhatsapp = document.getElementById("btnSendQuoteWhatsapp");
+
+      // Generate a dynamic Quotation ID
+      const quotationId = "QUOT-SMCG-" + Math.floor(100000 + Math.random() * 900000);
+      if (estRefBadge) estRefBadge.textContent = quotationId;
+
+      let currentEstimateState = null;
+
+      function updateCalculation() {
+        const optService = quoteService.options[quoteService.selectedIndex];
+        const baseRate = parseFloat(optService.getAttribute("data-base")) || 5.00;
+        const hsnCode = optService.getAttribute("data-hsn") || "4911";
+        const serviceName = optService.value;
+
+        const optFinish = quoteFinish.options[quoteFinish.selectedIndex];
+        const extraFinish = parseFloat(optFinish.getAttribute("data-extra")) || 0;
+        const finishName = optFinish.value;
+
+        const qty = parseInt(quoteQty.value, 10) || 500;
+        const dimensions = quoteDimensions.value || "Custom Standard";
+
+        // Volume discounts
+        let volumeDiscountRate = 0;
+        if (qty >= 5000) volumeDiscountRate = 0.25;
+        else if (qty >= 2500) volumeDiscountRate = 0.18;
+        else if (qty >= 1000) volumeDiscountRate = 0.10;
+
+        const effectiveUnitRate = Math.max(0.20, (baseRate + extraFinish) * (1 - volumeDiscountRate));
+        const taxableTotal = Math.round(effectiveUnitRate * qty * 100) / 100;
+
+        // GST calculation based on delivery state
+        const optState = quoteCustState.options[quoteCustState.selectedIndex];
+        const stateName = optState.value;
+        const stateCode = optState.getAttribute("data-code") || "33";
+
+        const tempItem = [{
+          name: serviceName,
+          spec: `${qty} pcs • ${dimensions} • ${finishName}`,
+          qty: qty,
+          rate: effectiveUnitRate,
+          price: effectiveUnitRate,
+          total: taxableTotal,
+          hsn: hsnCode
+        }];
+
+        const gstSummary = calculateGSTSummary(tempItem, stateName, stateCode, 0);
+
+        // Update preview UI
+        if (estProductTitle) estProductTitle.textContent = serviceName;
+        if (estSpecTitle) estSpecTitle.textContent = `${qty.toLocaleString("en-IN")} pcs • ${finishName} (${dimensions})`;
+        if (estUnitRate) estUnitRate.textContent = `₹${effectiveUnitRate.toFixed(2)} / pc`;
+        if (estTaxable) estTaxable.textContent = `₹${taxableTotal.toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
+        
+        if (gstSummary.isIntraState) {
+          if (estGstLabel) estGstLabel.textContent = "CGST (9%) + SGST (9%):";
+          if (estGstAmount) estGstAmount.textContent = `₹${(gstSummary.totalCgst + gstSummary.totalSgst).toFixed(2)}`;
+        } else {
+          if (estGstLabel) estGstLabel.textContent = "Integrated GST (IGST 18%):";
+          if (estGstAmount) estGstAmount.textContent = `₹${gstSummary.totalIgst.toFixed(2)}`;
+        }
+
+        if (estTotal) estTotal.textContent = `₹${gstSummary.grandTotal.toLocaleString("en-IN")}`;
+        if (estHsnMeta) estHsnMeta.textContent = `HSN: ${hsnCode} • State: ${stateName} (${stateCode}) • Fast Dispatch Sivakasi`;
+
+        // Store active calculation state
+        currentEstimateState = {
+          quotationId: quotationId,
+          date: new Date().toISOString(),
+          customer: {
+            name: quoteCustName.value || "Customer",
+            company: quoteCustCompany.value || "",
+            phone: quoteCustPhone.value || "+91 --",
+            state: stateName,
+            stateCode: stateCode,
+            address: `${quoteCustCompany.value ? quoteCustCompany.value + ', ' : ''}${stateName}`
+          },
+          items: tempItem,
+          gstSummary: gstSummary,
+          grandTotal: gstSummary.grandTotal
+        };
+      }
+
+      // Event listeners for instant reactivity
+      [quoteService, quoteQty, quoteFinish, quoteCustState, quoteDimensions].forEach(el => {
+        if (el) el.addEventListener("change", updateCalculation);
+      });
+      [quoteCustName, quoteCustCompany, quoteCustPhone].forEach(el => {
+        if (el) el.addEventListener("input", updateCalculation);
+      });
+
+      if (quoteForm) {
+        quoteForm.addEventListener("submit", (e) => {
+          e.preventDefault();
+          updateCalculation();
+        });
+      }
+
+      // Initial run
+      updateCalculation();
+
+      // Convert to Official Tax Invoice / View in Invoice Engine
+      if (btnConvertAndGoInvoice) {
+        btnConvertAndGoInvoice.addEventListener("click", () => {
+          updateCalculation();
+          if (!currentEstimateState) return;
+
+          // Encode payload safely
+          const payloadJson = JSON.stringify({
+            customer: currentEstimateState.customer,
+            items: currentEstimateState.items,
+            date: currentEstimateState.date,
+            grandTotal: currentEstimateState.grandTotal
+          });
+          const encoded = btoa(unescape(encodeURIComponent(payloadJson)));
+
+          // Redirect to invoice page in quotation mode
+          window.location.href = `invoice.html?type=quotation&id=${quotationId}&data=${encoded}`;
+        });
+      }
+
+      // Send to WhatsApp
+      if (btnSendQuoteWhatsapp) {
+        btnSendQuoteWhatsapp.addEventListener("click", () => {
+          updateCalculation();
+          if (!currentEstimateState) return;
+
+          const item = currentEstimateState.items[0];
+          const text = encodeURIComponent(
+            `*New Print Quotation Request*\n` +
+            `*Ref:* ${currentEstimateState.quotationId}\n` +
+            `*Customer:* ${currentEstimateState.customer.name} (${currentEstimateState.customer.phone})\n` +
+            `*Item:* ${item.name}\n` +
+            `*Spec:* ${item.spec}\n` +
+            `*Rate:* ₹${item.rate.toFixed(2)} / pc\n` +
+            `*Taxable:* ₹${item.total.toFixed(2)}\n` +
+            `*Est Total (incl. GST):* ₹${currentEstimateState.grandTotal}\n` +
+            `*Destination:* ${currentEstimateState.customer.state}\n` +
+            `Please confirm lead time & proofing.`
+          );
+
+          window.open(`https://wa.me/918438283441?text=${text}`, "_blank");
+        });
+      }
+
+    });
+  </script>
+</body>
+</html>
+

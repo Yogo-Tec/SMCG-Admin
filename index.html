@@ -1,0 +1,681 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Sri Mahavishnu Colour Graphicz - Premium Branding, Print & Packaging Solutions">
+  <title>Sri Mahavishnu Colour Graphicz</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap"
+    rel="stylesheet">
+
+  <!-- Bootstrap 5 CSS & Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"
+    integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+
+<body>
+  <!-- Global Interactive Dot-Grid Canvas Background (Covers entire Body / all sections) -->
+  <canvas id="globalDotGridCanvas"></canvas>
+
+  <!-- Site Navigation Header -->
+  <header class="site-header" id="top">
+    <div class="site-container header-row">
+      <a class="brand" href="index.html" aria-label="Sri Mahavishnu Colour Graphicz home">
+        <span class="brand-mark">
+          <img src="assets/images/logo/colour-graphicz.png" alt="Sri Mahavishnu Colour Graphicz logo">
+        </span>
+        <span class="brand-copy">
+          <span>Sri Mahavishnu</span>
+          <strong>Colour Graphicz</strong>
+        </span>
+      </a>
+
+      <div class="navbar-capsule navbar navbar-expand-lg" aria-label="Primary navigation">
+        <div class="collapse navbar-collapse" id="siteNavigation">
+          <ul class="navbar-nav nav-links mx-auto">
+            <li class="nav-item"><a class="nav-link active" aria-current="page" href="index.html">Home</a></li>
+            <li class="nav-item"><a class="nav-link" href="pages/about.html">About</a></li>
+            <li class="nav-item"><a class="nav-link" href="pages/services.html">Services</a></li>
+            <li class="nav-item"><a class="nav-link" href="pages/all-categories.html">All Categories</a></li>
+            <li class="nav-item"><a class="nav-link" href="pages/portfolio.html">Portfolio</a></li>
+            <li class="nav-item"><a class="nav-link" href="pages/gallery.html">Gallery</a></li>
+            <li class="nav-item"><a class="nav-link" href="pages/contact.html">Contact Us</a></li>
+          </ul>
+          <div class="d-flex align-items-center gap-2">
+            <a class="quote-button" href="pages/quotation.html">Get a Free Quotation <i class="bi bi-arrow-up-right"></i></a>
+            <button type="button" class="nav-cart-btn" data-bs-toggle="offcanvas" data-bs-target="#smcgCartOffcanvas" aria-label="View Cart">
+              <i class="bi bi-bag-check-fill"></i>
+              <span>Cart</span>
+              <span class="nav-cart-badge" id="navCartBadge">0</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="utility-tray header-actions" aria-label="Controls">
+        <button class="mobile-menu-btn nav-toggle" type="button" data-bs-toggle="collapse"
+          data-bs-target="#siteNavigation" aria-controls="siteNavigation" aria-expanded="false"
+          aria-label="Toggle navigation">
+          <i class="bi bi-list"></i>
+          <span class="menu-text">Menu</span>
+        </button>
+
+        <button class="theme-toggle" type="button" id="themeToggleBtn" aria-label="Toggle dark mode"
+          title="Toggle dark mode">
+          <i class="bi bi-moon-stars-fill"></i>
+        </button>
+
+        <!-- Mobile Header Quick Cart Button -->
+        <button type="button" class="mobile-header-cart-btn nav-cart-btn d-lg-none" data-bs-toggle="offcanvas"
+          data-bs-target="#smcgCartOffcanvas" aria-label="View Cart" title="View Cart">
+          <i class="bi bi-bag-check-fill"></i>
+          <span class="d-none d-sm-inline">Cart</span>
+          <span class="nav-cart-badge">0</span>
+        </button>
+
+        <div class="flip-clock" aria-label="Current India time">
+          <span class="clock-zone">IST</span>
+          <div class="clock-digits" id="indiaClock" data-value="095514">
+            <span class="clock-digit">0</span><span class="clock-digit">9</span>
+            <span class="clock-separator">:</span>
+            <span class="clock-digit">5</span><span class="clock-digit">5</span>
+            <span class="clock-separator">:</span>
+            <span class="clock-digit">1</span><span class="clock-digit">4</span>
+          </div>
+          <span class="clock-meridiem" id="clockMeridiem">AM</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero Section with Dual Radial Gradients & Interactive Card Deck -->
+    <section class="hero-deck" id="heroDeckSection">
+      <div class="site-container">
+        <div class="hero-deck-intro">
+          <div class="hero-kicker">
+            <span></span> Sri Mahavishnu Colour Graphicz
+          </div>
+          <h1>Your ideas deserve <em>centre stage.</em></h1>
+          <p class="hero-subtitle">We transform ideas into remarkable branding, print and packaging that earn attention
+            and build recognition.</p>
+        </div>
+
+        <!-- Big Card Deck Viewport -->
+        <div class="deck-viewport">
+          <div class="deck-stage is-intro-sliding" id="deckStage" aria-label="Interactive portfolio cards deck">
+            <!-- 6 Dynamic Big Cards rendered via JavaScript -->
+          </div>
+        </div>
+
+        <!-- 3 Clickable Dots Footer -->
+        <div class="deck-footer">
+          <div class="deck-dots" role="tablist" aria-label="Card Section Controls">
+            <button class="deck-dot is-active" type="button" data-index="0" role="tab" aria-selected="true"
+              aria-label="Section 1"></button>
+            <button class="deck-dot" type="button" data-index="1" role="tab" aria-selected="false"
+              aria-label="Section 2"></button>
+            <button class="deck-dot" type="button" data-index="2" role="tab" aria-selected="false"
+              aria-label="Section 3"></button>
+          </div>
+
+          <div class="hero-actions">
+            <a class="btn-hero-primary" href="#quote">Get a Free Quotation <i class="bi bi-arrow-up-right"></i></a>
+            <a class="btn-hero-secondary" href="#portfolio">Explore our work <i class="bi bi-arrow-right"></i></a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Next Section: Who We Are (About Agency Section) -->
+    <section class="who-we-are-section" id="about">
+      <div class="site-container">
+        <div class="who-header-top">
+          <div class="who-kicker-tag">{ Who We Are }</div>
+          <h2 class="who-header-title">WE ARE LEADING CREATIVE DESIGN & PRINTING AGENCY</h2>
+        </div>
+
+        <div class="who-grid">
+          <!-- Left Main Featured Image Card -->
+          <div class="who-main-card">
+            <img src="assets/images/agency_main.png" alt="Sri Mahavishnu Colour Graphicz Studio & Creative Workspace">
+
+            <!-- Rotating Badge in Bottom Left -->
+            <div class="who-badge-rotating" aria-hidden="true">
+              <svg class="text-spin" viewBox="0 0 100 100">
+                <path id="circlePath" d="M 50, 50 m -37, 0 a 37,37 0 1,1 74,0 a 37,37 0 1,1 -74,0" fill="none" />
+                <text font-size="8.5" font-weight="800" fill="currentColor" letter-spacing="2">
+                  <textPath href="#circlePath">• CREATE • IDEA • INSIGHT • SOLUTION</textPath>
+                </text>
+              </svg>
+              <div class="who-badge-icon">
+                <i class="bi bi-asterisk"></i>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column Stack -->
+          <div class="who-right-stack">
+            <!-- Top Story Card -->
+            <div class="who-story-card">
+              <div class="who-story-header-box">Our story</div>
+              <p class="who-story-text">
+                At Sri Mahavishnu Colour Graphicz, we specialize in crafting custom design-to-print solutions, including
+                brand identity, commercial printing, packaging design, and marketing collateral tailored to elevate your
+                business presence.
+              </p>
+            </div>
+
+            <!-- Bottom Secondary Image Card -->
+            <div class="who-sec-card">
+              <img src="assets/images/agency_desk.png" alt="Creative Workstation Setup">
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Statistics Row -->
+        <div class="who-stats-row">
+          <div class="who-stat-item">
+            <div class="who-stat-val">10<sup>+</sup></div>
+            <div class="who-stat-lbl">Years Experience</div>
+          </div>
+          <div class="who-stat-item">
+            <div class="who-stat-val">500<sup>+</sup></div>
+            <div class="who-stat-lbl">Projects Done</div>
+          </div>
+          <div class="who-stat-item">
+            <div class="who-stat-val">140<sup>+</sup></div>
+            <div class="who-stat-lbl">Happy Clients</div>
+          </div>
+          <div class="who-stat-item">
+            <div class="who-stat-val">98<sup>%</sup></div>
+            <div class="who-stat-lbl">Satisfied Clients</div>
+          </div>
+        </div>
+    </section>
+
+    <!-- Next Section: Our Esteemed Clients (Auto-Scrolling Marquee with 160x80 Logos) -->
+    <section class="clients-marquee-section" id="clients">
+      <div class="site-container">
+        <div class="clients-header">
+          <div class="clients-kicker">{ Trusted Partners }</div>
+          <h2 class="clients-title">OUR ESTEEMED CLIENTS & BRANDS</h2>
+          <p class="clients-desc">
+            We are proud to collaborate with world-leading brands and industry pioneers, delivering exceptional
+            branding, high-precision printing, and custom packaging solutions tailored for global scale.
+          </p>
+        </div>
+      </div>
+
+      <div class="marquee-wrapper">
+        <div class="marquee-track">
+          <!-- Set 1: 11 Client Logos from assets/images/Clients LOGO -->
+          <div class="client-logo-card"><img src="assets/images/Clients LOGO/GoogleLogoSept12015.png" alt="Google Logo"
+              class="client-logo-img"></div>
+          <div class="client-logo-card"><img src="assets/images/Clients LOGO/Amazon_logo.svg.webp" alt="Amazon Logo"
+              class="client-logo-img"></div>
+          <div class="client-logo-card"><img src="assets/images/Clients LOGO/Meta-Logo.png" alt="Meta Logo"
+              class="client-logo-img"></div>
+          <div class="client-logo-card"><img src="assets/images/Clients LOGO/YouTube-Logo-2015.png" alt="YouTube Logo"
+              class="client-logo-img"></div>
+          <div class="client-logo-card"><img src="assets/images/Clients LOGO/Instagram emblema.png" alt="Instagram Logo"
+              class="client-logo-img"></div>
+          <div class="client-logo-card"><img src="assets/images/Clients LOGO/Zomato-Logo.png" alt="Zomato Logo"
+              class="client-logo-img"></div>
+          <div class="client-logo-card"><img src="assets/images/Clients LOGO/Flipkart-Logo.png" alt="Flipkart Logo"
+              class="client-logo-img"></div>
+          <div class="client-logo-card"><img src="assets/images/Clients LOGO/Dominos-logo.png" alt="Dominos Logo"
+              class="client-logo-img"></div>
+          <div class="client-logo-card"><img src="assets/images/Clients LOGO/kfc_PNG53.png" alt="KFC Logo"
+              class="client-logo-img"></div>
+          <div class="client-logo-card"><img src="assets/images/Clients LOGO/29404-4-colours-image.png"
+              alt="4 Colours Graphic Logo" class="client-logo-img"></div>
+          <div class="client-logo-card"><img src="assets/images/Clients LOGO/pngwing.com (2).png" alt="Yahoo Logo"
+              class="client-logo-img"></div>
+        </div>
+
+        <div class="marquee-track" aria-hidden="true">
+          <!-- Set 2: Duplicate for Seamless Infinite Auto Loop Animation -->
+          <div class="client-logo-card"><img src="assets/images/Clients LOGO/GoogleLogoSept12015.png" alt="Google Logo"
+              class="client-logo-img"></div>
+          <div class="client-logo-card"><img src="assets/images/Clients LOGO/Amazon_logo.svg.webp" alt="Amazon Logo"
+              class="client-logo-img"></div>
+          <div class="client-logo-card"><img src="assets/images/Clients LOGO/Meta-Logo.png" alt="Meta Logo"
+              class="client-logo-img"></div>
+          <div class="client-logo-card"><img src="assets/images/Clients LOGO/YouTube-Logo-2015.png" alt="YouTube Logo"
+              class="client-logo-img"></div>
+          <div class="client-logo-card"><img src="assets/images/Clients LOGO/Instagram emblema.png" alt="Instagram Logo"
+              class="client-logo-img"></div>
+          <div class="client-logo-card"><img src="assets/images/Clients LOGO/Zomato-Logo.png" alt="Zomato Logo"
+              class="client-logo-img"></div>
+          <div class="client-logo-card"><img src="assets/images/Clients LOGO/Flipkart-Logo.png" alt="Flipkart Logo"
+              class="client-logo-img"></div>
+          <div class="client-logo-card"><img src="assets/images/Clients LOGO/Dominos-logo.png" alt="Dominos Logo"
+              class="client-logo-img"></div>
+          <div class="client-logo-card"><img src="assets/images/Clients LOGO/kfc_PNG53.png" alt="KFC Logo"
+              class="client-logo-img"></div>
+          <div class="client-logo-card"><img src="assets/images/Clients LOGO/29404-4-colours-image.png"
+              alt="4 Colours Graphic Logo" class="client-logo-img"></div>
+          <div class="client-logo-card"><img src="assets/images/Clients LOGO/pngwing.com (2).png" alt="Yahoo Logo"
+              class="client-logo-img"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Next Section: Showcasing Our Most Impactful Work (Scroll-Stack Animation & Custom View Cursor) -->
+    <section class="scroll-stack-section" id="impactfulWorkSection">
+      <div class="site-container">
+        <div class="scroll-stack-header">
+          <div class="scroll-stack-kicker">{ Featured Portfolio }</div>
+          <h2 class="scroll-stack-title">SHOWCASING OUR MOST IMPACTFUL WORK</h2>
+          <p class="scroll-stack-desc">
+            Explore our landmark projects in custom packaging engineering, high-end corporate brand identity, and
+            award-winning offset publication printing.
+          </p>
+        </div>
+
+        <div class="scroll-stack-container" id="scrollStackContainer">
+          <!-- Floating View Follower Cursor for Active Card -->
+          <div class="card-view-follower" id="cardViewFollower">
+            <span>View</span>
+            <i class="bi bi-eye"></i>
+          </div>
+
+          <!-- Card 1: Marketing / VELOCITY -->
+          <div class="stack-card">
+            <img src="assets/images/services/packaging.png" alt="Velocity Packaging Design" class="stack-card-bg">
+            <div class="stack-card-overlay"></div>
+            <div class="stack-card-header">
+              <span class="stack-card-tag">Marketing</span>
+              <h3 class="stack-card-name">VELOCITY</h3>
+            </div>
+            <div class="stack-card-bottom">
+              <p class="stack-card-sub">High-Performance Structural Packaging & Product Box System</p>
+            </div>
+          </div>
+
+          <!-- Card 2: Branding / AURA BOTANICALS -->
+          <div class="stack-card">
+            <img src="assets/images/services/branding.png" alt="Aura Botanicals Luxury Cosmetics" class="stack-card-bg">
+            <div class="stack-card-overlay"></div>
+            <div class="stack-card-header">
+              <span class="stack-card-tag">Branding</span>
+              <h3 class="stack-card-name">AURA BOTANICALS</h3>
+            </div>
+            <div class="stack-card-bottom">
+              <p class="stack-card-sub">Luxury Organic Cosmetic Packaging & Visual Brand Identity</p>
+            </div>
+          </div>
+
+          <!-- Card 3: Commercial Print / SPECTRUM EDITORIAL -->
+          <div class="stack-card">
+            <img src="assets/images/agency_main.png" alt="Spectrum Editorial Hardcover Catalogue" class="stack-card-bg">
+            <div class="stack-card-overlay"></div>
+            <div class="stack-card-header">
+              <span class="stack-card-tag">Commercial Print</span>
+              <h3 class="stack-card-name">SPECTRUM EDITORIAL</h3>
+            </div>
+            <div class="stack-card-bottom">
+              <p class="stack-card-sub">Hardcover Art Catalogue & High-Precision Offset Printing</p>
+            </div>
+          </div>
+
+          <!-- Card 4: Packaging / PRISM CARTONS -->
+          <div class="stack-card">
+            <img src="assets/images/agency_desk.png" alt="Prism Cartons Retail Boxes" class="stack-card-bg">
+            <div class="stack-card-overlay"></div>
+            <div class="stack-card-header">
+              <span class="stack-card-tag">Packaging</span>
+              <h3 class="stack-card-name">PRISM CARTONS</h3>
+            </div>
+            <div class="stack-card-bottom">
+              <p class="stack-card-sub">Die-Cut Custom Foil-Stamped Retail Display Boxes</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="services-interactive-section" id="services">
+      <!-- Floating Cursor Follower Image -->
+      <div class="service-mouse-preview" id="serviceMousePreview">
+        <img src="assets/images/hero cards/UI- Card.png" alt="Service Preview" id="servicePreviewImg">
+      </div>
+
+      <div class="site-container">
+        <div class="services-header-top">
+          <div class="services-kicker">{ Our Services }</div>
+          <h2 class="services-main-title">EXPLORE WHAT WE CAN DO FOR YOU</h2>
+        </div>
+
+        <div class="services-list" id="servicesList">
+          <div class="service-row" data-image="assets/images/services/branding.png">
+            <div class="service-left">
+              <span class="service-num">01</span>
+              <h3 class="service-name">BRAND IDENTITY</h3>
+              <span class="service-sub">Logo & Visual Design</span>
+            </div>
+            <div class="service-btn-plus"><i class="bi bi-plus-lg"></i></div>
+          </div>
+
+          <div class="service-row" data-image="assets/images/agency_main.png">
+            <div class="service-left">
+              <span class="service-num">02</span>
+              <h3 class="service-name">COMMERCIAL PRINTING</h3>
+              <span class="service-sub">Offset & Digital Print</span>
+            </div>
+            <div class="service-btn-plus"><i class="bi bi-plus-lg"></i></div>
+          </div>
+
+          <div class="service-row" data-image="assets/images/services/packaging.png">
+            <div class="service-left">
+              <span class="service-num">03</span>
+              <h3 class="service-name">PRODUCT PACKAGING</h3>
+              <span class="service-sub">Custom Boxes & Cartons</span>
+            </div>
+            <div class="service-btn-plus"><i class="bi bi-plus-lg"></i></div>
+          </div>
+
+          <div class="service-row" data-image="assets/images/hero cards/UI- Card.png">
+            <div class="service-left">
+              <span class="service-num">04</span>
+              <h3 class="service-name">LABELS & STICKERS</h3>
+              <span class="service-sub">Die-Cut Roll & Vinyl</span>
+            </div>
+            <div class="service-btn-plus"><i class="bi bi-plus-lg"></i></div>
+          </div>
+
+          <div class="service-row" data-image="assets/images/agency_desk.png">
+            <div class="service-left">
+              <span class="service-num">05</span>
+              <h3 class="service-name">CATALOGUES & BROCHURES</h3>
+              <span class="service-sub">Editorial Collateral</span>
+            </div>
+            <div class="service-btn-plus"><i class="bi bi-plus-lg"></i></div>
+          </div>
+
+          <div class="service-row" data-image="assets/images/services/branding.png">
+            <div class="service-left">
+              <span class="service-num">06</span>
+              <h3 class="service-name">BOOKS & PUBLISHING</h3>
+              <span class="service-sub">Hardcover & Softcover</span>
+            </div>
+            <div class="service-btn-plus"><i class="bi bi-plus-lg"></i></div>
+          </div>
+
+          <div class="service-row" data-image="assets/images/agency_main.png">
+            <div class="service-left">
+              <span class="service-num">07</span>
+              <h3 class="service-name">LARGE FORMAT PRINT</h3>
+              <span class="service-sub">Banners, Vinyl & Boards</span>
+            </div>
+            <div class="service-btn-plus"><i class="bi bi-plus-lg"></i></div>
+          </div>
+
+          <div class="service-row" data-image="assets/images/services/packaging.png">
+            <div class="service-left">
+              <span class="service-num">08</span>
+              <h3 class="service-name">PROMO & MERCHANDISE</h3>
+              <span class="service-sub">Corporate Gifts & Cards</span>
+            </div>
+            <div class="service-btn-plus"><i class="bi bi-plus-lg"></i></div>
+          </div>
+
+          <div class="service-row" data-image="assets/images/hero cards/UI- Card.png">
+            <div class="service-left">
+              <span class="service-num">09</span>
+              <h3 class="service-name">UI/UX & WEB DESIGN</h3>
+              <span class="service-sub">Digital Brand Presence</span>
+            </div>
+            <div class="service-btn-plus"><i class="bi bi-plus-lg"></i></div>
+          </div>
+
+          <!-- View All Services Row -->
+          <a href="#services-all" class="service-row service-view-more-row" data-image="assets/images/agency_main.png">
+            <div class="service-left">
+              <span class="service-num">10</span>
+              <h3 class="service-name">VIEW ALL SERVICES</h3>
+              <span class="service-sub">Explore Complete Catalogue</span>
+            </div>
+            <div class="service-btn-plus"><i class="bi bi-arrow-up-right"></i></div>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Next Section: How We Work (7-Stage Redesigned Horizontal Process Cards) -->
+    <section class="horizontal-process-section" id="howWeWorkSection">
+      <div class="process-sticky-wrapper">
+        <div class="process-header-box">
+          <div class="process-kicker">{ How We Work }</div>
+          <h2 class="process-title">STRATEGIC STEPS TO IMPACTFUL RESULTS</h2>
+        </div>
+
+        <div class="process-track-viewport">
+          <!-- High-Visibility Connecting Progress Line with Single Center Point Badge -->
+          <div class="process-connecting-line">
+            <div class="process-line-fill" id="processLineProgress"></div>
+            <div class="process-center-stage-badge" id="processCenterStageBadge">
+              <span id="centerStageNum">01</span>
+            </div>
+          </div>
+
+          <div class="process-track" id="processHorizontalTrack">
+            <!-- Stage 01: Consultation -->
+            <div class="process-card">
+              <div class="process-card-top">
+                <span class="process-stage-badge">STAGE 01</span>
+                <div class="process-card-icon"><i class="bi bi-chat-dots-fill"></i></div>
+              </div>
+              <div class="process-card-body">
+                <h3 class="process-card-title">Consultation</h3>
+                <p class="process-card-text">We understand your needs, discuss your specific requirements, and provide
+                  expert creative advice.</p>
+              </div>
+            </div>
+
+            <!-- Stage 02: Design -->
+            <div class="process-card">
+              <div class="process-card-top">
+                <span class="process-stage-badge">STAGE 02</span>
+                <div class="process-card-icon"><i class="bi bi-vector-pen"></i></div>
+              </div>
+              <div class="process-card-body">
+                <h3 class="process-card-title">Design</h3>
+                <p class="process-card-text">Our creative team designs bespoke concepts, dielines, and visual assets
+                  tailored to your brand and goals.</p>
+              </div>
+            </div>
+
+            <!-- Stage 03: Approval -->
+            <div class="process-card">
+              <div class="process-card-top">
+                <span class="process-stage-badge">STAGE 03</span>
+                <div class="process-card-icon"><i class="bi bi-file-earmark-check-fill"></i></div>
+              </div>
+              <div class="process-card-body">
+                <h3 class="process-card-title">Approval</h3>
+                <p class="process-card-text">You review the design proofs, request changes if needed, and grant final
+                  production approval.</p>
+              </div>
+            </div>
+
+            <!-- Stage 04: Printing -->
+            <div class="process-card">
+              <div class="process-card-top">
+                <span class="process-stage-badge">STAGE 04</span>
+                <div class="process-card-icon"><i class="bi bi-printer-fill"></i></div>
+              </div>
+              <div class="process-card-body">
+                <h3 class="process-card-title">Printing</h3>
+                <p class="process-card-text">We use high-quality offset & digital printing technology to bring your
+                  design to life with vivid accuracy.</p>
+              </div>
+            </div>
+
+            <!-- Stage 05: Finishing -->
+            <div class="process-card">
+              <div class="process-card-top">
+                <span class="process-stage-badge">STAGE 05</span>
+                <div class="process-card-icon"><i class="bi bi-scissors"></i></div>
+              </div>
+              <div class="process-card-body">
+                <h3 class="process-card-title">Finishing</h3>
+                <p class="process-card-text">Your prints are precision cut, die-cut, foil stamped, laminated, and
+                  finished with care and precision.</p>
+              </div>
+            </div>
+
+            <!-- Stage 06: Quality Check -->
+            <div class="process-card">
+              <div class="process-card-top">
+                <span class="process-stage-badge">STAGE 06</span>
+                <div class="process-card-icon"><i class="bi bi-shield-check"></i></div>
+              </div>
+              <div class="process-card-body">
+                <h3 class="process-card-title">Quality Check</h3>
+                <p class="process-card-text">We carefully inspect every detail and color run to ensure the highest
+                  international quality standards.</p>
+              </div>
+            </div>
+
+            <!-- Stage 07: Delivery -->
+            <div class="process-card">
+              <div class="process-card-top">
+                <span class="process-stage-badge">STAGE 07</span>
+                <div class="process-card-icon"><i class="bi bi-truck"></i></div>
+              </div>
+              <div class="process-card-body">
+                <h3 class="process-card-title">Delivery</h3>
+                <p class="process-card-text">Your order is securely packed and delivered on time, every time, directly
+                  to your location.</p>
+              </div>
+            </div>
+
+            <!-- Promise Card Banner -->
+            <div class="process-promise-card">
+              <div class="process-promise-icon"><i class="bi bi-check-circle-fill"></i></div>
+              <h3 class="process-promise-title">Our Promise</h3>
+              <p class="process-promise-text">Quality. Creativity. Commitment. That's Our Promise to Every Client.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Floating CTA Card Banner -->
+  <section class="site-cta-section">
+    <div class="site-container">
+      <div class="site-cta-card">
+        <h2 class="site-cta-title">Ready to Print Your Next Batch?</h2>
+        <p class="site-cta-subtitle">Quality • Creativity • Commitment. That's Our Promise to every business.</p>
+        <div class="site-cta-actions">
+          <a class="btn-cta-primary" href="pages/quotation.html">
+            Request Free Sample Kit <i class="bi bi-box-seam-fill"></i>
+          </a>
+          <a class="btn-cta-phone" href="tel:+918438283441">
+            <i class="bi bi-telephone-fill"></i> +91 84382 83441
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Site Footer -->
+  <footer class="site-footer">
+    <div class="site-container">
+      <div class="footer-grid">
+        <!-- Col 1: Brand & Slogan -->
+        <div class="footer-col footer-col-brand">
+          <a class="brand footer-brand" href="index.html">
+            <span class="brand-mark">
+              <img src="assets/images/logo/colour-graphicz.png" alt="Sri Mahavishnu Colour Graphicz logo">
+            </span>
+            <span class="brand-copy">
+              <span>Sri Mahavishnu</span>
+              <strong>Colour Graphicz</strong>
+            </span>
+          </a>
+          <p class="footer-desc">
+            Designs That Speak; Prints That Impress. 6-Color offset printing & custom packaging manufacturer in
+            Sivakasi.
+          </p>
+          <div class="footer-clock-box">
+            <i class="bi bi-clock-history"></i>
+            <span id="footerClockTime">07:42:51 PM</span> (IST)
+          </div>
+        </div>
+
+        <!-- Col 2: Navigation -->
+        <div class="footer-col">
+          <h4 class="footer-heading">Navigation</h4>
+          <ul class="footer-links">
+            <li><a href="index.html">Home</a></li>
+            <li><a href="pages/about.html">About Us</a></li>
+            <li><a href="pages/services.html">Services</a></li>
+            <li><a href="pages/products.html">Our Products</a></li>
+            <li><a href="pages/all-categories.html">All Categories</a></li>
+            <li><a href="pages/portfolio.html">Portfolio</a></li>
+          </ul>
+        </div>
+
+        <!-- Col 3: Quick Links -->
+        <div class="footer-col">
+          <h4 class="footer-heading">Quick Links</h4>
+          <ul class="footer-links">
+            <li><a href="pages/gallery.html">Gallery</a></li>
+            <li><a href="pages/quotation.html">Get Quote</a></li>
+            <li><a href="pages/contact.html">Contact Us</a></li>
+          </ul>
+        </div>
+
+        <!-- Col 4: Main Office Contact Info -->
+        <div class="footer-col footer-col-contact">
+          <h4 class="footer-heading">Sivakasi Main Office</h4>
+          <ul class="footer-contact-list">
+            <li>
+              <i class="bi bi-geo-alt-fill"></i>
+              <span>1073/3 P.K.N. Road, near Nandhini Bakery, Sivakasi - 626189</span>
+            </li>
+            <li>
+              <i class="bi bi-telephone-fill"></i>
+              <a href="tel:+918438283441">+91 84382 83441</a>
+            </li>
+            <li>
+              <i class="bi bi-envelope-fill"></i>
+              <a href="mailto:colourgraphiczdesigner@gmail.com">colourgraphiczdesigner@gmail.com</a>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom-bar">
+        <p>© 2026 Sri Mahavishnu Colour Graphicz. All Rights Reserved.</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Bootstrap 5 JS Bundle -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+    integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
+    crossorigin="anonymous"></script>
+
+  <!-- Modular Scripts -->
+  <script src="js/theme.js"></script>
+  <script src="js/clock.js"></script>
+  <script src="js/canvas.js"></script>
+  <script src="js/navbar.js"></script>
+  <script src="js/cart.js"></script>
+  <script src="js/home-interactions.js"></script>
+</body>
+
+</html>
