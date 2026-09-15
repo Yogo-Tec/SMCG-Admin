@@ -1,0 +1,1171 @@
+/**
+ * Sri Mahavishnu Colour Graphicz - Google Sheets Web-Publish Client Bridge
+ * Synchronizes frontend data with a published Google Spreadsheet or CSV feed.
+ * Supports Full Read & Write Backend capabilities via Google Sheets & Apps Script.
+ */
+
+import { SEED_PRODUCTS, SEED_CATEGORIES } from "../src/data/seed-catalog.js";
+
+export const DEFAULT_USER_SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRDdLnmWyWlVRZIXqPDO6vU9cb4fqfvBC_KBoMlNN2is4q45GV5r1zV2kij-UqQ2Fq-aKO2jmOiREwt/pubhtml";
+
+/**
+ * Normalizes any order record from Google Sheets, JSON, or LocalStorage
+ * preventing undefined values or key mismatch errors.
+ */
+export function normalizeOrderRecord(raw) {
+  if (!raw || typeof raw !== "object") return null;
+
+  // Flatten & lowercase all properties for clean matching
+  const clean = {};
+  for (const k of Object.keys(raw)) {
+    const normKey = String(k).trim().toLowerCase().replace(/[\s_\-]+/g, "");
+    clean[normKey] = raw[k];
+  }
+
+  const rawId = raw.order_id || raw.id || raw.orderId || clean.orderid || clean.id || clean.ordernumber || clean.invoiceno || "";
+  const orderId = (rawId && rawId !== "undefined" && rawId !== "null") ? String(rawId).trim() : "";
+
+  const customerName = String(
+    raw.customer_name || raw.customerName || (raw.customer && raw.customer.name) || clean.customername || clean.customer || clean.name || clean.client || ""
+  ).trim();
+
+  const phone = String(
+    raw.phone || (raw.customer && raw.customer.phone) || clean.phone || clean.phonenumber || clean.mobile || clean.contact || ""
+  ).trim();
+
+  const address = String(
+    raw.address || (raw.customer && raw.customer.address) || clean.address || clean.deliveryaddress || ""
+  ).trim();
+
+  const date = String(
+    raw.date || raw.timestamp || clean.date || clean.orderdate || clean.timestamp || ""
+  ).trim();
+
+  let itemsSummary = String(
+    raw.items_summary || raw.itemsSummary || clean.itemssummary || clean.items || clean.products || clean.description || ""
+  ).trim();
+
+  if (!itemsSummary && Array.isArray(raw.items) && raw.items.length > 0) {
+    itemsSummary = raw.items.map(i => `${i.name || i.title || "Item"} (x${i.quantity || i.qty || 1})`).join(", ");
+  }
+
+  const subtotal = Number(raw.subtotal || clean.subtotal || 0);
+  const discount = Number(raw.discount || clean.discount || 0);
+  const grandTotal = Number(raw.grand_total || raw.grandTotal || raw.total || clean.grandtotal || clean.total || clean.amount || 0);
+  const status = String(raw.status || clean.status || clean.orderstatus || "NEW").trim().toUpperCase();
+  const notes = String(raw.notes || clean.notes || clean.remarks || (raw.customer && raw.customer.notes) || "").trim();
+  const billDriveLink = String(
+    raw.bill_drive_link || raw.bill_url || raw.billUrl || clean.billdrivelink || clean.billlink || clean.invoiceurl || clean.drivelink || ""
+  ).trim();
+
+  // If the record has no ID, no customer name, and total is 0, it's an empty row -> discard
+  if (!orderId && (!customerName || customerName === "Customer") && grandTotal === 0 && !phone && !itemsSummary) {
+    return null;
+  }
+
+  const validId = orderId || `SMCG-${Date.now().toString().slice(-6)}`;
+
+  return {
+    order_id: validId,
+    id: validId,
+    date: date || new Date().toISOString().replace("T", " ").slice(0, 19),
+    customer_name: customerName || "Customer",
+    phone: phone || "N/A",
+    address: address || "",
+    items_summary: itemsSummary || "Custom Print Order",
+    subtotal: subtotal,
+    discount: discount,
+    grand_total: grandTotal,
+    total: grandTotal,
+    status: status || "NEW",
+    notes: notes,
+    bill_drive_link: billDriveLink || (validId ? `https://drive.google.com/drive/folders/1zIQsMQvEssVUEeogtimdijxvn41d7tCD` : "")
+  };
+}
+
+class GoogleSheetsBridge {
+  constructor() {
+    this.sheetId = "";
+    this.publishedUrl = "";
+    this.appsScriptUrl = "";
+    this.cachedProducts = [...SEED_PRODUCTS];
+    this.cachedCategories = [...SEED_CATEGORIES];
+    this.cachedOrders = [];
+    this.isUsingLiveSheet = false;
+    this.lastSyncTime = null;
+
+    this.initFromStorage();
+    this.fetchSharedConfig();
+  }
+
+  initFromStorage() {
+    if (typeof window === "undefined") return;
+
+    try {
+      const stored = localStorage.getItem("smcg_google_sheet_url");
+      const appScript = localStorage.getItem("smcg_google_apps_script_url");
+      if (appScript) {
+        this.appsScriptUrl = appScript.trim();
+      }
+
+      // Initialize orders cache
+      const storedOrders = localStorage.getItem("smcg_sheet_orders");
+      if (storedOrders) {
+        try {
+          const parsed = JSON.parse(storedOrders);
+          if (Array.isArray(parsed)) {
+            this.cachedOrders = parsed.map(normalizeOrderRecord).filter(Boolean);
+          }
+        } catch (_) {}
+      }
+
+      if (stored && stored.trim().length > 0) {
+        this.setSheetUrl(stored, false);
+      } else if (window.__SMCG_ENV__ && window.__SMCG_ENV__.GOOGLE_SHEET_PUBLISHED_URL) {
+        this.setSheetUrl(window.__SMCG_ENV__.GOOGLE_SHEET_PUBLISHED_URL, false);
+      } else {
+        this.setSheetUrl(DEFAULT_USER_SHEET_URL, true);
+      }
+    } catch (e) {
+      console.warn("[SheetsBridge] Storage read error:", e);
+      this.setSheetUrl(DEFAULT_USER_SHEET_URL, false);
+    }
+  }
+
+  /**
+   * Loads shared config so any visitor / device has the active Apps Script URL
+   */
+  async fetchSharedConfig() {
+    if (typeof window === "undefined") return;
+    try {
+      const res = await fetch("/api/sheets-config");
+      if (res.ok) {
+        const json = await res.json();
+        if (json.appsScriptUrl && !this.appsScriptUrl) {
+          this.setAppsScriptUrl(json.appsScriptUrl, true);
+        }
+        if (json.sheetUrl && !this.publishedUrl) {
+          this.setSheetUrl(json.sheetUrl, true);
+        }
+      }
+    } catch (_) {
+      try {
+        const res2 = await fetch("/config/sheets-config.json");
+        if (res2.ok) {
+          const json2 = await res2.json();
+          if (json2.appsScriptUrl && !this.appsScriptUrl) {
+            this.setAppsScriptUrl(json2.appsScriptUrl, true);
+          }
+        }
+      } catch (__) {}
+    }
+  }
+
+  setSheetUrl(url, persist = true) {
+    if (!url) return;
+    let cleanUrl = url.trim();
+    if (cleanUrl.startsWith("http://docs.google.com")) {
+      cleanUrl = cleanUrl.replace("http://docs.google.com", "https://docs.google.com");
+    }
+    this.publishedUrl = cleanUrl;
+
+    const match = this.publishedUrl.match(/docs\.google\.com\/spreadsheets\/(?:d\/e\/([a-zA-Z0-9-_]+)|d\/([a-zA-Z0-9-_]+))/);
+    if (match) {
+      this.sheetId = match[2] || match[1] || "";
+    }
+
+    const gidMatch = this.publishedUrl.match(/gid=([0-9]+)/);
+    this.sheetGid = gidMatch ? gidMatch[1] : "";
+
+    if (persist && typeof window !== "undefined") {
+      localStorage.setItem("smcg_google_sheet_url", this.publishedUrl);
+      // Also persist to shared config
+      fetch("/api/sheets-config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sheetUrl: this.publishedUrl, appsScriptUrl: this.appsScriptUrl })
+      }).catch(() => {});
+    }
+
+    console.info(`%c[SMCG Sheets Bridge] Connected Google Sheet: ${this.publishedUrl}`, "color: #0284c7; font-weight: bold;");
+  }
+
+  setAppsScriptUrl(url, persist = true) {
+    this.appsScriptUrl = (url || "").trim();
+    if (persist && typeof window !== "undefined") {
+      localStorage.setItem("smcg_google_apps_script_url", this.appsScriptUrl);
+      fetch("/api/sheets-config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ appsScriptUrl: this.appsScriptUrl, sheetUrl: this.publishedUrl })
+      }).catch(() => {});
+    }
+    console.info(`[SMCG Sheets Bridge] Configured Write Webhook URL: ${this.appsScriptUrl || "(none)"}`);
+  }
+
+  /**
+   * Parse CSV string into array of object records
+   */
+  parseCSV(csvText) {
+    const lines = csvText.split(/\r\n|\n/).filter((l) => l.trim().length > 0);
+    if (lines.length < 2) return [];
+
+    const headers = lines[0].split(",").map((h) => h.trim().replace(/^["']|["']$/g, "").toLowerCase());
+    const records = [];
+
+    for (let i = 1; i < lines.length; i++) {
+      const row = this.parseCSVLine(lines[i]);
+      if (row.length === 0 || !row.some((c) => c.trim().length > 0)) continue;
+
+      const obj = {};
+      headers.forEach((h, idx) => {
+        obj[h] = row[idx] !== undefined ? row[idx] : "";
+      });
+      records.push(obj);
+    }
+    return records;
+  }
+
+  parseCSVLine(text) {
+    const result = [];
+    let cur = "";
+    let inQuotes = false;
+    for (let i = 0; i < text.length; i++) {
+      const char = text[i];
+      if (char === '"' || char === "'") {
+        if (inQuotes && text[i + 1] === char) {
+          cur += char;
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (char === "," && !inQuotes) {
+        result.push(cur.trim());
+        cur = "";
+      } else {
+        cur += char;
+      }
+    }
+    result.push(cur.trim());
+    return result;
+  }
+
+  async getProducts(forceRefresh = false) {
+    if (!this.sheetId && !this.publishedUrl) {
+      return this.cachedProducts;
+    }
+
+    try {
+      let fetchUrl = "";
+      const gidParam = this.sheetGid ? `&gid=${this.sheetGid}` : "";
+
+      if (this.sheetId && !this.sheetId.startsWith("2PACX-")) {
+        fetchUrl = `https://docs.google.com/spreadsheets/d/${this.sheetId}/gviz/tq?tqx=out:csv&sheet=Products${gidParam}`;
+      } else if (this.publishedUrl.includes("/pubhtml")) {
+        fetchUrl = this.publishedUrl.replace(/\/pubhtml(?:\?.*)?$/, "/pub?output=csv");
+        if (gidParam) fetchUrl += gidParam;
+      } else if (this.publishedUrl.includes("/pub")) {
+        fetchUrl = this.publishedUrl;
+      } else if (this.sheetId) {
+        fetchUrl = `https://docs.google.com/spreadsheets/d/${this.sheetId}/gviz/tq?tqx=out:csv${this.sheetGid ? `&gid=${this.sheetGid}` : ""}`;
+      }
+
+      if (!fetchUrl) return this.cachedProducts;
+
+      const res = await fetch(fetchUrl);
+      if (!res.ok) throw new Error(`HTTP Error ${res.status}`);
+
+      const csv = await res.text();
+      const rows = this.parseCSV(csv);
+
+      if (rows && rows.length > 0) {
+        this.cachedProducts = rows.map((r) => ({
+          product_id: r.product_id || r.id || `P-${Math.random().toString(36).substr(2, 6)}`,
+          sku: r.sku || "",
+          name: r.name || r.title || "Custom Printed Product",
+          category_id: r.category_id || r.category || "commercial",
+          hsn_code: r.hsn_code || "4911",
+          description: r.description || "",
+          mrp: parseFloat(r.mrp || r.price || 0),
+          selling_price: parseFloat(r.selling_price || r.price || 0),
+          purchase_price: parseFloat(r.purchase_price || 0),
+          gst_percent: parseFloat(r.gst_percent || 18),
+          unit: r.unit || "pcs",
+          stock: parseInt(r.stock || 500, 10),
+          min_stock: parseInt(r.min_stock || 50, 10),
+          image: r.image || r.image_url || "https://images.unsplash.com/photo-1541701494587-cb58502866ab?w=600&auto=format&fit=crop&q=80",
+          status: (r.status || "ACTIVE").toUpperCase(),
+          featured: r.featured === "TRUE" || r.featured === "true" || r.featured === "1",
+        }));
+        this.isUsingLiveSheet = true;
+        this.lastSyncTime = new Date();
+      }
+
+      return this.cachedProducts;
+    } catch (err) {
+      console.warn("[SMCG Sheets Bridge] Could not fetch remote Google Sheet, using local seed catalog:", err.message);
+      return this.cachedProducts;
+    }
+  }
+
+  async getCategories() {
+    return this.cachedCategories;
+  }
+
+  getStatus() {
+    return {
+      connected: this.isUsingLiveSheet,
+      readConnected: !!this.publishedUrl,
+      writeConnected: !!this.appsScriptUrl,
+      url: this.publishedUrl || "(No Google Sheet URL set yet)",
+      appsScriptUrl: this.appsScriptUrl || "",
+      sheetId: this.sheetId || "(pending)",
+      productCount: this.cachedProducts.length,
+      categoryCount: this.cachedCategories.length,
+      orderCount: this.cachedOrders.length,
+      lastSync: this.lastSyncTime,
+    };
+  }
+
+  /**
+   * WRITE ORDER to Google Sheets Backend & Google Drive
+   * Dispatches exactly once to live Google Apps Script Webhook AND local mirror
+   */
+  async writeOrder(orderPayload) {
+    const norm = normalizeOrderRecord(orderPayload);
+    if (!norm) return { success: false, error: "Invalid order data" };
+
+    // Prevent duplicate dispatches of the same order
+    this._dispatchedOrderIds = this._dispatchedOrderIds || new Set();
+    const alreadyDispatched = this._dispatchedOrderIds.has(norm.order_id);
+    if (!alreadyDispatched) {
+      this._dispatchedOrderIds.add(norm.order_id);
+      // Auto-expire from dispatch set after 5 minutes
+      setTimeout(() => {
+        if (this._dispatchedOrderIds) this._dispatchedOrderIds.delete(norm.order_id);
+      }, 300000);
+    }
+
+    // 1. Add to in-memory orders cache
+    this.cachedOrders = [norm, ...this.cachedOrders.filter(o => o.order_id !== norm.order_id)];
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem("smcg_sheet_orders", JSON.stringify(this.cachedOrders));
+      } catch (e) {
+        console.warn("[SheetsBridge] Could not save order to localStorage", e);
+      }
+    }
+
+    if (alreadyDispatched) {
+      return { success: true, order: norm, deduplicated: true };
+    }
+
+    // 2. Dispatch to live Google Apps Script Webhook (Single primary dispatch)
+    let postedDirectly = false;
+    if (this.appsScriptUrl) {
+      try {
+        await fetch(this.appsScriptUrl, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain" },
+          body: JSON.stringify({ action: "create_order", ...norm })
+        });
+        postedDirectly = true;
+        console.info(`[SheetsBridge] Order ${norm.order_id} posted to Google Apps Script directly.`);
+      } catch (postErr) {
+        console.warn("[SheetsBridge] Direct post to Apps Script failed, will fallback to proxy:", postErr);
+      }
+    }
+
+    // 3. Dispatch to server-side mirror endpoint (/api/record-order)
+    // If we already posted directly, inform the server proxy to skip duplicate forward!
+    try {
+      fetch("/api/record-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...norm,
+          appsScriptUrl: this.appsScriptUrl,
+          skipAppsScriptForward: postedDirectly
+        })
+      }).then(r => r.json()).then(res => {
+        if (res && res.bill_drive_link) {
+          norm.bill_drive_link = res.bill_drive_link;
+          localStorage.setItem("smcg_sheet_orders", JSON.stringify(this.cachedOrders));
+        }
+      }).catch(() => {});
+    } catch (_) {}
+
+    return { success: true, order: norm };
+  }
+
+  /**
+   * READ ORDERS from Google Sheets Backend / Mirror
+   */
+  async getOrders() {
+    // 1. Fetch from server API (/api/orders), which merges local storage and Google Apps Script with zero CORS
+    try {
+      const res = await fetch("/api/orders");
+      if (res.ok) {
+        const json = await res.json();
+        if (json && json.status === "success" && Array.isArray(json.data)) {
+          const cleanOrders = json.data.map(normalizeOrderRecord).filter(Boolean);
+          if (cleanOrders.length > 0) {
+            this.cachedOrders = cleanOrders;
+            if (typeof window !== "undefined") {
+              try {
+                localStorage.setItem("smcg_sheet_orders", JSON.stringify(this.cachedOrders));
+              } catch (_) {}
+            }
+            return this.cachedOrders;
+          }
+        }
+      }
+    } catch (apiErr) {
+      console.warn("[SheetsBridge] /api/orders fetch notice, attempting direct Apps Script:", apiErr.message);
+    }
+
+    // 2. Direct Apps Script fetch fallback
+    if (this.appsScriptUrl) {
+      try {
+        const fetchUrl = `${this.appsScriptUrl}?action=get_orders`;
+        const res = await fetch(fetchUrl);
+        if (res.ok) {
+          const json = await res.json();
+          if (json && json.status === "success" && Array.isArray(json.data)) {
+            const cleanOrders = json.data.map(normalizeOrderRecord).filter(Boolean);
+            if (cleanOrders.length > 0) {
+              this.cachedOrders = cleanOrders;
+              localStorage.setItem("smcg_sheet_orders", JSON.stringify(this.cachedOrders));
+            }
+          }
+        }
+      } catch (err) {
+        console.warn("[SheetsBridge] Fetch orders from Apps Script failed, using local mirror:", err.message);
+      }
+    }
+
+    // Filter out any blank phantom records from cachedOrders
+    this.cachedOrders = this.cachedOrders.map(normalizeOrderRecord).filter(Boolean);
+    return this.cachedOrders;
+  }
+
+  /**
+   * UPDATE ORDER STATUS (e.g., NEW -> PROCESSING -> SHIPPED -> DELIVERED)
+   */
+  async updateOrderStatus(orderId, newStatus) {
+    const order = this.cachedOrders.find((o) => o.order_id === orderId);
+    if (order) {
+      order.status = newStatus;
+      localStorage.setItem("smcg_sheet_orders", JSON.stringify(this.cachedOrders));
+    }
+
+    // Server-side status sync
+    try {
+      fetch("/api/update-order-status", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ order_id: orderId, status: newStatus })
+      }).catch(() => {});
+    } catch (_) {}
+
+    if (this.appsScriptUrl) {
+      try {
+        await fetch(this.appsScriptUrl, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain" },
+          body: JSON.stringify({ action: "update_order_status", order_id: orderId, status: newStatus })
+        });
+      } catch (err) {
+        console.warn("[SheetsBridge] Could not update order status in Apps Script:", err);
+      }
+    }
+    return true;
+  }
+
+  /**
+   * WRITE / UPDATE PRODUCT in Google Sheets
+   */
+  async writeProduct(product) {
+    const existingIndex = this.cachedProducts.findIndex((p) => p.product_id === product.product_id);
+    if (existingIndex !== -1) {
+      this.cachedProducts[existingIndex] = { ...this.cachedProducts[existingIndex], ...product };
+    } else {
+      this.cachedProducts.push(product);
+    }
+
+    if (this.appsScriptUrl) {
+      try {
+        await fetch(this.appsScriptUrl, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain" },
+          body: JSON.stringify({
+            action: existingIndex !== -1 ? "update_product" : "create_product",
+            ...product
+          })
+        });
+      } catch (err) {
+        console.warn("[SheetsBridge] Could not write product to Apps Script:", err);
+      }
+    }
+
+    return { success: true, product };
+  }
+
+  getOrdersTSV() {
+    const headers = [
+      "order_id",
+      "date",
+      "customer_name",
+      "phone",
+      "address",
+      "items_summary",
+      "subtotal",
+      "discount",
+      "grand_total",
+      "status",
+      "notes",
+      "bill_drive_link"
+    ];
+
+    const rows = this.cachedOrders.map((o) => [
+      o.order_id,
+      o.date,
+      (o.customer_name || "").replace(/\t|\r|\n/g, " "),
+      o.phone,
+      (o.address || "").replace(/\t|\r|\n/g, " "),
+      (o.items_summary || "").replace(/\t|\r|\n/g, " "),
+      o.subtotal,
+      o.discount,
+      o.grand_total,
+      o.status,
+      (o.notes || "").replace(/\t|\r|\n/g, " "),
+      o.bill_drive_link || ""
+    ].join("\t"));
+
+    return [headers.join("\t"), ...rows].join("\n");
+  }
+
+  downloadOrdersCSV() {
+    const headers = [
+      "order_id",
+      "date",
+      "customer_name",
+      "phone",
+      "address",
+      "items_summary",
+      "subtotal",
+      "discount",
+      "grand_total",
+      "status",
+      "notes",
+      "bill_drive_link"
+    ];
+
+    const escapeCSV = (val) => {
+      const str = String(val === undefined || val === null ? "" : val);
+      if (str.includes(",") || str.includes('"') || str.includes("\n")) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    };
+
+    const lines = [
+      headers.join(","),
+      ...this.cachedOrders.map((o) => [
+        escapeCSV(o.order_id),
+        escapeCSV(o.date),
+        escapeCSV(o.customer_name),
+        escapeCSV(o.phone),
+        escapeCSV(o.address),
+        escapeCSV(o.items_summary),
+        o.subtotal,
+        o.discount,
+        o.grand_total,
+        escapeCSV(o.status),
+        escapeCSV(o.notes),
+        escapeCSV(o.bill_drive_link || "")
+      ].join(","))
+    ];
+
+    const blob = new Blob([lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.setAttribute("download", "smcg_orders_sheet.csv");
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+
+  getProductsTSV() {
+    const headers = [
+      "product_id",
+      "sku",
+      "name",
+      "category_id",
+      "hsn_code",
+      "description",
+      "mrp",
+      "selling_price",
+      "purchase_price",
+      "gst_percent",
+      "unit",
+      "stock",
+      "min_stock",
+      "image",
+      "status"
+    ];
+
+    const rows = this.cachedProducts.map((p) => [
+      p.product_id,
+      p.sku,
+      (p.name || "").replace(/\t|\r|\n/g, " "),
+      p.category_id,
+      p.hsn_code,
+      (p.description || "").replace(/\t|\r|\n/g, " "),
+      p.mrp,
+      p.selling_price,
+      p.purchase_price,
+      p.gst_percent,
+      p.unit,
+      p.stock,
+      p.min_stock,
+      p.image,
+      p.status
+    ].join("\t"));
+
+    return [headers.join("\t"), ...rows].join("\n");
+  }
+
+  downloadProductsCSV() {
+    const headers = [
+      "product_id",
+      "sku",
+      "name",
+      "category_id",
+      "hsn_code",
+      "description",
+      "mrp",
+      "selling_price",
+      "purchase_price",
+      "gst_percent",
+      "unit",
+      "stock",
+      "min_stock",
+      "image",
+      "status"
+    ];
+
+    const escapeCSV = (val) => {
+      const str = String(val === undefined || val === null ? "" : val);
+      if (str.includes(",") || str.includes('"') || str.includes("\n")) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    };
+
+    const lines = [
+      headers.join(","),
+      ...this.cachedProducts.map((p) => [
+        escapeCSV(p.product_id),
+        escapeCSV(p.sku),
+        escapeCSV(p.name),
+        escapeCSV(p.category_id),
+        escapeCSV(p.hsn_code),
+        escapeCSV(p.description),
+        p.mrp,
+        p.selling_price,
+        p.purchase_price,
+        p.gst_percent,
+        escapeCSV(p.unit),
+        p.stock,
+        p.min_stock,
+        escapeCSV(p.image),
+        escapeCSV(p.status)
+      ].join(","))
+    ];
+
+    const blob = new Blob([lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.setAttribute("download", "smcg_products_catalog.csv");
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+
+  /**
+   * Derives unique customers from orders and local storage records.
+   */
+  async getCustomers() {
+    await this.getOrders();
+    const customerMap = new Map();
+
+    // Standard baseline sample customer records
+    const baseCustomers = [
+      {
+        customer_id: "C00001",
+        name: "Yogeswaran S",
+        phone: "8778483441",
+        email: "colourgraphiczdesigner@gmail.com",
+        city: "Sivakasi",
+        state: "Tamil Nadu",
+        address: "381/E Amman Match Back Side TTL, Sivakasi",
+        orders_count: 0,
+        total_spent: 0,
+        last_order_date: ""
+      },
+      {
+        customer_id: "C00002",
+        name: "Sri Mahavishnu Traders",
+        phone: "9443122890",
+        email: "srimahavishnutraders56@gmail.com",
+        city: "Sivakasi",
+        state: "Tamil Nadu",
+        address: "1073/3 P.K.N. Road, Sivakasi",
+        orders_count: 0,
+        total_spent: 0,
+        last_order_date: ""
+      }
+    ];
+
+    baseCustomers.forEach(c => customerMap.set(c.phone.replace(/\D/g, ""), c));
+
+    // Aggregate from cached orders
+    this.cachedOrders.forEach(order => {
+      const rawPhone = String(order.phone || "").replace(/\D/g, "");
+      const cleanName = order.customer_name || "Customer";
+      const key = rawPhone || cleanName;
+
+      let cust = customerMap.get(key);
+      if (!cust) {
+        cust = {
+          customer_id: `C${String(customerMap.size + 1).padStart(5, "0")}`,
+          name: cleanName,
+          phone: order.phone || "--",
+          email: `${cleanName.toLowerCase().replace(/[^a-z0-9]/g, "")}@example.com`,
+          city: (order.address && order.address.includes("Sivakasi")) ? "Sivakasi" : "Tamil Nadu",
+          state: "Tamil Nadu",
+          address: order.address || "Sivakasi, Tamil Nadu",
+          orders_count: 0,
+          total_spent: 0,
+          last_order_date: order.date || ""
+        };
+        customerMap.set(key, cust);
+      }
+
+      cust.orders_count += 1;
+      cust.total_spent += Number(order.grand_total || 0);
+      if (!cust.last_order_date || order.date > cust.last_order_date) {
+        cust.last_order_date = order.date;
+      }
+    });
+
+    return Array.from(customerMap.values());
+  }
+
+  getCustomersTSV(customers = []) {
+    const headers = ["customer_id", "name", "phone", "email", "city", "state", "address", "orders_count", "total_spent", "last_order_date"];
+    const rows = customers.map(c => [
+      c.customer_id,
+      (c.name || "").replace(/\t|\r|\n/g, " "),
+      c.phone,
+      c.email,
+      c.city,
+      c.state,
+      (c.address || "").replace(/\t|\r|\n/g, " "),
+      c.orders_count,
+      c.total_spent,
+      c.last_order_date
+    ].join("\t"));
+
+    return [headers.join("\t"), ...rows].join("\n");
+  }
+
+  downloadCustomersCSV(customers = []) {
+    const headers = ["customer_id", "name", "phone", "email", "city", "state", "address", "orders_count", "total_spent", "last_order_date"];
+    const escapeCSV = (val) => {
+      const str = String(val === undefined || val === null ? "" : val);
+      if (str.includes(",") || str.includes('"') || str.includes("\n")) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    };
+
+    const lines = [
+      headers.join(","),
+      ...customers.map(c => [
+        escapeCSV(c.customer_id),
+        escapeCSV(c.name),
+        escapeCSV(c.phone),
+        escapeCSV(c.email),
+        escapeCSV(c.city),
+        escapeCSV(c.state),
+        escapeCSV(c.address),
+        c.orders_count,
+        c.total_spent,
+        escapeCSV(c.last_order_date)
+      ].join(","))
+    ];
+
+    const blob = new Blob([lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.setAttribute("download", "smcg_customers_sheet.csv");
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+
+  /**
+   * Returns inventory items with health indicators, unit costs, and valuations.
+   */
+  async getInventory() {
+    await this.getProducts();
+    return this.cachedProducts.map(p => {
+      const stock = Number(p.stock || 0);
+      const minStock = Number(p.min_stock || 50);
+      const cost = Number(p.purchase_price || (p.selling_price * 0.5));
+      const valuation = Math.round(stock * cost);
+
+      let health = "HEALTHY";
+      if (stock === 0) {
+        health = "OUT_OF_STOCK";
+      } else if (stock <= minStock) {
+        health = "LOW_STOCK";
+      }
+
+      return {
+        product_id: p.product_id,
+        sku: p.sku,
+        name: p.name,
+        category_name: p.category_name || "Printing",
+        unit: p.unit || "PCS",
+        stock: stock,
+        min_stock: minStock,
+        purchase_price: cost,
+        valuation: valuation,
+        health: health,
+        status: p.status || "ACTIVE"
+      };
+    });
+  }
+
+  getInventoryTSV(items = []) {
+    const headers = ["product_id", "sku", "name", "category", "unit", "current_stock", "min_stock", "unit_cost", "total_valuation", "health_status"];
+    const rows = items.map(i => [
+      i.product_id,
+      i.sku,
+      (i.name || "").replace(/\t|\r|\n/g, " "),
+      i.category_name,
+      i.unit,
+      i.stock,
+      i.min_stock,
+      i.purchase_price,
+      i.valuation,
+      i.health
+    ].join("\t"));
+
+    return [headers.join("\t"), ...rows].join("\n");
+  }
+
+  downloadInventoryCSV(items = []) {
+    const headers = ["product_id", "sku", "name", "category", "unit", "current_stock", "min_stock", "unit_cost", "total_valuation", "health_status"];
+    const escapeCSV = (val) => {
+      const str = String(val === undefined || val === null ? "" : val);
+      if (str.includes(",") || str.includes('"') || str.includes("\n")) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    };
+
+    const lines = [
+      headers.join(","),
+      ...items.map(i => [
+        escapeCSV(i.product_id),
+        escapeCSV(i.sku),
+        escapeCSV(i.name),
+        escapeCSV(i.category_name),
+        escapeCSV(i.unit),
+        i.stock,
+        i.min_stock,
+        i.purchase_price,
+        i.valuation,
+        escapeCSV(i.health)
+      ].join(","))
+    ];
+
+    const blob = new Blob([lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.setAttribute("download", "smcg_inventory_sheet.csv");
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+
+  /**
+   * Updates product stock locally and syncs to backend.
+   */
+  async updateProductStock(productId, newStock) {
+    const prod = this.cachedProducts.find(p => p.product_id === productId);
+    if (prod) {
+      prod.stock = Number(newStock);
+      this.saveLocalProducts(this.cachedProducts);
+    }
+
+    try {
+      await fetch("/api/update-stock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ product_id: productId, stock: Number(newStock) })
+      });
+    } catch (_) {}
+
+    return true;
+  }
+
+  /**
+   * Retrieves suppliers list from API or local fallback.
+   */
+  async getSuppliers() {
+    try {
+      const res = await fetch("/api/suppliers");
+      if (res.ok) {
+        const json = await res.json();
+        if (json && json.data && Array.isArray(json.data)) {
+          return json.data;
+        }
+      }
+    } catch (_) {}
+
+    return [
+      {
+        supplier_id: "SUP001",
+        firm_name: "Sivakasi Paper Mills Board Agency",
+        contact_person: "Muthuraman S",
+        phone: "9443198000",
+        city: "Sivakasi",
+        material_type: "Duplex Board / Kraft Paper / SBS Board",
+        gstin: "33AABCS1234F1Z1",
+        payment_terms: "30 Days Credit",
+        status: "ACTIVE"
+      },
+      {
+        supplier_id: "SUP002",
+        firm_name: "Madurai Foil & Holographics",
+        contact_person: "Ramesh Kumar P",
+        phone: "9842154321",
+        city: "Madurai",
+        material_type: "Hot Foil Stamping Rolls & Holographic Film",
+        gstin: "33AACFM9876G1Z2",
+        payment_terms: "15 Days Credit",
+        status: "ACTIVE"
+      },
+      {
+        supplier_id: "SUP003",
+        firm_name: "Toyo & Coates Printing Inks Sivakasi",
+        contact_person: "Ganesan K",
+        phone: "9442233110",
+        city: "Sivakasi",
+        material_type: "CMYK Process Inks, Pantone & UV Varnishes",
+        gstin: "33AAACT4455H1Z9",
+        payment_terms: "21 Days Credit",
+        status: "ACTIVE"
+      }
+    ];
+  }
+
+  async saveSupplier(supplier) {
+    try {
+      const res = await fetch("/api/suppliers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(supplier)
+      });
+      return await res.json();
+    } catch (err) {
+      console.warn("Could not save supplier:", err);
+      return { success: false, error: String(err) };
+    }
+  }
+
+  async deleteSupplier(supplierId) {
+    try {
+      await fetch(`/api/suppliers?id=${encodeURIComponent(supplierId)}`, { method: "DELETE" });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  getSuppliersTSV(suppliers = []) {
+    const headers = [
+      "supplier_id",
+      "firm_name",
+      "contact_person",
+      "phone",
+      "city",
+      "material_type",
+      "gstin",
+      "payment_terms",
+      "status"
+    ];
+
+    const rows = suppliers.map((s) => [
+      s.supplier_id || "",
+      (s.firm_name || "").replace(/\t|\r|\n/g, " "),
+      (s.contact_person || "").replace(/\t|\r|\n/g, " "),
+      s.phone || "",
+      (s.city || "").replace(/\t|\r|\n/g, " "),
+      (s.material_type || "").replace(/\t|\r|\n/g, " "),
+      s.gstin || "",
+      (s.payment_terms || "").replace(/\t|\r|\n/g, " "),
+      s.status || "ACTIVE"
+    ].join("\t"));
+
+    return [headers.join("\t"), ...rows].join("\n");
+  }
+
+  downloadSuppliersCSV(suppliers = []) {
+    const headers = [
+      "supplier_id",
+      "firm_name",
+      "contact_person",
+      "phone",
+      "city",
+      "material_type",
+      "gstin",
+      "payment_terms",
+      "status"
+    ];
+
+    const escapeCSV = (val) => {
+      const str = String(val === undefined || val === null ? "" : val);
+      if (str.includes(",") || str.includes('"') || str.includes("\n")) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    };
+
+    const lines = [
+      headers.join(","),
+      ...suppliers.map((s) => [
+        escapeCSV(s.supplier_id),
+        escapeCSV(s.firm_name),
+        escapeCSV(s.contact_person),
+        escapeCSV(s.phone),
+        escapeCSV(s.city),
+        escapeCSV(s.material_type),
+        escapeCSV(s.gstin),
+        escapeCSV(s.payment_terms),
+        escapeCSV(s.status)
+      ].join(","))
+    ];
+
+    const blob = new Blob([lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.setAttribute("download", "smcg_suppliers_sheet.csv");
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+
+  /**
+   * Retrieves official Bill_Settings and store config.
+   */
+  async getBillSettings() {
+    try {
+      const res = await fetch("/api/bill-settings");
+      if (res.ok) {
+        const json = await res.json();
+        if (json && json.data) return json.data;
+      }
+    } catch (_) {}
+
+    return {
+      company_name: "Sri Mahavishnu Colour Graphicz",
+      gstin: "33AAYFS8344M1ZV",
+      tagline: "Designs That Speak; Prints That Impress",
+      address_line1: "1073/3 P.K.N. Road, Near Bus Stand",
+      address_line2: "Sivakasi - 626123, Virudhunagar District, Tamil Nadu",
+      city: "Sivakasi",
+      state: "Tamil Nadu",
+      state_code: "33",
+      pincode: "626123",
+      contact_phone: "+91 84382 83441",
+      alt_phone: "+91 94431 22890",
+      contact_email: "srimahavishnutraders56@gmail.com",
+      bank_name: "State Bank of India (SBI)",
+      bank_branch: "Sivakasi Main Branch",
+      bank_account: "38120098456",
+      bank_ifsc: "SBIN0000921",
+      upi_id: "8438283441@sbi",
+      min_order_value: 300,
+      free_delivery_threshold: 5000,
+      default_gst_percent: 18
+    };
+  }
+
+  async saveBillSettings(settings) {
+    try {
+      const res = await fetch("/api/bill-settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(settings)
+      });
+      return await res.json();
+    } catch (err) {
+      console.warn("Could not save bill settings:", err);
+      return { success: false, error: String(err) };
+    }
+  }
+
+  getSettingsTSV(settings = {}) {
+    const headers = ["setting_key", "setting_name", "value", "description"];
+    const rows = [
+      ["COMPANY_NAME", "Business Name", settings.company_name || "Sri Mahavishnu Colour Graphicz", "Official entity name"],
+      ["GSTIN", "GSTIN Number", settings.gstin || "33AAYFS8344M1ZV", "Tamil Nadu GST Registration Number"],
+      ["ADDRESS_LINE_1", "Factory Address", settings.address_line1 || "1073/3 P.K.N. Road", "Primary factory address"],
+      ["ADDRESS_LINE_2", "City & State", settings.address_line2 || "Sivakasi - 626123, Tamil Nadu", "Postal address"],
+      ["CONTACT_PHONE", "Helpline Phone", settings.contact_phone || "+91 84382 83441", "Customer support helpline"],
+      ["CONTACT_EMAIL", "Billing Email", settings.contact_email || "srimahavishnutraders56@gmail.com", "Electronic invoicing email"],
+      ["BANK_NAME", "Bank", settings.bank_name || "State Bank of India (SBI)", "Corporate account bank"],
+      ["BANK_ACCOUNT", "Account Number", settings.bank_account || "38120098456", "Current Account"],
+      ["BANK_IFSC", "IFSC Code", settings.bank_ifsc || "SBIN0000921", "Bank branch IFSC"],
+      ["UPI_ID", "UPI VPA", settings.upi_id || "8438283441@sbi", "Instant UPI payment VPA"]
+    ].map(r => r.join("\t"));
+
+    return [headers.join("\t"), ...rows].join("\n");
+  }
+}
+
+export const sheetsBridge = new GoogleSheetsBridge();
+
+if (typeof window !== "undefined") {
+  window.SMCG_SHEETS = {
+    bridge: sheetsBridge,
+    normalizeOrderRecord,
+    getProducts: () => sheetsBridge.getProducts(),
+    getCategories: () => sheetsBridge.getCategories(),
+    getOrders: () => sheetsBridge.getOrders(),
+    writeOrder: (order) => sheetsBridge.writeOrder(order),
+    writeProduct: (prod) => sheetsBridge.writeProduct(prod),
+    setUrl: (url) => {
+      sheetsBridge.setSheetUrl(url, true);
+      sheetsBridge.getProducts().then(() => {
+        if (window.renderProducts) window.renderProducts();
+        alert("Google Sheet URL saved & synchronized!");
+      });
+    },
+    setAppsScriptUrl: (url) => {
+      sheetsBridge.setAppsScriptUrl(url, true);
+    },
+    getStatus: () => sheetsBridge.getStatus(),
+  };
+}
+
+export default sheetsBridge;

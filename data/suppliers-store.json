@@ -1,0 +1,68 @@
+[
+  {
+    "supplier_id": "SUP001",
+    "firm_name": "Sivakasi Paper Mills Board Agency",
+    "contact_person": "Muthuraman S",
+    "phone": "9443198000",
+    "city": "Sivakasi",
+    "material_type": "Duplex Board / Kraft Paper / SBS Board",
+    "gstin": "33AABCS1234F1Z1",
+    "payment_terms": "30 Days Credit",
+    "status": "ACTIVE"
+  },
+  {
+    "supplier_id": "SUP002",
+    "firm_name": "Madurai Foil & Holographics",
+    "contact_person": "Ramesh Kumar P",
+    "phone": "9842154321",
+    "city": "Madurai",
+    "material_type": "Hot Foil Stamping Rolls & Holographic Film",
+    "gstin": "33AACFM9876G1Z2",
+    "payment_terms": "15 Days Credit",
+    "status": "ACTIVE"
+  },
+  {
+    "supplier_id": "SUP003",
+    "firm_name": "Toyo & Coates Printing Inks Sivakasi",
+    "contact_person": "Ganesan K",
+    "phone": "9442233110",
+    "city": "Sivakasi",
+    "material_type": "CMYK Process Inks, Pantone & UV Varnishes",
+    "gstin": "33AAACT4455H1Z9",
+    "payment_terms": "21 Days Credit",
+    "status": "ACTIVE"
+  },
+  {
+    "supplier_id": "SUP004",
+    "firm_name": "Tamil Nadu Corrugation Kraft Supplies",
+    "contact_person": "Shanmugam M",
+    "phone": "9843055442",
+    "city": "Rajapalayam",
+    "material_type": "120-180 GSM Virgin Kraft Paper Reels",
+    "gstin": "33AAKTC7890K1Z5",
+    "payment_terms": "30 Days Credit",
+    "status": "ACTIVE"
+  },
+  {
+    "supplier_id": "SUP005",
+    "firm_name": "Royal Laser Die Cutting & Punch Tools",
+    "contact_person": "Saravanan V",
+    "phone": "9894123456",
+    "city": "Sivakasi",
+    "material_type": "Laser Steel Rule Dielines & Embossing Blocks",
+    "gstin": "33AABCR5566L1Z4",
+    "payment_terms": "Cash / 7 Days",
+    "status": "ACTIVE"
+  },
+  {
+    "supplier_id": "SUP006",
+    "firm_name": "Vignesh UV Coatings Sivakasi",
+    "contact_person": "Vignesh M",
+    "phone": "9843322119",
+    "city": "Sivakasi",
+    "material_type": "UV Varnishes & Spot Drip-off Coating",
+    "gstin": "33AABCV9988P1Z3",
+    "payment_terms": "15 Days Credit",
+    "status": "ACTIVE"
+  }
+]

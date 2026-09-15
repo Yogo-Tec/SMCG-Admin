@@ -1111,13 +1111,20 @@ class SMCGCart {
     const totalEstimate = unitRate * qty;
 
     // Update Summary labels in preview card
-    document.getElementById("sumSize").textContent = finalSize;
-    document.getElementById("sumQty").textContent = `${qty} pcs`;
-    document.getElementById("sumSide").textContent = activeSide;
-    document.getElementById("sumMedia").textContent = activeMedia;
-    document.getElementById("sumGsm").textContent = activeGsm;
-    document.getElementById("sumLam").textContent = activeLam;
-    document.getElementById("sumFinish").textContent = finishStr;
+    const sumSizeEl = document.getElementById("sumSize");
+    if (sumSizeEl) sumSizeEl.textContent = finalSize;
+    const sumQtyEl = document.getElementById("sumQty");
+    if (sumQtyEl) sumQtyEl.textContent = `${qty} pcs`;
+    const sumSideEl = document.getElementById("sumSide");
+    if (sumSideEl) sumSideEl.textContent = activeSide;
+    const sumMediaEl = document.getElementById("sumMedia");
+    if (sumMediaEl) sumMediaEl.textContent = activeMedia;
+    const sumGsmEl = document.getElementById("sumGsm");
+    if (sumGsmEl) sumGsmEl.textContent = activeGsm;
+    const sumLamEl = document.getElementById("sumLam");
+    if (sumLamEl) sumLamEl.textContent = activeLam;
+    const sumFinishEl = document.getElementById("sumFinish");
+    if (sumFinishEl) sumFinishEl.textContent = finishStr;
     const sumBindingEl = document.getElementById("sumBinding");
     if (sumBindingEl) sumBindingEl.textContent = activeBinding;
 
@@ -1125,8 +1132,10 @@ class SMCGCart {
     const unitRateStr = unitRate < 10 ? `₹${unitRate.toFixed(2)}` : `₹${unitRate.toFixed(1)}`;
     const totalStr = `₹${totalEstimate.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-    document.getElementById("custModalUnitRate").textContent = `${unitRateStr} / ${this.activeCustomizerProduct.unit || 'pc'}`;
-    document.getElementById("custModalGrandTotal").textContent = totalStr;
+    const custModalUnitRateEl = document.getElementById("custModalUnitRate");
+    if (custModalUnitRateEl) custModalUnitRateEl.textContent = `${unitRateStr} / ${this.activeCustomizerProduct.unit || 'pc'}`;
+    const custModalGrandTotalEl = document.getElementById("custModalGrandTotal");
+    if (custModalGrandTotalEl) custModalGrandTotalEl.textContent = totalStr;
 
     // Store computed state on active product
     this.activeCustomizerProduct._calculatedUnitRate = unitRate;
@@ -1581,7 +1590,7 @@ class SMCGCart {
     }
   }
 
-  handlePlaceOrderWhatsApp() {
+  async handlePlaceOrderWhatsApp() {
     if (this.items.length === 0) {
       alert("Your cart is empty. Please add products before checking out.");
       return;
@@ -1630,27 +1639,75 @@ class SMCGCart {
     const invoiceUrl = this.generateInvoiceUrl(invoiceId, { name, phone, address }, this.items, grandTotal, this.appliedCoupon);
     this.downloadStandaloneInvoice(invoiceId, { name, phone, address }, this.items, subtotal, discountAmount, grandTotal, this.appliedCoupon);
 
-    // Save order payload locally for instant invoice access
+    // Save order payload locally for instant invoice access & Google Sheets backend
+    const orderRecord = {
+      order_id: invoiceId,
+      id: invoiceId,
+      date: new Date().toISOString().replace("T", " ").slice(0, 19),
+      customer_name: name,
+      phone: phone,
+      address: address,
+      notes: notes || "",
+      customer: { name, phone, address, notes: notes || "" },
+      items_summary: this.items.map((i) => `${i.title} (${i.variant || i.moq || "Standard"} x${i.quantity})`).join(", "),
+      items: this.items.map((i) => ({
+        name: i.title,
+        spec: i.variant || i.moq || "Standard",
+        qty: i.quantity,
+        rate: i.price,
+        price: i.price,
+        total: i.price * i.quantity,
+        hsn: "4911"
+      })),
+      coupon: this.appliedCoupon || null,
+      subtotal: subtotal,
+      discount: discountAmount,
+      grand_total: grandTotal,
+      grandTotal: grandTotal,
+      status: "NEW"
+    };
+
     try {
-      localStorage.setItem("smcg_last_order", JSON.stringify({
-        id: invoiceId,
-        date: new Date().toISOString(),
-        customer: { name, phone, address, notes: notes || "" },
-        items: this.items.map((i) => ({
-          name: i.title,
-          spec: i.variant || i.moq || "Standard",
-          qty: i.quantity,
-          rate: i.price,
-          price: i.price,
-          total: i.price * i.quantity,
-          hsn: "4911"
-        })),
-        coupon: this.appliedCoupon || null,
-        subtotal: subtotal,
-        grandTotal: grandTotal
-      }));
+      localStorage.setItem("smcg_last_order", JSON.stringify(orderRecord));
+
+      // Append to local storage mirror
+      let sheetOrders = [];
+      try {
+        const existing = localStorage.getItem("smcg_sheet_orders");
+        if (existing) sheetOrders = JSON.parse(existing);
+      } catch (_) {}
+      sheetOrders = [orderRecord, ...sheetOrders.filter(o => o.order_id !== orderRecord.order_id)];
+      localStorage.setItem("smcg_sheet_orders", JSON.stringify(sheetOrders));
+
+      // 1. Direct Server-Side API Record (Saves to backend store and forwards to Google Apps Script & Drive)
+      const appsScriptUrl = localStorage.getItem("smcg_google_apps_script_url") || "";
+      fetch("/api/record-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...orderRecord, appsScriptUrl })
+      }).then(r => r.json()).then(res => {
+        if (res && res.bill_drive_link) {
+          orderRecord.bill_drive_link = res.bill_drive_link;
+          localStorage.setItem("smcg_last_order", JSON.stringify(orderRecord));
+          try {
+            const cur = JSON.parse(localStorage.getItem("smcg_sheet_orders") || "[]");
+            const m = cur.find(o => o.order_id === orderRecord.order_id);
+            if (m) {
+              m.bill_drive_link = res.bill_drive_link;
+              localStorage.setItem("smcg_sheet_orders", JSON.stringify(cur));
+            }
+          } catch (_) {}
+        }
+      }).catch(err => {
+        console.warn("[Cart] Server record-order notice:", err);
+      });
+
+      // 2. Also dispatch to sheets bridge if initialized
+      if (window.SMCG_SHEETS && window.SMCG_SHEETS.writeOrder) {
+        window.SMCG_SHEETS.writeOrder(orderRecord).catch(() => {});
+      }
     } catch (e) {
-      console.warn("Could not write smcg_last_order to localStorage", e);
+      console.warn("Could not write order to sheets bridge", e);
     }
 
     // Build WhatsApp message
