@@ -25,6 +25,60 @@
 // Target Google Drive Folder ID provided by store owner
 var DRIVE_FOLDER_ID = "1zIQsMQvEssVUEeogtimdijxvn41d7tCD";
 
+// Server-to-Server HMAC authentication secret for administrative operations
+var APPS_SCRIPT_SERVER_SECRET = PropertiesService.getScriptProperties().getProperty("APPS_SCRIPT_SHARED_SECRET") || "smcg_sec_apps_script_hmac_2026_isolated";
+
+function computeAppsScriptHmac(message, key) {
+  var signatureBytes = Utilities.computeHmacSha256Signature(message, key);
+  var hex = "";
+  for (var i = 0; i < signatureBytes.length; i++) {
+    var byteVal = signatureBytes[i];
+    if (byteVal < 0) byteVal += 256;
+    var byteHex = byteVal.toString(16);
+    if (byteHex.length === 1) byteHex = "0" + byteHex;
+    hex += byteHex;
+  }
+  return hex;
+}
+
+function verifyAdminAuthentication(params, action) {
+  var timestamp = Number((params && params.timestamp) || 0);
+  var nonce = (params && params.nonce) || "";
+  var signature = (params && params.signature) || "";
+
+  if (!timestamp || !nonce || !signature) {
+    return { authorized: false, error: "Missing required server authentication parameters (timestamp, nonce, signature)." };
+  }
+
+  // Expiration check: timestamp must be within 5 minutes (300,000 ms)
+  var now = new Date().getTime();
+  if (Math.abs(now - timestamp) > 300000) {
+    return { authorized: false, error: "Authentication expired or system clock skew exceeds 5 minutes." };
+  }
+
+  // Nonce replay check using CacheService
+  try {
+    var cache = CacheService.getScriptCache();
+    if (cache && cache.get("nonce_" + nonce)) {
+      return { authorized: false, error: "Replay detected: authentication nonce has already been used." };
+    }
+    if (cache) {
+      cache.put("nonce_" + nonce, "1", 600); // 10 minutes cache
+    }
+  } catch (cacheErr) {
+    // Continue if cache service unavailable
+  }
+
+  // Verify HMAC-SHA256 signature
+  var message = action + ":" + timestamp + ":" + nonce;
+  var expectedSignature = computeAppsScriptHmac(message, APPS_SCRIPT_SERVER_SECRET);
+  if (signature.toLowerCase() !== expectedSignature.toLowerCase()) {
+    return { authorized: false, error: "Invalid server authentication signature." };
+  }
+
+  return { authorized: true };
+}
+
 // ── TEST RUNNER: Run this in Apps Script Editor to Authorize Drive & Test ──
 function testDriveAndSheetSync() {
   Logger.log("1. Checking Google Spreadsheet connection...");
@@ -98,6 +152,7 @@ function doGet(e) {
   var action = (e && e.parameter && e.parameter.action) || "get_all";
   var ss = SpreadsheetApp.getActiveSpreadsheet();
 
+  // Public catalog reads: get_products, get_categories, and status ping
   if (action === "get_products") {
     var sheet = ss.getSheetByName("Products") || ss.getSheets()[0];
     var data = getSheetDataAsJson(sheet);
@@ -108,6 +163,24 @@ function doGet(e) {
     var sheet = ss.getSheetByName("Categories");
     var data = sheet ? getSheetDataAsJson(sheet) : [];
     return createJsonResponse({ status: "success", count: data.length, data: data });
+  }
+
+  // SENSITIVE ADMINISTRATIVE READ ACTIONS REQUIRE VALID SERVER-TO-SERVER AUTHENTICATION
+  var ADMIN_READ_ACTIONS = [
+    "get_orders", "get_customers", "get_inventory", "get_suppliers",
+    "get_bill_settings", "setup_database", "clean_ghost_rows"
+  ];
+
+  if (ADMIN_READ_ACTIONS.indexOf(action) !== -1) {
+    var authCheck = verifyAdminAuthentication(e ? e.parameter : {}, action);
+    if (!authCheck.authorized) {
+      return createJsonResponse({
+        status: "error",
+        code: 401,
+        error: "Unauthorized: Sensitive administrative operations require valid server-to-server authentication.",
+        details: authCheck.error
+      });
+    }
   }
 
   if (action === "get_orders") {
@@ -185,6 +258,19 @@ function doPost(e) {
 
     var action = payload.action || "create_order";
     var ss = SpreadsheetApp.getActiveSpreadsheet();
+
+    // Sensitive administrative modifications require server-to-server authentication
+    if (action !== "create_order") {
+      var authCheck = verifyAdminAuthentication(payload, action);
+      if (!authCheck.authorized) {
+        return createJsonResponse({
+          status: "error",
+          code: 401,
+          error: "Unauthorized: Administrative modifications require valid server-to-server authentication.",
+          details: authCheck.error
+        });
+      }
+    }
 
     // 1. RECORD REAL STOREFRONT ORDER & AUTO-SAVE BILL TO GOOGLE DRIVE
     if (action === "create_order") {

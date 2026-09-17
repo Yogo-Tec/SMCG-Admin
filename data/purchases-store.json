@@ -1,0 +1,53 @@
+[
+  {
+    "purchase_id": "PUR-2026-001",
+    "date": "2026-03-01",
+    "supplier_id": "SUP001",
+    "supplier_name": "Sivakasi Paper Mills Board Agency",
+    "bill_no": "INV-8891",
+    "item_description": "Cyber XL Duplex Board 350 GSM (Sheets 25x36)",
+    "quantity": 5000,
+    "unit": "Sheets",
+    "unit_price": 7.5,
+    "total_amount": 37500,
+    "gst_percent": 12,
+    "gst_amount": 4500,
+    "grand_total": 42000,
+    "payment_status": "PAID",
+    "notes": "Delivered to Main Godown"
+  },
+  {
+    "purchase_id": "PUR-2026-002",
+    "date": "2026-03-05",
+    "supplier_id": "SUP003",
+    "supplier_name": "Toyo & Coates Printing Inks Sivakasi",
+    "bill_no": "TC-4402",
+    "item_description": "Process Offset CMYK Ink Tins (4x5kg set)",
+    "quantity": 20,
+    "unit": "Sets",
+    "unit_price": 1400,
+    "total_amount": 28000,
+    "gst_percent": 18,
+    "gst_amount": 5040,
+    "grand_total": 33040,
+    "payment_status": "PAID",
+    "notes": "Quality checked"
+  },
+  {
+    "purchase_id": "PUR-2026-003",
+    "date": "2026-03-10",
+    "supplier_id": "SUP002",
+    "supplier_name": "Madurai Foil & Holographics",
+    "bill_no": "MF-1120",
+    "item_description": "Metallic Gold & Silver Stamping Foil Rolls",
+    "quantity": 40,
+    "unit": "Rolls",
+    "unit_price": 420,
+    "total_amount": 16800,
+    "gst_percent": 18,
+    "gst_amount": 3024,
+    "grand_total": 19824,
+    "payment_status": "CREDIT",
+    "notes": "Due in 15 days"
+  }
+]

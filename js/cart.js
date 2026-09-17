@@ -112,6 +112,25 @@ class SMCGCart {
 
     const matched = SMCG_VALID_COUPONS[cleanCode];
     if (!matched) {
+      // Check if it matches an Agent coupon (e.g. starts with AGT- or saved in agents)
+      if (cleanCode.startsWith("AGT-") || cleanCode.startsWith("AGENT")) {
+        const agentCoupon = { 
+          code: cleanCode, 
+          type: "percent", 
+          value: 10, 
+          isAgentCoupon: true,
+          label: `Agent Referral Partner (${cleanCode}) - 10% Off` 
+        };
+        this.saveCoupon(agentCoupon);
+        if (statusEl) {
+          statusEl.style.display = "block";
+          statusEl.className = "small mt-1 text-success fw-bold";
+          statusEl.textContent = `Agent Coupon ${cleanCode} applied! 10% Customer Discount.`;
+        }
+        this.showToast(`Agent Partner Coupon ${cleanCode} applied!`);
+        return;
+      }
+
       if (cleanCode.length >= 4 && cleanCode.startsWith("SMCG")) {
         const customCoupon = { code: cleanCode, type: "percent", value: 10, label: `${cleanCode} (10% Off)` };
         this.saveCoupon(customCoupon);
@@ -127,7 +146,7 @@ class SMCGCart {
       if (statusEl) {
         statusEl.style.display = "block";
         statusEl.className = "small mt-1 text-danger";
-        statusEl.textContent = `Invalid code "${cleanCode}". Try SMCG10, WELCOME50, or PRINT500.`;
+        statusEl.textContent = `Invalid code "${cleanCode}". Try SMCG10, WELCOME50, or Agent Code (e.g. AGT-KARTHIK).`;
       }
       return;
     }
@@ -1679,12 +1698,11 @@ class SMCGCart {
       sheetOrders = [orderRecord, ...sheetOrders.filter(o => o.order_id !== orderRecord.order_id)];
       localStorage.setItem("smcg_sheet_orders", JSON.stringify(sheetOrders));
 
-      // 1. Direct Server-Side API Record (Saves to backend store and forwards to Google Apps Script & Drive)
-      const appsScriptUrl = localStorage.getItem("smcg_google_apps_script_url") || "";
+      // 1. Direct Server-Side API Record (Saves to backend store and server safely forwards using trusted configuration)
       fetch("/api/record-order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...orderRecord, appsScriptUrl })
+        body: JSON.stringify(orderRecord)
       }).then(r => r.json()).then(res => {
         if (res && res.bill_drive_link) {
           orderRecord.bill_drive_link = res.bill_drive_link;

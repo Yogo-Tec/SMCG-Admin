@@ -4,7 +4,7 @@
  * Supports Full Read & Write Backend capabilities via Google Sheets & Apps Script.
  */
 
-import { SEED_PRODUCTS, SEED_CATEGORIES } from "../src/data/seed-catalog.js";
+import { SEED_PRODUCTS, SEED_CATEGORIES } from "./seed-catalog.js";
 
 export const DEFAULT_USER_SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRDdLnmWyWlVRZIXqPDO6vU9cb4fqfvBC_KBoMlNN2is4q45GV5r1zV2kij-UqQ2Fq-aKO2jmOiREwt/pubhtml";
 
@@ -98,6 +98,20 @@ class GoogleSheetsBridge {
     this.fetchSharedConfig();
   }
 
+  getAuthHeaders(customHeaders = {}) {
+    let token = "";
+    if (typeof window !== "undefined") {
+      try {
+        token = localStorage.getItem("smcg_admin_token") || sessionStorage.getItem("smcg_admin_token") || "";
+      } catch (_) {}
+    }
+    const headers = { ...customHeaders };
+    if (token) {
+      headers["Authorization"] = `Bearer ${token}`;
+    }
+    return headers;
+  }
+
   initFromStorage() {
     if (typeof window === "undefined") return;
 
@@ -182,7 +196,7 @@ class GoogleSheetsBridge {
       // Also persist to shared config
       fetch("/api/sheets-config", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: this.getAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ sheetUrl: this.publishedUrl, appsScriptUrl: this.appsScriptUrl })
       }).catch(() => {});
     }
@@ -196,7 +210,7 @@ class GoogleSheetsBridge {
       localStorage.setItem("smcg_google_apps_script_url", this.appsScriptUrl);
       fetch("/api/sheets-config", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: this.getAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ appsScriptUrl: this.appsScriptUrl, sheetUrl: this.publishedUrl })
       }).catch(() => {});
     }
@@ -405,7 +419,9 @@ class GoogleSheetsBridge {
   async getOrders() {
     // 1. Fetch from server API (/api/orders), which merges local storage and Google Apps Script with zero CORS
     try {
-      const res = await fetch("/api/orders");
+      const res = await fetch("/api/orders", {
+        headers: this.getAuthHeaders()
+      });
       if (res.ok) {
         const json = await res.json();
         if (json && json.status === "success" && Array.isArray(json.data)) {
@@ -464,7 +480,7 @@ class GoogleSheetsBridge {
     try {
       fetch("/api/update-order-status", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: this.getAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ order_id: orderId, status: newStatus })
       }).catch(() => {});
     } catch (_) {}
@@ -605,6 +621,10 @@ class GoogleSheetsBridge {
       "sku",
       "name",
       "category_id",
+      "variety_type",
+      "builder_board",
+      "builder_sides",
+      "builder_finishing",
       "hsn_code",
       "description",
       "mrp",
@@ -623,6 +643,10 @@ class GoogleSheetsBridge {
       p.sku,
       (p.name || "").replace(/\t|\r|\n/g, " "),
       p.category_id,
+      p.variety_type || "READYMADE",
+      (p.builder_board || "").replace(/\t|\r|\n/g, " "),
+      (p.builder_sides || "").replace(/\t|\r|\n/g, " "),
+      (p.builder_finishing || "").replace(/\t|\r|\n/g, " "),
       p.hsn_code,
       (p.description || "").replace(/\t|\r|\n/g, " "),
       p.mrp,
@@ -645,6 +669,10 @@ class GoogleSheetsBridge {
       "sku",
       "name",
       "category_id",
+      "variety_type",
+      "builder_board",
+      "builder_sides",
+      "builder_finishing",
       "hsn_code",
       "description",
       "mrp",
@@ -673,13 +701,17 @@ class GoogleSheetsBridge {
         escapeCSV(p.sku),
         escapeCSV(p.name),
         escapeCSV(p.category_id),
+        escapeCSV(p.variety_type || "READYMADE"),
+        escapeCSV(p.builder_board || ""),
+        escapeCSV(p.builder_sides || ""),
+        escapeCSV(p.builder_finishing || ""),
         escapeCSV(p.hsn_code),
         escapeCSV(p.description),
         p.mrp,
         p.selling_price,
         p.purchase_price,
         p.gst_percent,
-        escapeCSV(p.unit),
+        p.unit,
         p.stock,
         p.min_stock,
         escapeCSV(p.image),
@@ -690,7 +722,7 @@ class GoogleSheetsBridge {
     const blob = new Blob([lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
-    link.setAttribute("download", "smcg_products_catalog.csv");
+    link.setAttribute("download", "smcg_products_sheet.csv");
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -919,7 +951,7 @@ class GoogleSheetsBridge {
     try {
       await fetch("/api/update-stock", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: this.getAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ product_id: productId, stock: Number(newStock) })
       });
     } catch (_) {}
@@ -932,7 +964,9 @@ class GoogleSheetsBridge {
    */
   async getSuppliers() {
     try {
-      const res = await fetch("/api/suppliers");
+      const res = await fetch("/api/suppliers", {
+        headers: this.getAuthHeaders()
+      });
       if (res.ok) {
         const json = await res.json();
         if (json && json.data && Array.isArray(json.data)) {
@@ -982,7 +1016,7 @@ class GoogleSheetsBridge {
     try {
       const res = await fetch("/api/suppliers", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: this.getAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify(supplier)
       });
       return await res.json();
@@ -994,7 +1028,10 @@ class GoogleSheetsBridge {
 
   async deleteSupplier(supplierId) {
     try {
-      await fetch(`/api/suppliers?id=${encodeURIComponent(supplierId)}`, { method: "DELETE" });
+      await fetch(`/api/suppliers?id=${encodeURIComponent(supplierId)}`, {
+        method: "DELETE",
+        headers: this.getAuthHeaders()
+      });
       return true;
     } catch (_) {
       return false;
@@ -1079,7 +1116,9 @@ class GoogleSheetsBridge {
    */
   async getBillSettings() {
     try {
-      const res = await fetch("/api/bill-settings");
+      const res = await fetch("/api/bill-settings", {
+        headers: this.getAuthHeaders()
+      });
       if (res.ok) {
         const json = await res.json();
         if (json && json.data) return json.data;
@@ -1114,7 +1153,7 @@ class GoogleSheetsBridge {
     try {
       const res = await fetch("/api/bill-settings", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: this.getAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify(settings)
       });
       return await res.json();
@@ -1140,6 +1179,384 @@ class GoogleSheetsBridge {
     ].map(r => r.join("\t"));
 
     return [headers.join("\t"), ...rows].join("\n");
+  }
+
+  /**
+   * Purchases management methods
+   */
+  async getPurchases() {
+    try {
+      const res = await fetch("/api/purchases", {
+        headers: this.getAuthHeaders()
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json && Array.isArray(json.data)) return json.data;
+      }
+    } catch (_) {}
+
+    return [
+      {
+        purchase_id: "PUR-2026-001",
+        date: "2026-03-01",
+        supplier_id: "SUP001",
+        supplier_name: "Sivakasi Paper Mills Board Agency",
+        bill_no: "INV-8891",
+        item_description: "Cyber XL Duplex Board 350 GSM (Sheets 25x36)",
+        quantity: 5000,
+        unit: "Sheets",
+        unit_price: 7.5,
+        total_amount: 37500,
+        gst_percent: 12,
+        gst_amount: 4500,
+        grand_total: 42000,
+        payment_status: "PAID",
+        notes: "Delivered to Main Godown"
+      },
+      {
+        purchase_id: "PUR-2026-002",
+        date: "2026-03-05",
+        supplier_id: "SUP003",
+        supplier_name: "Toyo & Coates Printing Inks Sivakasi",
+        bill_no: "TC-4402",
+        item_description: "Process Offset CMYK Ink Tins (4x5kg set)",
+        quantity: 20,
+        unit: "Sets",
+        unit_price: 1400,
+        total_amount: 28000,
+        gst_percent: 18,
+        gst_amount: 5040,
+        grand_total: 33040,
+        payment_status: "PAID",
+        notes: "Quality checked"
+      }
+    ];
+  }
+
+  async savePurchase(purchase) {
+    try {
+      const res = await fetch("/api/purchases", {
+        method: "POST",
+        headers: this.getAuthHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify(purchase)
+      });
+      return await res.json();
+    } catch (err) {
+      console.warn("Could not save purchase:", err);
+      return { success: false, error: String(err) };
+    }
+  }
+
+  async deletePurchase(id) {
+    try {
+      await fetch(`/api/purchases?id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        headers: this.getAuthHeaders()
+      });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  getPurchasesTSV(purchases = []) {
+    const headers = ["purchase_id", "date", "supplier_id", "supplier_name", "bill_no", "item_description", "quantity", "unit", "unit_price", "total_amount", "gst_percent", "gst_amount", "grand_total", "payment_status", "notes"];
+    const rows = purchases.map(p => [
+      p.purchase_id || "",
+      p.date || "",
+      p.supplier_id || "",
+      (p.supplier_name || "").replace(/\t|\r|\n/g, " "),
+      p.bill_no || "",
+      (p.item_description || "").replace(/\t|\r|\n/g, " "),
+      p.quantity || 0,
+      p.unit || "",
+      p.unit_price || 0,
+      p.total_amount || 0,
+      p.gst_percent || 0,
+      p.gst_amount || 0,
+      p.grand_total || 0,
+      p.payment_status || "PAID",
+      (p.notes || "").replace(/\t|\r|\n/g, " ")
+    ].join("\t"));
+    return [headers.join("\t"), ...rows].join("\n");
+  }
+
+  downloadPurchasesCSV(purchases = []) {
+    const headers = ["purchase_id", "date", "supplier_id", "supplier_name", "bill_no", "item_description", "quantity", "unit", "unit_price", "total_amount", "gst_percent", "gst_amount", "grand_total", "payment_status", "notes"];
+    const escapeCSV = (val) => {
+      const str = String(val === undefined || val === null ? "" : val);
+      if (str.includes(",") || str.includes('"') || str.includes("\n")) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    };
+    const lines = [
+      headers.join(","),
+      ...purchases.map(p => [
+        escapeCSV(p.purchase_id),
+        escapeCSV(p.date),
+        escapeCSV(p.supplier_id),
+        escapeCSV(p.supplier_name),
+        escapeCSV(p.bill_no),
+        escapeCSV(p.item_description),
+        escapeCSV(p.quantity),
+        escapeCSV(p.unit),
+        escapeCSV(p.unit_price),
+        escapeCSV(p.total_amount),
+        escapeCSV(p.gst_percent),
+        escapeCSV(p.gst_amount),
+        escapeCSV(p.grand_total),
+        escapeCSV(p.payment_status),
+        escapeCSV(p.notes)
+      ].join(","))
+    ];
+    const blob = new Blob([lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.setAttribute("download", "smcg_purchases_sheet.csv");
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+
+  /**
+   * Agents management methods
+   */
+  async getAgents() {
+    try {
+      const res = await fetch("/api/agents", {
+        headers: this.getAuthHeaders()
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json && Array.isArray(json.data)) return json.data;
+      }
+    } catch (_) {}
+
+    return [
+      {
+        agent_id: "AGT001",
+        name: "Karthick Rajan",
+        phone: "9842112345",
+        city: "Madurai / Sivakasi",
+        coupon_code: "AGT-KARTHIK",
+        discount_percent: 10,
+        commission_rate: 8,
+        total_orders: 14,
+        total_sales: 184500,
+        commission_earned: 14760,
+        settled_amount: 10000,
+        balance_due: 4760,
+        status: "ACTIVE"
+      }
+    ];
+  }
+
+  async saveAgent(agent) {
+    try {
+      const res = await fetch("/api/agents", {
+        method: "POST",
+        headers: this.getAuthHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify(agent)
+      });
+      return await res.json();
+    } catch (err) {
+      console.warn("Could not save agent:", err);
+      return { success: false, error: String(err) };
+    }
+  }
+
+  async settleAgentCommission(settlementData) {
+    try {
+      const res = await fetch("/api/agents", {
+        method: "POST",
+        headers: this.getAuthHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ action: "settle", ...settlementData })
+      });
+      return await res.json();
+    } catch (err) {
+      console.warn("Could not settle agent:", err);
+      return { success: false, error: String(err) };
+    }
+  }
+
+  async deleteAgent(agentId) {
+    try {
+      await fetch(`/api/agents?id=${encodeURIComponent(agentId)}`, {
+        method: "DELETE",
+        headers: this.getAuthHeaders()
+      });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  getAgentsTSV(agents = []) {
+    const headers = ["agent_id", "name", "phone", "city", "coupon_code", "discount_percent", "commission_rate", "total_orders", "total_sales", "commission_earned", "settled_amount", "balance_due", "status"];
+    const rows = agents.map(a => [
+      a.agent_id || "",
+      (a.name || "").replace(/\t|\r|\n/g, " "),
+      a.phone || "",
+      (a.city || "").replace(/\t|\r|\n/g, " "),
+      a.coupon_code || "",
+      a.discount_percent || 10,
+      a.commission_rate || 8,
+      a.total_orders || 0,
+      a.total_sales || 0,
+      a.commission_earned || 0,
+      a.settled_amount || 0,
+      a.balance_due || 0,
+      a.status || "ACTIVE"
+    ].join("\t"));
+    return [headers.join("\t"), ...rows].join("\n");
+  }
+
+  downloadAgentsCSV(agents = []) {
+    const headers = ["agent_id", "name", "phone", "city", "coupon_code", "discount_percent", "commission_rate", "total_orders", "total_sales", "commission_earned", "settled_amount", "balance_due", "status"];
+    const escapeCSV = (val) => {
+      const str = String(val === undefined || val === null ? "" : val);
+      if (str.includes(",") || str.includes('"') || str.includes("\n")) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    };
+    const lines = [
+      headers.join(","),
+      ...agents.map(a => [
+        escapeCSV(a.agent_id),
+        escapeCSV(a.name),
+        escapeCSV(a.phone),
+        escapeCSV(a.city),
+        escapeCSV(a.coupon_code),
+        escapeCSV(a.discount_percent),
+        escapeCSV(a.commission_rate),
+        escapeCSV(a.total_orders),
+        escapeCSV(a.total_sales),
+        escapeCSV(a.commission_earned),
+        escapeCSV(a.settled_amount),
+        escapeCSV(a.balance_due),
+        escapeCSV(a.status)
+      ].join(","))
+    ];
+    const blob = new Blob([lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.setAttribute("download", "smcg_agents_sheet.csv");
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+
+  getSalesTSV(orders = []) {
+    const headers = [
+      "invoice_no",
+      "date",
+      "customer_name",
+      "phone",
+      "address",
+      "hsn_code",
+      "items_summary",
+      "taxable_value",
+      "cgst_rate",
+      "cgst_amount",
+      "sgst_rate",
+      "sgst_amount",
+      "igst_amount",
+      "grand_total",
+      "payment_status",
+      "bill_drive_link"
+    ];
+
+    const rows = (orders || []).map(o => {
+      const grandTotal = Number(o.grand_total || o.grandTotal || 0);
+      const taxable = Math.round((grandTotal / 1.18) * 100) / 100;
+      const totalTax = Math.round((grandTotal - taxable) * 100) / 100;
+      const cgst = Math.round((totalTax / 2) * 100) / 100;
+      const sgst = Math.round((totalTax / 2) * 100) / 100;
+
+      return [
+        o.order_id || "",
+        o.date || "",
+        (o.customer_name || "").replace(/\t|\r|\n/g, " "),
+        o.phone || "",
+        (o.address || "").replace(/\t|\r|\n/g, " "),
+        "4819",
+        (o.items_summary || "").replace(/\t|\r|\n/g, " "),
+        taxable,
+        "9%",
+        cgst,
+        "9%",
+        sgst,
+        0,
+        grandTotal,
+        o.status === "DELIVERED" ? "PAID" : "REALIZED",
+        o.bill_drive_link || ""
+      ].join("\t");
+    });
+
+    return [headers.join("\t"), ...rows].join("\n");
+  }
+
+  downloadSalesCSV(orders = []) {
+    const headers = [
+      "invoice_no",
+      "date",
+      "customer_name",
+      "phone",
+      "address",
+      "hsn_code",
+      "items_summary",
+      "taxable_value",
+      "cgst_amount",
+      "sgst_amount",
+      "grand_total",
+      "payment_status",
+      "bill_drive_link"
+    ];
+
+    const escapeCSV = (val) => {
+      const str = String(val === undefined || val === null ? "" : val);
+      if (str.includes(",") || str.includes('"') || str.includes("\n")) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    };
+
+    const lines = [
+      headers.join(","),
+      ...orders.map(o => {
+        const grandTotal = Number(o.grand_total || o.grandTotal || 0);
+        const taxable = Math.round((grandTotal / 1.18) * 100) / 100;
+        const totalTax = Math.round((grandTotal - taxable) * 100) / 100;
+        const cgst = Math.round((totalTax / 2) * 100) / 100;
+        const sgst = Math.round((totalTax / 2) * 100) / 100;
+
+        return [
+          escapeCSV(o.order_id),
+          escapeCSV(o.date),
+          escapeCSV(o.customer_name),
+          escapeCSV(o.phone),
+          escapeCSV(o.address),
+          "4819",
+          escapeCSV(o.items_summary),
+          taxable,
+          cgst,
+          sgst,
+          grandTotal,
+          escapeCSV(o.status === "DELIVERED" ? "PAID" : "REALIZED"),
+          escapeCSV(o.bill_drive_link || "")
+        ].join(",");
+      })
+    ];
+
+    const blob = new Blob([lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.setAttribute("download", "smcg_sales_register_gst.csv");
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   }
 }
 

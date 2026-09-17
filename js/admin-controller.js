@@ -4,8 +4,415 @@
  */
 
 import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
+import { adminAuth } from "./admin-auth.js";
 
 document.addEventListener("DOMContentLoaded", async () => {
+  // ==========================================
+  // Admin Security Overlay & Supabase Auth Flow
+  // ==========================================
+  const overlayEl = document.getElementById("adminAuthOverlay");
+  const mainContentEl = document.getElementById("adminMainContent");
+  const userStatusPill = document.getElementById("adminUserStatusPill");
+  const userEmailDisplay = document.getElementById("adminUserEmailDisplay");
+  const btnAdminSignOut = document.getElementById("btnAdminSignOut");
+  const authSupabaseBadge = document.getElementById("authSupabaseBadge");
+  const authAlertBox = document.getElementById("authAlertBox");
+
+  const tabBtnSignIn = document.getElementById("tabBtnSignIn");
+  const tabBtnSignUp = document.getElementById("tabBtnSignUp");
+  const formSignIn = document.getElementById("adminSignInForm");
+  const formSignUp = document.getElementById("adminSignUpForm");
+  const btnSubmitSignIn = document.getElementById("btnSubmitSignIn");
+  const btnSubmitSignUp = document.getElementById("btnSubmitSignUp");
+
+  const btnToggleSupabaseConfig = document.getElementById("btnToggleSupabaseConfig");
+  const panelSupabaseConfig = document.getElementById("panelSupabaseConfig");
+  const cfgSupabaseUrl = document.getElementById("cfgSupabaseUrl");
+  const cfgSupabaseAnon = document.getElementById("cfgSupabaseAnon");
+  const btnSaveSupabaseConfig = document.getElementById("btnSaveSupabaseConfig");
+  const btnClearSupabaseConfig = document.getElementById("btnClearSupabaseConfig");
+  const btnForgotActivation = document.getElementById("btnForgotActivation");
+  const btnGoogleSignIn = document.getElementById("btnGoogleSignIn");
+
+  const setAuthAlert = (type, message, canResendEmail = null) => {
+    if (!authAlertBox) return;
+    if (!message) {
+      authAlertBox.className = "alert d-none py-2 px-3 small mb-3";
+      authAlertBox.innerHTML = "";
+      return;
+    }
+    const alertClass =
+      type === "error"
+        ? "alert-danger"
+        : type === "success"
+        ? "alert-success"
+        : type === "warning"
+        ? "alert-warning"
+        : "alert-info";
+
+    let actionBtnsHtml = "";
+    if (canResendEmail) {
+      actionBtnsHtml = `
+        <div class="mt-2 d-flex flex-wrap gap-2">
+          <button type="button" class="btn btn-xs btn-outline-danger py-1 px-2 fw-bold" id="btnTriggerResendEmail" data-email="${canResendEmail}">
+            <i class="bi bi-send me-1"></i> Resend Verification Email
+          </button>
+          <button type="button" class="btn btn-xs btn-outline-success py-1 px-2 fw-bold" id="btnTriggerConfirmNow">
+            <i class="bi bi-check2-circle me-1"></i> Confirm in Supabase Directly
+          </button>
+        </div>
+      `;
+    }
+
+    authAlertBox.className = `alert ${alertClass} py-2 px-3 small mb-3`;
+    authAlertBox.innerHTML = `<div>${message}</div>${actionBtnsHtml}`;
+
+    if (canResendEmail) {
+      document.getElementById("btnTriggerResendEmail")?.addEventListener("click", async () => {
+        setAuthAlert("info", "Resending verification email to " + canResendEmail + " via Supabase...");
+        const res = await adminAuth.resendActivationEmail(canResendEmail);
+        setAuthAlert(res.success ? "success" : "error", res.message, canResendEmail);
+      });
+
+      document.getElementById("btnTriggerConfirmNow")?.addEventListener("click", async () => {
+        setAuthAlert("info", "Confirming Super Admin email verification directly in Supabase...");
+        const res = await adminAuth.confirmSuperAdminEmailNow();
+        if (res.success) {
+          setAuthAlert("success", "<strong>Super Admin Email Verified in Supabase!</strong><br>You can now enter your Super Admin password and click Unlock Admin Dashboard.");
+        } else {
+          setAuthAlert("error", res.message || "Failed to confirm email.");
+        }
+      });
+    }
+  };
+
+  const updateSupabaseBadge = () => {
+    if (!authSupabaseBadge) return;
+    if (adminAuth.isLiveSupabase) {
+      authSupabaseBadge.className = "badge bg-success-subtle text-success border border-success extra-small";
+      authSupabaseBadge.innerHTML = `<i class="bi bi-shield-check me-1"></i> Connected to Supabase Cloud Auth`;
+    } else {
+      authSupabaseBadge.className = "badge bg-warning-subtle text-dark border border-warning extra-small";
+      authSupabaseBadge.innerHTML = `<i class="bi bi-shield-shaded me-1 text-warning"></i> Local Secured Vault Mode (Ready for Supabase URL)`;
+    }
+  };
+
+  const unlockDashboard = (user) => {
+    if (overlayEl) overlayEl.classList.add("d-none");
+    if (mainContentEl) mainContentEl.classList.remove("admin-content-locked");
+    if (userStatusPill) userStatusPill.classList.remove("d-none");
+    if (userEmailDisplay && user) {
+      const displayLabel = user.username || user.name || user.email || "Colour Graphicz";
+      if (user.provider === "google") {
+        userEmailDisplay.innerHTML = `<span class="badge bg-primary text-white p-0 px-1 me-1 extra-small"><i class="bi bi-google"></i></span> ${displayLabel}`;
+      } else {
+        userEmailDisplay.textContent = displayLabel.length > 25 ? displayLabel.slice(0, 22) + "..." : displayLabel;
+      }
+      userEmailDisplay.title = `${displayLabel} (${user.role || 'Super Admin'} - ${user.auth_method || 'Supabase Auth'})`;
+    }
+  };
+
+  const lockDashboard = (reason = null) => {
+    if (overlayEl) overlayEl.classList.remove("d-none");
+    if (mainContentEl) mainContentEl.classList.add("admin-content-locked");
+    if (userStatusPill) userStatusPill.classList.add("d-none");
+    if (reason) setAuthAlert("info", reason);
+  };
+
+  // Wire password visibility toggles
+  document.querySelectorAll(".btn-toggle-pw").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const targetId = btn.getAttribute("data-target");
+      const input = document.getElementById(targetId);
+      if (input) {
+        const isPw = input.type === "password";
+        input.type = isPw ? "text" : "password";
+        btn.innerHTML = isPw ? '<i class="bi bi-eye-slash"></i>' : '<i class="bi bi-eye"></i>';
+      }
+    });
+  });
+
+  // Wire tab switching between Sign In and Sign Up
+  tabBtnSignIn?.addEventListener("click", () => {
+    tabBtnSignIn.classList.add("active");
+    tabBtnSignUp.classList.remove("active");
+    formSignIn.classList.remove("d-none");
+    formSignUp.classList.add("d-none");
+    setAuthAlert(null);
+  });
+
+  tabBtnSignUp?.addEventListener("click", () => {
+    tabBtnSignUp.classList.add("active");
+    tabBtnSignIn.classList.remove("active");
+    formSignUp.classList.remove("d-none");
+    formSignIn.classList.add("d-none");
+    setAuthAlert(null);
+  });
+
+  // Wire Sign In submit
+  formSignIn?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    setAuthAlert(null);
+
+    const usernameOrEmail = document.getElementById("authEmail")?.value || "";
+    const password = document.getElementById("authPassword")?.value || "";
+    const remember = document.getElementById("authRememberMe")?.checked ?? true;
+
+    if (!usernameOrEmail || !password) {
+      setAuthAlert("warning", "Please fill in both username/email and password.");
+      return;
+    }
+
+    btnSubmitSignIn.disabled = true;
+    btnSubmitSignIn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Verifying credentials...`;
+
+    try {
+      const result = await adminAuth.signIn(usernameOrEmail, password, remember);
+
+      if (result.success) {
+        setAuthAlert("success", "Authentication verified! Unlocking dashboard...");
+        setTimeout(() => {
+          unlockDashboard(result.user);
+          btnSubmitSignIn.disabled = false;
+          btnSubmitSignIn.innerHTML = `<span>Unlock Admin Dashboard</span> <i class="bi bi-arrow-right"></i>`;
+        }, 400);
+      } else {
+        btnSubmitSignIn.disabled = false;
+        btnSubmitSignIn.innerHTML = `<span>Unlock Admin Dashboard</span> <i class="bi bi-arrow-right"></i>`;
+        if (result.requiresEmailActivation) {
+          setAuthAlert("warning", result.message, result.email);
+        } else {
+          setAuthAlert("error", result.message || "Invalid credentials.");
+        }
+      }
+    } catch (err) {
+      btnSubmitSignIn.disabled = false;
+      btnSubmitSignIn.innerHTML = `<span>Unlock Admin Dashboard</span> <i class="bi bi-arrow-right"></i>`;
+      setAuthAlert("error", "Sign in error: " + (err.message || err));
+    }
+  });
+
+  // Wire Sign Up submit (with Supabase activation)
+  formSignUp?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    setAuthAlert(null);
+
+    const name = document.getElementById("regName")?.value || "";
+    const email = document.getElementById("regEmail")?.value || "";
+    const password = document.getElementById("regPassword")?.value || "";
+    const confirmPassword = document.getElementById("regConfirmPassword")?.value || "";
+    const role = document.getElementById("regRole")?.value || "Managing Director";
+
+    if (password !== confirmPassword) {
+      setAuthAlert("error", "Passwords do not match. Please verify.");
+      return;
+    }
+
+    if (password.length < 6) {
+      setAuthAlert("error", "Password must be at least 6 characters long.");
+      return;
+    }
+
+    btnSubmitSignUp.disabled = true;
+    btnSubmitSignUp.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Authenticating with Supabase...`;
+
+    try {
+      const result = await adminAuth.signUp({ name, email, password, role });
+
+      btnSubmitSignUp.disabled = false;
+      btnSubmitSignUp.innerHTML = `<span>Register &amp; Activate Through Supabase</span> <i class="bi bi-check2-circle"></i>`;
+
+      if (result.success) {
+        if (result.requiresEmailActivation) {
+          setAuthAlert(
+            "warning",
+            `<strong>Registration Successful!</strong><br>${result.message}`,
+            result.email
+          );
+          const authEmailInput = document.getElementById("authEmail");
+          if (authEmailInput) authEmailInput.value = email;
+          setTimeout(() => {
+            tabBtnSignIn?.click();
+          }, 3500);
+        } else {
+          setAuthAlert("success", result.message);
+          setTimeout(() => {
+            unlockDashboard(result.user);
+          }, 700);
+        }
+      } else {
+        setAuthAlert("error", result.message || "Registration failed. Please try again.");
+      }
+    } catch (err) {
+      btnSubmitSignUp.disabled = false;
+      btnSubmitSignUp.innerHTML = `<span>Register &amp; Activate Through Supabase</span> <i class="bi bi-check2-circle"></i>`;
+      setAuthAlert("error", "Registration exception: " + (err.message || err));
+    }
+  });
+
+  // Wire Sign Out button in header
+  btnAdminSignOut?.addEventListener("click", async () => {
+    if (confirm("Are you sure you want to sign out of the Admin Panel?")) {
+      await adminAuth.signOut();
+      lockDashboard("You have safely signed out of the Admin Panel.");
+    }
+  });
+
+  // Wire Supabase Project Config Drawer
+  btnToggleSupabaseConfig?.addEventListener("click", () => {
+    panelSupabaseConfig?.classList.toggle("d-none");
+    if (window.SMCG_SUPABASE && cfgSupabaseUrl) {
+      const current = window.SMCG_SUPABASE.getConfig();
+      if (current.url) cfgSupabaseUrl.value = current.url;
+    }
+  });
+
+  btnSaveSupabaseConfig?.addEventListener("click", () => {
+    const url = cfgSupabaseUrl?.value?.trim();
+    const key = cfgSupabaseAnon?.value?.trim();
+    if (!url || !key) {
+      alert("Please enter both Supabase Project URL and Anon Public Key.");
+      return;
+    }
+    if (window.SMCG_SUPABASE) {
+      window.SMCG_SUPABASE.saveConfig(url, key);
+    }
+  });
+
+  btnClearSupabaseConfig?.addEventListener("click", () => {
+    if (confirm("Reset to default local configuration?")) {
+      if (window.SMCG_SUPABASE) {
+        window.SMCG_SUPABASE.clearConfig();
+      }
+    }
+  });
+
+  btnForgotActivation?.addEventListener("click", () => {
+    const rawVal = document.getElementById("authEmail")?.value?.trim() || "";
+    const resolved = adminAuth.resolveEmail(rawVal) || "colourgraphiczdesigner@gmail.com";
+    setAuthAlert(
+      "info",
+      `<strong>Supabase Login Email Verification</strong><br>Super Admin Account: <strong>${resolved}</strong>.<br>Click below to resend the verification email to your inbox or confirm in Supabase directly:`,
+      resolved
+    );
+  });
+
+  // Wire Google Gmail Authentication
+  btnGoogleSignIn?.addEventListener("click", async () => {
+    setAuthAlert(null);
+    const origHtml = btnGoogleSignIn.innerHTML;
+    btnGoogleSignIn.disabled = true;
+    btnGoogleSignIn.innerHTML = `
+      <span class="spinner-border spinner-border-sm text-primary" role="status"></span>
+      <span class="text-dark">Connecting to Google Gmail...</span>
+    `;
+
+    try {
+      const result = await adminAuth.signInWithGoogle(true);
+      if (result.success && result.user) {
+        setAuthAlert(
+          "success",
+          `<strong><i class="bi bi-shield-check me-1"></i> Google Authentication Verified!</strong><br>Welcome Super Admin, ${result.user.name || result.user.email}. Unlocking Dashboard...`
+        );
+        setTimeout(() => {
+          unlockDashboard(result.user);
+        }, 700);
+      } else if (result.unauthorized) {
+        setAuthAlert(
+          "error",
+          `<strong><i class="bi bi-shield-x me-1"></i> Access Denied</strong><br>${result.message}`
+        );
+      } else {
+        setAuthAlert("error", result.message || "Google Authentication failed or was cancelled.");
+      }
+    } catch (err) {
+      setAuthAlert("error", "Google authentication error: " + (err.message || err));
+    } finally {
+      btnGoogleSignIn.disabled = false;
+      btnGoogleSignIn.innerHTML = origHtml;
+    }
+  });
+
+  // Initialize and check active session with structured OAuth redirect handling
+  updateSupabaseBadge();
+  try {
+    const urlParams = new URLSearchParams(window.location.search);
+    const oauthStatus = urlParams.get("oauth");
+    const authCode = urlParams.get("code");
+
+    if (oauthStatus === "success") {
+      window.history.replaceState({}, document.title, window.location.pathname);
+      const existingSession = await adminAuth.getActiveSession();
+      if (existingSession && existingSession.user && adminAuth.isSuperAdmin(existingSession.user)) {
+        unlockDashboard(existingSession.user);
+        setAuthAlert(
+          "success",
+          `<strong><i class="bi bi-shield-check me-1"></i> Google Authentication Verified!</strong><br>Welcome Super Admin, ${existingSession.user.name || existingSession.user.email}.`
+        );
+      } else {
+        lockDashboard();
+        setAuthAlert("error", "Session could not be verified. Please sign in with an authorized Google account.");
+      }
+    } else if (oauthStatus === "unauthorized") {
+      const unauthEmail = urlParams.get("email") || "your account";
+      window.history.replaceState({}, document.title, window.location.pathname);
+      await adminAuth.signOut();
+      lockDashboard();
+      setAuthAlert(
+        "error",
+        `<strong><i class="bi bi-shield-x me-1"></i> Access Denied: Unauthorized Google Account</strong><br>The Google account <strong>${unauthEmail}</strong> is not authorized to access this administrative portal. Only registered administrators can log in.`
+      );
+    } else if (oauthStatus === "error" || oauthStatus === "fallback") {
+      window.history.replaceState({}, document.title, window.location.pathname);
+      await adminAuth.signOut();
+      lockDashboard();
+      setAuthAlert("error", "Google Authentication was cancelled or could not be verified.");
+    } else if (authCode) {
+      window.history.replaceState({}, document.title, window.location.pathname);
+      setAuthAlert("info", "Verifying Google Authentication credentials with server...");
+      try {
+        const verifyRes = await fetch(`/auth/callback?format=json&code=${encodeURIComponent(authCode)}`);
+        const data = await verifyRes.json();
+        if (data && data.success && data.user && adminAuth.isSuperAdmin(data.user)) {
+          adminAuth.currentUser = data.user;
+          adminAuth.session = { user: data.user, expiresAt: Date.now() + 86400000 };
+          if (data.token) {
+            localStorage.setItem("smcg_admin_token", data.token);
+            sessionStorage.setItem("smcg_admin_token", data.token);
+          }
+          localStorage.setItem("smcg_admin_session", JSON.stringify(data.user));
+          unlockDashboard(data.user);
+          setAuthAlert(
+            "success",
+            `<strong><i class="bi bi-shield-check me-1"></i> Google Authentication Verified!</strong><br>Welcome Super Admin, ${data.user.name || data.user.email}.`
+          );
+        } else {
+          lockDashboard();
+          setAuthAlert(
+            "error",
+            `<strong><i class="bi bi-shield-x me-1"></i> Access Denied</strong><br>${data?.message || "Google account is not authorized for Super Admin access."}`
+          );
+        }
+      } catch (e) {
+        lockDashboard();
+        setAuthAlert("error", "Failed to verify Google credentials with server.");
+      }
+    } else {
+      const existingSession = await adminAuth.getActiveSession();
+      if (existingSession && existingSession.user && adminAuth.isSuperAdmin(existingSession.user)) {
+        unlockDashboard(existingSession.user);
+      } else {
+        lockDashboard();
+      }
+    }
+  } catch (initErr) {
+    console.warn("[AdminController] Session check notice:", initErr);
+    lockDashboard();
+  }
+
+  // ==========================================
+  // Dashboard Core Elements & Initialization
+  // ==========================================
   const tableBody = document.getElementById("adminProductsTableBody");
   const categoriesBody = document.getElementById("adminCategoriesTableBody");
   const countBadge = document.getElementById("productTabCount");
@@ -17,8 +424,18 @@ document.addEventListener("DOMContentLoaded", async () => {
   const productForm = document.getElementById("productEditForm");
 
   let bsModal = null;
+  let bsAgentModal = null;
+  let bsSettlementModal = null;
   if (window.bootstrap && modalEl) {
     bsModal = new window.bootstrap.Modal(modalEl);
+  }
+  const agentFormModalEl = document.getElementById("agentFormModal");
+  if (window.bootstrap && agentFormModalEl) {
+    bsAgentModal = new window.bootstrap.Modal(agentFormModalEl);
+  }
+  const settlementModalEl = document.getElementById("settlementModal");
+  if (window.bootstrap && settlementModalEl) {
+    bsSettlementModal = new window.bootstrap.Modal(settlementModalEl);
   }
 
   // Load current sheet URL in input
@@ -41,12 +458,22 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     itemsToRender.forEach((prod) => {
+      const varietyBadge = prod.variety_type === "CUSTOMIZE_MATERIALS"
+        ? '<span class="badge bg-info-subtle text-info border border-info ms-1">Custom Materials</span>'
+        : (prod.variety_type === "OWN_MANUFACTURER_CUSTOM"
+          ? '<span class="badge bg-warning-subtle text-warning border border-warning ms-1">Own Manufacturer</span>'
+          : '<span class="badge bg-light text-secondary border ms-1">Readymade</span>');
+
       const tr = document.createElement("tr");
       tr.innerHTML = `
         <td><strong class="text-primary">${prod.product_id}</strong><div class="small text-muted">${prod.sku || ""}</div></td>
         <td>
           <div class="fw-semibold">${prod.name}</div>
-          <span class="badge bg-light text-dark border">${prod.category_name || "Packaging"}</span>
+          <div class="d-flex align-items-center gap-1 mt-1">
+            <span class="badge bg-light text-dark border">${prod.category_name || "Packaging"}</span>
+            ${varietyBadge}
+          </div>
+          ${prod.builder_board ? `<div class="extra-small text-muted mt-1"><i class="bi bi-layers text-primary"></i> ${prod.builder_board} | ${prod.builder_sides || "Double Side"}</div>` : ''}
         </td>
         <td><code>${prod.hsn_code}</code></td>
         <td><strong>₹${Number(prod.selling_price).toFixed(2)}</strong> <span class="small text-muted">/ ${prod.unit}</span></td>
@@ -100,18 +527,30 @@ document.addEventListener("DOMContentLoaded", async () => {
   const tabButtons = document.querySelectorAll(".admin-tab-btn");
   const switchTab = (tabName) => {
     tabButtons.forEach((b) => b.classList.toggle("active", b.getAttribute("data-tab") === tabName));
+    document.getElementById("tabPaneQuickDashboard")?.classList.toggle("d-none", tabName !== "dashboard");
     document.getElementById("tabPaneProducts")?.classList.toggle("d-none", tabName !== "products");
     document.getElementById("tabPaneCategories")?.classList.toggle("d-none", tabName !== "categories");
     document.getElementById("tabPaneOrders")?.classList.toggle("d-none", tabName !== "orders");
+    document.getElementById("tabPaneSales")?.classList.toggle("d-none", tabName !== "sales");
     document.getElementById("tabPaneCustomers")?.classList.toggle("d-none", tabName !== "customers");
     document.getElementById("tabPaneInventory")?.classList.toggle("d-none", tabName !== "inventory");
+    document.getElementById("tabPaneInstock")?.classList.toggle("d-none", tabName !== "instock");
+    document.getElementById("tabPanePurchases")?.classList.toggle("d-none", tabName !== "purchases");
     document.getElementById("tabPaneSuppliers")?.classList.toggle("d-none", tabName !== "suppliers");
+    document.getElementById("tabPaneAgents")?.classList.toggle("d-none", tabName !== "agents");
     document.getElementById("tabPaneSettings")?.classList.toggle("d-none", tabName !== "settings");
     document.getElementById("tabPaneSheetBridge")?.classList.toggle("d-none", tabName !== "sheet-bridge");
 
+    if (tabName === "dashboard") renderQuickDashboard();
+    if (tabName === "products") renderProductsTable(products);
+    if (tabName === "orders") renderOrdersTable();
+    if (tabName === "sales") renderSalesTable();
     if (tabName === "customers") renderCustomersTable();
     if (tabName === "inventory") renderInventoryTable();
+    if (tabName === "instock") renderInstockTable();
+    if (tabName === "purchases") renderPurchasesTable();
     if (tabName === "suppliers") renderSuppliersTable();
+    if (tabName === "agents") renderAgentsTable();
     if (tabName === "settings") loadBillSettingsForm();
   };
 
@@ -187,16 +626,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     try {
       let scriptCode = "";
       try {
-        const res = await fetch("/google-apps-script-backend.js");
+        const token = localStorage.getItem("smcg_admin_token") || "";
+        const res = await fetch("/api/admin/apps-script-code", {
+          headers: token ? { "Authorization": `Bearer ${token}` } : {}
+        });
         if (res.ok) {
-          scriptCode = await res.text();
+          const json = await res.json();
+          scriptCode = json.code || "";
         }
       } catch (_) {}
-
-      if (!scriptCode) {
-        const res2 = await fetch("../google-apps-script-backend.js");
-        if (res2.ok) scriptCode = await res2.text();
-      }
 
       if (navigator.clipboard && navigator.clipboard.writeText) {
         await navigator.clipboard.writeText(scriptCode);
@@ -343,6 +781,373 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   renderOrdersTable();
+
+  // ==========================================
+  // Quick Dashboard Controller
+  // ==========================================
+  const renderQuickDashboard = async () => {
+    const rawOrders = await sheetsBridge.getOrders();
+    const orders = (rawOrders || []).map(normalizeOrderRecord).filter(Boolean);
+    const inventory = await sheetsBridge.getInventory();
+    const purchases = await sheetsBridge.getPurchases();
+    const agents = await sheetsBridge.getAgents();
+
+    // 1. Sales & Orders KPIs
+    let grossSales = 0;
+    let activeOrdersCount = 0;
+    let newOrdersCount = 0;
+    let printingOrdersCount = 0;
+
+    orders.forEach((o) => {
+      grossSales += Number(o.grand_total || o.grandTotal || 0);
+      if (o.status === "NEW") {
+        activeOrdersCount++;
+        newOrdersCount++;
+      } else if (o.status === "PROCESSING" || o.status === "PRINTING") {
+        activeOrdersCount++;
+        printingOrdersCount++;
+      }
+    });
+
+    const elSales = document.getElementById("dashKpiSales");
+    const elOrdersCount = document.getElementById("dashKpiOrdersCount");
+    const elActive = document.getElementById("dashKpiActiveOrders");
+    const elProdBreakdown = document.getElementById("dashKpiProductionBreakdown");
+
+    if (elSales) elSales.textContent = `₹${grossSales.toLocaleString("en-IN")}`;
+    if (elOrdersCount) elOrdersCount.textContent = String(orders.length);
+    if (elActive) elActive.textContent = String(activeOrdersCount);
+    if (elProdBreakdown) elProdBreakdown.textContent = `${newOrdersCount} New / ${printingOrdersCount} In-Press`;
+
+    // 2. Stock Health
+    let lowStockCount = 0;
+    let totalUnits = 0;
+    const lowStockItems = [];
+
+    inventory.forEach((i) => {
+      totalUnits += Number(i.stock || 0);
+      if (i.health === "LOW_STOCK" || i.health === "OUT_OF_STOCK" || i.stock <= i.min_stock) {
+        lowStockCount++;
+        lowStockItems.push(i);
+      }
+    });
+
+    const elLowStock = document.getElementById("dashKpiLowStock");
+    const elTotalUnits = document.getElementById("dashKpiTotalUnits");
+    if (elLowStock) elLowStock.textContent = String(lowStockCount);
+    if (elTotalUnits) elTotalUnits.textContent = totalUnits.toLocaleString("en-IN");
+
+    // 3. Raw Material Purchases & Mills Credit
+    let totalPurchases = 0;
+    let purchasesCredit = 0;
+    purchases.forEach((p) => {
+      totalPurchases += Number(p.grand_total || p.total_amount || 0);
+      if (p.payment_status === "CREDIT" || p.payment_status === "PARTIAL") {
+        purchasesCredit += Number(p.grand_total || p.total_amount || 0);
+      }
+    });
+
+    const elPurchases = document.getElementById("dashKpiPurchases");
+    const elPurchasesCredit = document.getElementById("dashKpiPurchasesCredit");
+    if (elPurchases) elPurchases.textContent = `₹${totalPurchases.toLocaleString("en-IN")}`;
+    if (elPurchasesCredit) elPurchasesCredit.textContent = `₹${purchasesCredit.toLocaleString("en-IN")}`;
+
+    // 4. Agent Network & Referral Sales
+    let agentDue = 0;
+    agents.forEach((a) => {
+      agentDue += Number(a.balance_due || 0);
+    });
+
+    const elAgentCount = document.getElementById("dashKpiAgentCount");
+    const elAgentDue = document.getElementById("dashKpiAgentDue");
+    if (elAgentCount) elAgentCount.textContent = String(agents.length);
+    if (elAgentDue) elAgentDue.textContent = `₹${agentDue.toLocaleString("en-IN")}`;
+
+    // Render Recent Orders on Dashboard Table
+    const recentOrdersTable = document.getElementById("dashRecentOrdersTableBody");
+    if (recentOrdersTable) {
+      recentOrdersTable.innerHTML = "";
+      const latestOrders = orders.slice(0, 6);
+      if (latestOrders.length === 0) {
+        recentOrdersTable.innerHTML = `<tr><td colspan="6" class="text-center py-3 text-muted">No customer orders received yet.</td></tr>`;
+      } else {
+        latestOrders.forEach((ord) => {
+          const tr = document.createElement("tr");
+          const statusBadge =
+            ord.status === "DELIVERED"
+              ? "badge bg-success"
+              : ord.status === "SHIPPED"
+              ? "badge bg-info text-dark"
+              : ord.status === "PRINTING"
+              ? "badge bg-secondary text-white"
+              : ord.status === "PROCESSING"
+              ? "badge bg-primary"
+              : "badge bg-warning text-dark";
+
+          tr.innerHTML = `
+            <td><strong class="font-monospace text-primary">${ord.order_id}</strong></td>
+            <td>
+              <div class="fw-semibold text-dark">${ord.customer_name}</div>
+              <div class="extra-small text-muted font-monospace">${ord.phone}</div>
+            </td>
+            <td><div class="text-truncate" style="max-width: 170px;" title="${ord.items_summary}">${ord.items_summary}</div></td>
+            <td><strong class="text-dark">₹${Number(ord.grand_total).toLocaleString("en-IN")}</strong></td>
+            <td><span class="${statusBadge}">${ord.status}</span></td>
+            <td class="text-end">
+              <select class="form-select form-select-xs dash-order-status-sel" data-id="${ord.order_id}" style="width: 110px; font-size: 11px; padding: 2px 5px;">
+                <option value="NEW" ${ord.status === "NEW" ? "selected" : ""}>NEW</option>
+                <option value="PROCESSING" ${ord.status === "PROCESSING" ? "selected" : ""}>PROCESSING</option>
+                <option value="PRINTING" ${ord.status === "PRINTING" ? "selected" : ""}>PRINTING</option>
+                <option value="SHIPPED" ${ord.status === "SHIPPED" ? "selected" : ""}>SHIPPED</option>
+                <option value="DELIVERED" ${ord.status === "DELIVERED" ? "selected" : ""}>DELIVERED</option>
+              </select>
+            </td>
+          `;
+          recentOrdersTable.appendChild(tr);
+        });
+
+        // Wire status changes
+        recentOrdersTable.querySelectorAll(".dash-order-status-sel").forEach((sel) => {
+          sel.addEventListener("change", async (e) => {
+            const ordId = sel.getAttribute("data-id");
+            const newStatus = e.target.value;
+            await sheetsBridge.updateOrderStatus(ordId, newStatus);
+            renderQuickDashboard();
+            renderOrdersTable();
+          });
+        });
+      }
+    }
+
+    // Render Agent Referral Payouts on Dashboard
+    const agentDuesTable = document.getElementById("dashAgentDuesTableBody");
+    if (agentDuesTable) {
+      agentDuesTable.innerHTML = "";
+      if (agents.length === 0) {
+        agentDuesTable.innerHTML = `<tr><td colspan="4" class="text-center py-2 text-muted">No agents registered.</td></tr>`;
+      } else {
+        agents.forEach((agt) => {
+          const tr = document.createElement("tr");
+          const dueNum = Number(agt.balance_due || 0);
+          tr.innerHTML = `
+            <td>
+              <div class="fw-semibold">${agt.name}</div>
+              <span class="badge bg-light text-primary border font-monospace extra-small">${agt.coupon_code}</span>
+            </td>
+            <td>₹${Number(agt.total_sales || 0).toLocaleString("en-IN")}</td>
+            <td>
+              ${
+                dueNum > 0
+                  ? `<strong class="text-danger">₹${dueNum.toLocaleString("en-IN")}</strong>`
+                  : '<span class="text-success small"><i class="bi bi-check2"></i> Settled</span>'
+              }
+            </td>
+            <td class="text-end">
+              <button type="button" class="btn btn-xs btn-outline-success btn-dash-settle py-0 px-2" data-id="${agt.agent_id}">
+                Settle
+              </button>
+            </td>
+          `;
+          agentDuesTable.appendChild(tr);
+        });
+
+        agentDuesTable.querySelectorAll(".btn-dash-settle").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const id = btn.getAttribute("data-id");
+            const agt = agents.find((a) => a.agent_id === id);
+            if (agt && bsSettlementModal) {
+              const elId = document.getElementById("settleAgentId");
+              const elName = document.getElementById("settleAgentNameDisplay");
+              const elCoupon = document.getElementById("settleCouponDisplay");
+              const elDue = document.getElementById("settleBalanceDueDisplay");
+              const elAmt = document.getElementById("settleAmount");
+
+              if (elId) elId.value = agt.agent_id;
+              if (elName) elName.textContent = agt.name;
+              if (elCoupon) elCoupon.textContent = agt.coupon_code;
+              if (elDue) elDue.textContent = `₹${Number(agt.balance_due || 0).toLocaleString("en-IN")}`;
+              if (elAmt) elAmt.value = agt.balance_due || 0;
+              bsSettlementModal.show();
+            }
+          });
+        });
+      }
+    }
+
+    // Render Low Stock on Dashboard
+    const lowStockTable = document.getElementById("dashLowStockTableBody");
+    if (lowStockTable) {
+      lowStockTable.innerHTML = "";
+      if (lowStockItems.length === 0) {
+        lowStockTable.innerHTML = `<tr><td colspan="4" class="text-center py-2 text-success"><i class="bi bi-check-circle me-1"></i>All godown stock levels healthy.</td></tr>`;
+      } else {
+        lowStockItems.slice(0, 5).forEach((item) => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>
+              <div class="fw-semibold text-truncate" style="max-width: 140px;" title="${item.name}">${item.name}</div>
+              <span class="font-monospace text-muted extra-small">${item.sku}</span>
+            </td>
+            <td><strong class="text-danger">${item.stock}</strong></td>
+            <td class="text-muted">${item.min_stock}</td>
+            <td class="text-end">
+              <button type="button" class="btn btn-xs btn-outline-primary btn-dash-restock py-0 px-2" data-id="${item.product_id}">
+                +50
+              </button>
+            </td>
+          `;
+          lowStockTable.appendChild(tr);
+        });
+
+        lowStockTable.querySelectorAll(".btn-dash-restock").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const prodId = btn.getAttribute("data-id");
+            const item = inventory.find((i) => i.product_id === prodId);
+            if (item) {
+              const newStock = Number(item.stock || 0) + 50;
+              await sheetsBridge.updateProductStock(prodId, newStock);
+              await renderQuickDashboard();
+              await renderInventoryTable();
+            }
+          });
+        });
+      }
+    }
+  };
+
+  // Wire Quick Launchpad shortcuts on Quick Dashboard
+  document.getElementById("btnDashAddProduct")?.addEventListener("click", () => {
+    document.getElementById("btnAddNewProduct")?.click();
+  });
+  document.getElementById("btnDashAddPurchase")?.addEventListener("click", () => {
+    document.getElementById("btnAddNewPurchase")?.click();
+  });
+  document.getElementById("btnDashAddSupplier")?.addEventListener("click", () => {
+    document.getElementById("btnAddNewSupplier")?.click();
+  });
+  document.getElementById("btnDashAddAgent")?.addEventListener("click", () => {
+    document.getElementById("btnAddNewAgent")?.click();
+  });
+  document.getElementById("btnDashSyncSheet")?.addEventListener("click", () => {
+    document.getElementById("btnSaveSheetUrl")?.click();
+  });
+  document.getElementById("btnDashViewAllOrders")?.addEventListener("click", () => switchTab("orders"));
+  document.getElementById("btnDashViewAllAgents")?.addEventListener("click", () => switchTab("agents"));
+  document.getElementById("btnDashViewAllInventory")?.addEventListener("click", () => switchTab("inventory"));
+
+  // ==========================================
+  // Sales & GST Register Controller
+  // ==========================================
+  let currentSalesOrders = [];
+  const renderSalesTable = async () => {
+    const tableBody = document.getElementById("adminSalesTableBody");
+    if (!tableBody) return;
+
+    const raw = await sheetsBridge.getOrders();
+    currentSalesOrders = (raw || []).map(normalizeOrderRecord).filter(Boolean);
+    const searchInput = document.getElementById("adminSalesSearch");
+    const query = (searchInput?.value || "").toLowerCase().trim();
+
+    const filtered = currentSalesOrders.filter(
+      (o) =>
+        !query ||
+        (o.order_id || "").toLowerCase().includes(query) ||
+        (o.customer_name || "").toLowerCase().includes(query) ||
+        (o.phone || "").includes(query) ||
+        (o.items_summary || "").toLowerCase().includes(query)
+    );
+
+    let grossRealized = 0;
+    let taxableBase = 0;
+    let totalTax = 0;
+
+    currentSalesOrders.forEach((o) => {
+      const gTot = Number(o.grand_total || o.grandTotal || 0);
+      const taxBase = Math.round((gTot / 1.18) * 100) / 100;
+      grossRealized += gTot;
+      taxableBase += taxBase;
+      totalTax += gTot - taxBase;
+    });
+
+    const elGross = document.getElementById("salesKpiGross");
+    const elTaxable = document.getElementById("salesKpiTaxable");
+    const elGst = document.getElementById("salesKpiGst");
+    const elCount = document.getElementById("salesKpiCount");
+
+    if (elGross) elGross.textContent = `₹${grossRealized.toLocaleString("en-IN")}`;
+    if (elTaxable) elTaxable.textContent = `₹${taxableBase.toLocaleString("en-IN")}`;
+    if (elGst) elGst.textContent = `₹${totalTax.toLocaleString("en-IN")}`;
+    if (elCount) elCount.textContent = `${currentSalesOrders.length} Bills`;
+
+    tableBody.innerHTML = "";
+    if (filtered.length === 0) {
+      tableBody.innerHTML = `<tr><td colspan="10" class="text-center py-4 text-muted">No sales invoices recorded yet.</td></tr>`;
+      return;
+    }
+
+    filtered.forEach((o) => {
+      const grandTotal = Number(o.grand_total || o.grandTotal || 0);
+      const taxable = Math.round((grandTotal / 1.18) * 100) / 100;
+      const tax = Math.round((grandTotal - taxable) * 100) / 100;
+      const cgst = Math.round((tax / 2) * 100) / 100;
+      const sgst = Math.round((tax / 2) * 100) / 100;
+
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td><strong class="font-monospace text-primary">${o.order_id}</strong></td>
+        <td><small class="text-muted">${o.date ? o.date.slice(0, 10) : "--"}</small></td>
+        <td>
+          <div class="fw-semibold text-dark">${o.customer_name}</div>
+          <div class="extra-small text-muted font-monospace">${o.phone}</div>
+        </td>
+        <td>
+          <span class="badge bg-light text-dark border extra-small me-1">HSN 4819</span>
+          <span class="small">${o.items_summary ? o.items_summary.slice(0, 45) + "..." : ""}</span>
+        </td>
+        <td>₹${taxable.toLocaleString("en-IN")}</td>
+        <td><small class="text-muted">₹${cgst.toFixed(2)}</small></td>
+        <td><small class="text-muted">₹${sgst.toFixed(2)}</small></td>
+        <td><strong class="text-success">₹${grandTotal.toLocaleString("en-IN")}</strong></td>
+        <td><span class="badge bg-success-subtle text-success border border-success">PAID / REALIZED</span></td>
+        <td class="text-end">
+          ${
+            o.bill_drive_link
+              ? `
+            <a href="${o.bill_drive_link}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-success py-1 px-2" title="Open Google Drive Invoice">
+              <i class="bi bi-cloud-arrow-down-fill"></i> Bill
+            </a>
+          `
+              : `
+            <a href="https://drive.google.com/drive/folders/1zIQsMQvEssVUEeogtimdijxvn41d7tCD" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary py-1 px-2" title="Drive Folder">
+              <i class="bi bi-folder"></i> Drive
+            </a>
+          `
+          }
+        </td>
+      `;
+      tableBody.appendChild(tr);
+    });
+  };
+
+  // Wire Sales Exports & Search
+  document.getElementById("adminSalesSearch")?.addEventListener("input", renderSalesTable);
+  document.getElementById("btnSalesCopyTsv")?.addEventListener("click", () => {
+    const tsv = sheetsBridge.getSalesTSV(currentSalesOrders);
+    navigator.clipboard
+      .writeText(tsv)
+      .then(() => {
+        alert(
+          "Sales & GST Register copied to clipboard in Google Sheets format!\n\nOpen your Google Sheet, create/select tab 'Sales', and press Ctrl+V at cell A1."
+        );
+      })
+      .catch(() => alert("Copied to clipboard!"));
+  });
+  document.getElementById("btnSalesDownloadCsv")?.addEventListener("click", () => {
+    sheetsBridge.downloadSalesCSV(currentSalesOrders);
+  });
+
+  // Switch to Quick Dashboard by default on load
+  switchTab("dashboard");
 
   // 4. Render Customers Table
   let currentCustomers = [];
@@ -709,6 +1514,439 @@ document.addEventListener("DOMContentLoaded", async () => {
   renderSuppliersTable();
 
   // ==========================================
+  // 5B-1. Instock Ready Products Controller
+  // ==========================================
+  const instockTableBody = document.getElementById("adminInstockTableBody");
+  const instockCountBadge = document.getElementById("instockCountBadge");
+
+  const renderInstockTable = () => {
+    if (!instockTableBody) return;
+    instockTableBody.innerHTML = "";
+    const inStockItems = products.filter(p => Number(p.stock || 0) > 0);
+
+    if (instockCountBadge) {
+      instockCountBadge.textContent = `${inStockItems.length} Products Instock`;
+    }
+
+    if (inStockItems.length === 0) {
+      instockTableBody.innerHTML = `<tr><td colspan="7" class="text-center py-4 text-muted">No products currently in stock.</td></tr>`;
+      return;
+    }
+
+    inStockItems.forEach(prod => {
+      const varietyBadge = prod.variety_type === "CUSTOMIZE_MATERIALS"
+        ? '<span class="badge bg-info text-dark">Custom Materials</span>'
+        : (prod.variety_type === "OWN_MANUFACTURER_CUSTOM"
+          ? '<span class="badge bg-warning text-dark">Own Manufacturer</span>'
+          : '<span class="badge bg-success">Readymade</span>');
+
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td><strong class="text-primary font-monospace">${prod.product_id}</strong><div class="extra-small text-muted">${prod.sku || ""}</div></td>
+        <td>
+          <div class="fw-bold">${prod.name}</div>
+          <div class="extra-small text-muted">${prod.description ? prod.description.slice(0, 50) + '...' : ''}</div>
+        </td>
+        <td><span class="badge bg-light text-dark border">${prod.category_name || "Packaging"}</span></td>
+        <td>${varietyBadge}</td>
+        <td><strong class="text-dark">₹${Number(prod.selling_price || 0).toFixed(2)}</strong></td>
+        <td><span class="badge bg-success-subtle text-success border border-success fw-bold px-2 py-1 fs-6">${prod.stock} ${prod.unit || "Units"}</span></td>
+        <td><span class="badge-status-active">READY TO DISPATCH</span></td>
+      `;
+      instockTableBody.appendChild(tr);
+    });
+  };
+
+  // ==========================================
+  // 5B-2. Raw Material Purchases Controller
+  // ==========================================
+  const purchasesTableBody = document.getElementById("adminPurchasesTableBody");
+  const purchasesTabCount = document.getElementById("purchasesTabCount");
+  const btnAddNewPurchase = document.getElementById("btnAddNewPurchase");
+  const purchaseFormModalEl = document.getElementById("purchaseFormModal");
+  const purchaseForm = document.getElementById("purchaseEditForm");
+  const btnPurchasesCopyTsv = document.getElementById("btnPurchasesCopyTsv");
+  const btnPurchasesDownloadCsv = document.getElementById("btnPurchasesDownloadCsv");
+
+  let bsPurchaseModal = null;
+  if (window.bootstrap && purchaseFormModalEl) {
+    bsPurchaseModal = new window.bootstrap.Modal(purchaseFormModalEl);
+  }
+
+  let currentPurchasesList = [];
+
+  const updatePurchaseGrandTotalPreview = () => {
+    const qty = parseFloat(document.getElementById("formPurchaseQty")?.value || 0);
+    const rate = parseFloat(document.getElementById("formPurchaseUnitPrice")?.value || 0);
+    const gstRate = parseFloat(document.getElementById("formPurchaseGst")?.value || 0);
+    const totalBeforeGst = qty * rate;
+    const gstAmount = (totalBeforeGst * gstRate) / 100;
+    const grandTotal = totalBeforeGst + gstAmount;
+    const previewEl = document.getElementById("formPurchaseGrandTotalPreview");
+    if (previewEl) previewEl.value = `₹${grandTotal.toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
+  };
+
+  ["formPurchaseQty", "formPurchaseUnitPrice", "formPurchaseGst"].forEach(id => {
+    document.getElementById(id)?.addEventListener("input", updatePurchaseGrandTotalPreview);
+  });
+
+  const renderPurchasesTable = async () => {
+    if (!purchasesTableBody) return;
+    currentPurchasesList = await sheetsBridge.getPurchases();
+    purchasesTableBody.innerHTML = "";
+
+    if (purchasesTabCount) purchasesTabCount.textContent = String(currentPurchasesList.length);
+
+    // Calculate KPI Totals
+    let totalPurchasesVal = 0;
+    let totalGstVal = 0;
+    let totalCreditVal = 0;
+
+    currentPurchasesList.forEach(p => {
+      totalPurchasesVal += Number(p.grand_total || p.total_amount || 0);
+      totalGstVal += Number(p.gst_amount || 0);
+      if (p.payment_status === "CREDIT") {
+        totalCreditVal += Number(p.grand_total || p.total_amount || 0);
+      }
+    });
+
+    const pTotEl = document.getElementById("purchaseTotalVal");
+    const pCntEl = document.getElementById("purchaseCountVal");
+    const pGstEl = document.getElementById("purchaseGstVal");
+    const pCrdEl = document.getElementById("purchaseCreditVal");
+
+    if (pTotEl) pTotEl.textContent = `₹${totalPurchasesVal.toLocaleString("en-IN")}`;
+    if (pCntEl) pCntEl.textContent = `${currentPurchasesList.length} Inward Bills`;
+    if (pGstEl) pGstEl.textContent = `₹${totalGstVal.toLocaleString("en-IN")}`;
+    if (pCrdEl) pCrdEl.textContent = `₹${totalCreditVal.toLocaleString("en-IN")}`;
+
+    if (currentPurchasesList.length === 0) {
+      purchasesTableBody.innerHTML = `<tr><td colspan="11" class="text-center py-4 text-muted">No raw material purchases recorded yet.</td></tr>`;
+      return;
+    }
+
+    currentPurchasesList.forEach(p => {
+      const statusBadge = p.payment_status === "PAID"
+        ? '<span class="badge bg-success-subtle text-success border border-success">PAID</span>'
+        : (p.payment_status === "PARTIAL"
+          ? '<span class="badge bg-warning-subtle text-warning border border-warning">PARTIAL</span>'
+          : '<span class="badge bg-danger-subtle text-danger border border-danger">CREDIT DUE</span>');
+
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td><strong class="font-monospace text-primary">${p.purchase_id}</strong></td>
+        <td><small class="text-muted">${p.date || "--"}</small></td>
+        <td>
+          <div class="fw-semibold">${p.supplier_name || p.supplier_id}</div>
+          <div class="extra-small text-muted font-monospace">${p.supplier_id}</div>
+        </td>
+        <td><code>${p.bill_no || "--"}</code></td>
+        <td>
+          <div class="fw-medium">${p.item_description}</div>
+          <div class="extra-small text-muted">${p.notes || ""}</div>
+        </td>
+        <td><strong>${p.quantity}</strong> ${p.unit || "Units"}</td>
+        <td>₹${Number(p.unit_price || 0).toFixed(2)}</td>
+        <td><span class="badge bg-light text-dark border">${p.gst_percent || 0}%</span></td>
+        <td><strong class="text-dark">₹${Number(p.grand_total || p.total_amount || 0).toLocaleString("en-IN")}</strong></td>
+        <td>${statusBadge}</td>
+        <td class="text-end">
+          <button type="button" class="btn btn-sm btn-outline-danger btn-del-purchase" data-id="${p.purchase_id}" title="Delete purchase">
+            <i class="bi bi-trash"></i>
+          </button>
+        </td>
+      `;
+      purchasesTableBody.appendChild(tr);
+    });
+
+    purchasesTableBody.querySelectorAll(".btn-del-purchase").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const id = btn.getAttribute("data-id");
+        if (confirm(`Remove raw material purchase record [${id}]?`)) {
+          await sheetsBridge.deletePurchase(id);
+          await renderPurchasesTable();
+        }
+      });
+    });
+  };
+
+  btnAddNewPurchase?.addEventListener("click", () => {
+    if (bsPurchaseModal) {
+      purchaseForm?.reset();
+      const nextId = `PUR-${new Date().getFullYear()}-${String(currentPurchasesList.length + 1).padStart(3, "0")}`;
+      const fId = document.getElementById("formPurchaseId");
+      const fIdDisp = document.getElementById("formPurchaseIdDisplay");
+      const fDate = document.getElementById("formPurchaseDate");
+      if (fId) fId.value = nextId;
+      if (fIdDisp) fIdDisp.value = nextId;
+      if (fDate) fDate.value = new Date().toISOString().slice(0, 10);
+      updatePurchaseGrandTotalPreview();
+      bsPurchaseModal.show();
+    }
+  });
+
+  purchaseForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const qty = parseFloat(document.getElementById("formPurchaseQty")?.value || 0);
+    const unitPrice = parseFloat(document.getElementById("formPurchaseUnitPrice")?.value || 0);
+    const gstPercent = parseFloat(document.getElementById("formPurchaseGst")?.value || 0);
+    const totalAmount = qty * unitPrice;
+    const gstAmount = (totalAmount * gstPercent) / 100;
+    const grandTotal = totalAmount + gstAmount;
+
+    const supSelect = document.getElementById("formPurchaseSupplier");
+    const supName = supSelect?.options[supSelect.selectedIndex]?.text?.split(" - ")[1] || "Supplier";
+
+    const payload = {
+      purchase_id: document.getElementById("formPurchaseId")?.value || "",
+      date: document.getElementById("formPurchaseDate")?.value || new Date().toISOString().slice(0, 10),
+      bill_no: document.getElementById("formPurchaseBillNo")?.value || "",
+      supplier_id: document.getElementById("formPurchaseSupplier")?.value || "SUP001",
+      supplier_name: supName,
+      item_description: document.getElementById("formPurchaseItem")?.value || "",
+      quantity: qty,
+      unit: document.getElementById("formPurchaseUnit")?.value || "Sheets",
+      unit_price: unitPrice,
+      total_amount: totalAmount,
+      gst_percent: gstPercent,
+      gst_amount: gstAmount,
+      grand_total: grandTotal,
+      payment_status: document.getElementById("formPurchaseStatus")?.value || "PAID",
+      notes: document.getElementById("formPurchaseNotes")?.value || ""
+    };
+
+    await sheetsBridge.savePurchase(payload);
+    if (bsPurchaseModal) bsPurchaseModal.hide();
+    await renderPurchasesTable();
+    alert(`Raw material purchase ${payload.purchase_id} saved and synced to Google Sheet tab 'Purchase'!`);
+  });
+
+  btnPurchasesCopyTsv?.addEventListener("click", () => {
+    const tsv = sheetsBridge.getPurchasesTSV(currentPurchasesList);
+    navigator.clipboard.writeText(tsv).then(() => {
+      alert("Purchases table copied in Google Sheets format!\n\nOpen Google Sheet, select tab 'Purchase', and press Ctrl+V at cell A1.");
+    }).catch(() => alert("Copied to clipboard!"));
+  });
+
+  btnPurchasesDownloadCsv?.addEventListener("click", () => {
+    sheetsBridge.downloadPurchasesCSV(currentPurchasesList);
+  });
+
+  // ==========================================
+  // 5B-3. Agents, Coupons & Settlement Controller
+  // ==========================================
+  const agentsTableBody = document.getElementById("adminAgentsTableBody");
+  const agentsTabCount = document.getElementById("agentsTabCount");
+  const btnAddNewAgent = document.getElementById("btnAddNewAgent");
+  const agentForm = document.getElementById("agentEditForm");
+  const btnGenAgentCoupon = document.getElementById("btnGenAgentCoupon");
+  const settlementForm = document.getElementById("settlementForm");
+  const btnAgentsCopyTsv = document.getElementById("btnAgentsCopyTsv");
+  const btnAgentsDownloadCsv = document.getElementById("btnAgentsDownloadCsv");
+
+  let currentAgentsList = [];
+
+  btnGenAgentCoupon?.addEventListener("click", () => {
+    const nameVal = document.getElementById("formAgentName")?.value.trim() || "PARTNER";
+    const cleanPrefix = nameVal.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+    const code = `AGT-${cleanPrefix}`;
+    const couponInput = document.getElementById("formAgentCoupon");
+    if (couponInput) couponInput.value = code;
+  });
+
+  const renderAgentsTable = async () => {
+    if (!agentsTableBody) return;
+    currentAgentsList = await sheetsBridge.getAgents();
+    agentsTableBody.innerHTML = "";
+
+    if (agentsTabCount) agentsTabCount.textContent = String(currentAgentsList.length);
+
+    let totSales = 0;
+    let totEarned = 0;
+    let totDue = 0;
+
+    currentAgentsList.forEach(a => {
+      totSales += Number(a.total_sales || 0);
+      totEarned += Number(a.commission_earned || 0);
+      totDue += Number(a.balance_due || 0);
+    });
+
+    const agtTotEl = document.getElementById("agentKpiTotal");
+    const agtSalesEl = document.getElementById("agentKpiSales");
+    const agtEarnEl = document.getElementById("agentKpiEarned");
+    const agtDueEl = document.getElementById("agentKpiDue");
+
+    if (agtTotEl) agtTotEl.textContent = String(currentAgentsList.length);
+    if (agtSalesEl) agtSalesEl.textContent = `₹${totSales.toLocaleString("en-IN")}`;
+    if (agtEarnEl) agtEarnEl.textContent = `₹${totEarned.toLocaleString("en-IN")}`;
+    if (agtDueEl) agtDueEl.textContent = `₹${totDue.toLocaleString("en-IN")}`;
+
+    if (currentAgentsList.length === 0) {
+      agentsTableBody.innerHTML = `<tr><td colspan="12" class="text-center py-4 text-muted">No agents registered yet.</td></tr>`;
+      return;
+    }
+
+    currentAgentsList.forEach(agt => {
+      const balanceDueNum = Number(agt.balance_due || 0);
+      const isSettled = balanceDueNum <= 0;
+      const settleBadge = isSettled
+        ? '<span class="badge bg-success-subtle text-success border border-success"><i class="bi bi-check2-circle"></i> Settled</span>'
+        : `<strong class="text-danger">₹${balanceDueNum.toLocaleString("en-IN")}</strong>`;
+
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td><strong class="font-monospace text-primary">${agt.agent_id}</strong></td>
+        <td>
+          <div class="fw-bold">${agt.name}</div>
+          <div class="extra-small text-muted"><i class="bi bi-geo-alt"></i> ${agt.city || "Sivakasi"}</div>
+        </td>
+        <td>
+          <div class="font-monospace">${agt.phone || "--"}</div>
+          <div class="extra-small text-muted">${agt.email || ""}</div>
+        </td>
+        <td>
+          <span class="badge bg-dark-subtle text-dark border font-monospace px-2 py-1 fw-bold fs-6">
+            <i class="bi bi-ticket-perforated me-1 text-primary"></i>${agt.coupon_code}
+          </span>
+        </td>
+        <td><span class="badge bg-info-subtle text-info border border-info">${agt.discount_percent || 10}% Off</span></td>
+        <td><span class="badge bg-light text-dark border">${agt.commission_rate || 8}%</span></td>
+        <td><span class="badge bg-secondary rounded-pill">${agt.total_orders || 0}</span></td>
+        <td><strong>₹${Number(agt.total_sales || 0).toLocaleString("en-IN")}</strong></td>
+        <td><span class="text-success fw-bold">₹${Number(agt.commission_earned || 0).toLocaleString("en-IN")}</span></td>
+        <td>₹${Number(agt.settled_amount || 0).toLocaleString("en-IN")}</td>
+        <td>${settleBadge}</td>
+        <td class="text-end">
+          ${balanceDueNum > 0 ? `
+            <button type="button" class="btn btn-sm btn-success btn-settle-agent me-1" data-id="${agt.agent_id}" title="Settle commission payout">
+              <i class="bi bi-cash-stack"></i> Settle
+            </button>
+          ` : `
+            <button type="button" class="btn btn-sm btn-outline-secondary btn-settle-agent me-1" data-id="${agt.agent_id}" title="Add additional settlement">
+              <i class="bi bi-receipt"></i> Settle
+            </button>
+          `}
+          <button type="button" class="btn btn-sm btn-outline-danger btn-del-agent" data-id="${agt.agent_id}" title="Remove agent">
+            <i class="bi bi-trash"></i>
+          </button>
+        </td>
+      `;
+      agentsTableBody.appendChild(tr);
+    });
+
+    // Wire Settle buttons
+    agentsTableBody.querySelectorAll(".btn-settle-agent").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-id");
+        const agt = currentAgentsList.find(a => a.agent_id === id);
+        if (agt && bsSettlementModal) {
+          document.getElementById("settleAgentId").value = agt.agent_id;
+          const nameDisp = document.getElementById("settleAgentNameDisplay");
+          const coupDisp = document.getElementById("settleCouponDisplay");
+          const dueDisp = document.getElementById("settleBalanceDueDisplay");
+          const amountInput = document.getElementById("settleAmount");
+
+          if (nameDisp) nameDisp.textContent = agt.name;
+          if (coupDisp) coupDisp.textContent = agt.coupon_code;
+          if (dueDisp) dueDisp.textContent = `₹${Number(agt.balance_due || 0).toLocaleString("en-IN")}`;
+          if (amountInput) amountInput.value = agt.balance_due || 0;
+
+          bsSettlementModal.show();
+        }
+      });
+    });
+
+    // Wire Delete buttons
+    agentsTableBody.querySelectorAll(".btn-del-agent").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const id = btn.getAttribute("data-id");
+        if (confirm(`Are you sure you want to remove Agent [${id}]?`)) {
+          await sheetsBridge.deleteAgent(id);
+          await renderAgentsTable();
+        }
+      });
+    });
+  };
+
+  btnAddNewAgent?.addEventListener("click", () => {
+    if (bsAgentModal) {
+      agentForm?.reset();
+      const nextId = `AGT${String(currentAgentsList.length + 1).padStart(3, "0")}`;
+      const fId = document.getElementById("formAgentId");
+      const fIdDisp = document.getElementById("formAgentIdDisplay");
+      const fDiscount = document.getElementById("formAgentDiscount");
+      const fComm = document.getElementById("formAgentCommissionRate");
+
+      if (fId) fId.value = nextId;
+      if (fIdDisp) fIdDisp.value = nextId;
+      if (fDiscount) fDiscount.value = "10";
+      if (fComm) fComm.value = "8";
+
+      const couponInput = document.getElementById("formAgentCoupon");
+      if (couponInput) couponInput.value = `AGT-PARTNER${nextId.slice(-2)}`;
+
+      bsAgentModal.show();
+    }
+  });
+
+  agentForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const payload = {
+      agent_id: document.getElementById("formAgentId")?.value || "",
+      name: document.getElementById("formAgentName")?.value.trim() || "",
+      phone: document.getElementById("formAgentPhone")?.value.trim() || "",
+      email: document.getElementById("formAgentEmail")?.value.trim() || "",
+      city: document.getElementById("formAgentCity")?.value.trim() || "Sivakasi",
+      coupon_code: (document.getElementById("formAgentCoupon")?.value || "").toUpperCase().trim(),
+      discount_percent: parseFloat(document.getElementById("formAgentDiscount")?.value || 10),
+      commission_rate: parseFloat(document.getElementById("formAgentCommissionRate")?.value || 8),
+      status: document.getElementById("formAgentStatus")?.value || "ACTIVE"
+    };
+
+    await sheetsBridge.saveAgent(payload);
+    if (bsAgentModal) bsAgentModal.hide();
+    await renderAgentsTable();
+    alert(`Agent "${payload.name}" and Referral Coupon [${payload.coupon_code}] saved and synced to Google Sheet tab 'Agents'!`);
+  });
+
+  settlementForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const agentId = document.getElementById("settleAgentId")?.value;
+    const amount = parseFloat(document.getElementById("settleAmount")?.value || 0);
+    const paymentMode = document.getElementById("settleMode")?.value || "Cash";
+    const reference = document.getElementById("settleReference")?.value || "";
+    const notes = document.getElementById("settleNotes")?.value || "";
+
+    if (!agentId || amount <= 0) {
+      alert("Please specify a valid settlement amount.");
+      return;
+    }
+
+    await sheetsBridge.settleAgentCommission({
+      agent_id: agentId,
+      amount,
+      payment_mode: paymentMode,
+      reference,
+      notes
+    });
+
+    if (bsSettlementModal) bsSettlementModal.hide();
+    await renderAgentsTable();
+    alert(`Commission payout of ₹${amount.toLocaleString("en-IN")} settled for Agent ${agentId}!\n\nSynchronized with Google Sheet tab 'Agents'.`);
+  });
+
+  btnAgentsCopyTsv?.addEventListener("click", () => {
+    const tsv = sheetsBridge.getAgentsTSV(currentAgentsList);
+    navigator.clipboard.writeText(tsv).then(() => {
+      alert("Agents & Commission data copied in Google Sheets format!\n\nOpen Google Sheet, select tab 'Agents', and press Ctrl+V at cell A1.");
+    }).catch(() => alert("Copied to clipboard!"));
+  });
+
+  btnAgentsDownloadCsv?.addEventListener("click", () => {
+    sheetsBridge.downloadAgentsCSV(currentAgentsList);
+  });
+
+  // ==========================================
   // 5C. Bill & Press Settings Controller
   // ==========================================
   const billSettingsForm = document.getElementById("billSettingsForm");
@@ -1026,6 +2264,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (fStat) fStat.value = prod.status;
         const fDesc = document.getElementById("formProductDesc") || document.getElementById("modalDescription");
         if (fDesc) fDesc.value = prod.description || "";
+        const fVariety = document.getElementById("formProductVariety");
+        if (fVariety) fVariety.value = prod.variety_type || "READYMADE";
+        const fBoard = document.getElementById("formBuilderBoard");
+        if (fBoard && prod.builder_board) fBoard.value = prod.builder_board;
+        const fSides = document.getElementById("formBuilderSides");
+        if (fSides && prod.builder_sides) fSides.value = prod.builder_sides;
+        const fFinish = document.getElementById("formBuilderFinishing");
+        if (fFinish && prod.builder_finishing) fFinish.value = prod.builder_finishing;
         bsModal.show();
       }
     }
@@ -1060,6 +2306,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (fGst) fGst.value = "18";
       const fStat = document.getElementById("formProductStatus") || document.getElementById("modalStatus");
       if (fStat) fStat.value = "ACTIVE";
+      const fVariety = document.getElementById("formProductVariety");
+      if (fVariety) fVariety.value = "READYMADE";
       bsModal.show();
     }
   });
@@ -1085,6 +2333,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       stock: parseInt((document.getElementById("formProductStock") || document.getElementById("modalStock"))?.value, 10) || 0,
       min_stock: parseInt(document.getElementById("modalMinStock")?.value, 10) || 50,
       status: (document.getElementById("formProductStatus") || document.getElementById("modalStatus"))?.value || "ACTIVE",
+      variety_type: document.getElementById("formProductVariety")?.value || "READYMADE",
+      builder_board: document.getElementById("formBuilderBoard")?.value || "350 GSM Cyber XL Duplex",
+      builder_sides: document.getElementById("formBuilderSides")?.value || "Double Side (Front & Back)",
+      builder_finishing: document.getElementById("formBuilderFinishing")?.value || "Thermal Matt Lamination",
       description: (document.getElementById("formProductDesc") || document.getElementById("modalDescription"))?.value || "",
       image: "assets/images/products/rigid-box.jpg"
     };

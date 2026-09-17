@@ -1,0 +1,12 @@
+[
+  {
+    "auth_user_id": "54b9644d-691c-4196-a7c9-a6227f568432",
+    "username": "Colour Graphicz",
+    "name": "Colour Graphicz",
+    "email": "colourgraphiczdesigner@gmail.com",
+    "role": "Super Admin",
+    "email_verification_required": true,
+    "provider": "supabase",
+    "created_at": "2026-09-16T18:43:35.000Z"
+  }
+]
