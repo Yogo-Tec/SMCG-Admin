@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0"
+  >
+
+  <meta
+    name="color-scheme"
+    content="light"
+  >
+
+  <meta
+    name="supported-color-schemes"
+    content="light"
+  >
+
+  <title>Admin Login Verification</title>
+
+
+  <style>
+
+    /* =========================================
+       ANIMATED BACKGROUND
+       ========================================= */
+
+    @keyframes colourGraphiczGradient {
+
+      0% {
+        background-position:0% 50%;
+      }
+
+      25% {
+        background-position:50% 100%;
+      }
+
+      50% {
+        background-position:100% 50%;
+      }
+
+      75% {
+        background-position:50% 0%;
+      }
+
+      100% {
+        background-position:0% 50%;
+      }
+
+    }
+
+
+    /* =========================================
+       ANIMATED OTP GRADIENT
+       ========================================= */
+
+    @keyframes otpGradient {
+
+      0% {
+        background-position:0% 50%;
+      }
+
+      50% {
+        background-position:100% 50%;
+      }
+
+      100% {
+        background-position:0% 50%;
+      }
+
+    }
+
+
+    /* =========================================
+       SOFT GLOW
+       ========================================= */
+
+    @keyframes softGlow {
+
+      0% {
+        box-shadow:
+          0 0 0 rgba(255,84,38,0.00);
+      }
+
+      50% {
+        box-shadow:
+          0 0 35px rgba(255,84,38,0.18);
+      }
+
+      100% {
+        box-shadow:
+          0 0 0 rgba(255,84,38,0.00);
+      }
+
+    }
+
+
+    /* =========================================
+       HEADER GRADIENT
+       ========================================= */
+
+    .animated-gradient {
+
+      background:
+        linear-gradient(
+          135deg,
+          #ff5426 0%,
+          #ff7a45 20%,
+          #ff3d81 45%,
+          #7c3aed 70%,
+          #2563eb 100%
+        );
+
+      background-size:400% 400%;
+
+      animation:
+        colourGraphiczGradient
+        10s
+        ease
+        infinite;
+
+    }
+
+
+    /* =========================================
+       OTP GRADIENT TEXT
+       ========================================= */
+
+    .animated-otp {
+
+      background:
+        linear-gradient(
+          90deg,
+          #ff5426,
+          #ff3d81,
+          #7c3aed,
+          #2563eb,
+          #ff5426
+        );
+
+      background-size:300% 300%;
+
+      animation:
+        otpGradient
+        5s
+        ease
+        infinite;
+
+      -webkit-background-clip:text;
+      background-clip:text;
+
+      -webkit-text-fill-color:transparent;
+
+      color:#ff5426;
+
+    }
+
+
+    /* =========================================
+       OTP BOX GLOW
+       ========================================= */
+
+    .otp-box {
+
+      animation:
+        softGlow
+        4s
+        ease-in-out
+        infinite;
+
+    }
+
+
+    /* =========================================
+       MOBILE
+       ========================================= */
+
+    @media only screen and (max-width:600px) {
+
+      .email-wrapper {
+        padding:24px 12px !important;
+      }
+
+      .email-content {
+        padding:32px 24px !important;
+      }
+
+      .brand-title {
+        font-size:27px !important;
+        line-height:32px !important;
+      }
+
+      .otp-code {
+        font-size:30px !important;
+        letter-spacing:6px !important;
+      }
+
+    }
+
+
+    /* =========================================
+       REDUCED MOTION
+       ========================================= */
+
+    @media (prefers-reduced-motion:reduce) {
+
+      .animated-gradient,
+      .animated-otp,
+      .otp-box {
+
+        animation:none !important;
+
+      }
+
+    }
+
+  </style>
+
+</head>
+
+
+<body
+  style="
+    margin:0;
+    padding:0;
+    width:100%;
+    background:#f3f4f6;
+    font-family:Arial, Helvetica, sans-serif;
+  "
+>
+
+
+<!-- ==========================================
+     OUTER WRAPPER
+     =========================================== -->
+
+<table
+  width="100%"
+  cellpadding="0"
+  cellspacing="0"
+  border="0"
+  class="email-wrapper"
+  style="
+    width:100%;
+    background:#f3f4f6;
+    padding:40px 16px;
+  "
+>
+
+  <tr>
+
+    <td align="center">
+
+
+      <!-- ======================================
+           MAIN EMAIL CARD
+           ======================================= -->
+
+      <table
+        width="100%"
+        cellpadding="0"
+        cellspacing="0"
+        border="0"
+        style="
+          width:100%;
+          max-width:560px;
+          background:#ffffff;
+          border-radius:20px;
+          overflow:hidden;
+          box-shadow:
+            0 10px 35px rgba(0,0,0,0.08);
+        "
+      >
+
+
+        <!-- ====================================
+             ANIMATED BRAND HEADER
+             ===================================== -->
+
+        <tr>
+
+          <td
+            class="animated-gradient"
+            align="center"
+            style="
+              background:#ff5426;
+
+              background-image:
+                linear-gradient(
+                  135deg,
+                  #ff5426 0%,
+                  #ff7a45 20%,
+                  #ff3d81 45%,
+                  #7c3aed 70%,
+                  #2563eb 100%
+                );
+
+              background-size:400% 400%;
+
+              padding:42px 25px 40px;
+
+              text-align:center;
+            "
+          >
+
+
+            <!-- SMALL BRAND -->
+
+            <div
+              style="
+                font-size:22px;
+                line-height:16px;
+                letter-spacing:3px;
+                font-weight:700;
+                color:#ffffff;
+                opacity:0.92;
+                text-transform:uppercase;
+              "
+            >
+              SRI MAHAVISHNU
+            </div>
+
+
+            <!-- MAIN BRAND -->
+
+            <div
+              class="brand-title"
+              style="
+                margin-top:5px;
+
+                font-size:32px;
+                line-height:38px;
+
+                letter-spacing:-1px;
+
+                font-weight:900;
+
+                color:#ffffff;
+
+                text-transform:uppercase;
+              "
+            >
+              COLOUR GRAPHICZ
+            </div>
+
+
+            <!-- DIVIDER -->
+
+            <div
+              style="
+                width:50px;
+                height:3px;
+
+                margin:18px auto 0;
+
+                background:#ffffff;
+
+                border-radius:20px;
+
+                opacity:0.9;
+              "
+            >
+            </div>
+
+
+            <!-- SUBTITLE -->
+
+            <div
+              style="
+                margin-top:14px;
+
+                font-size:11px;
+                line-height:18px;
+
+                color:rgba(255,255,255,0.90);
+
+                letter-spacing:1.5px;
+
+                font-weight:600;
+
+                text-transform:uppercase;
+              "
+            >
+              SECURE ADMIN AUTHENTICATION
+            </div>
+
+
+          </td>
+
+        </tr>
+
+
+        <!-- ====================================
+             CONTENT
+             ===================================== -->
+
+        <tr>
+
+          <td
+            class="email-content"
+            style="
+              padding:40px 40px 38px;
+            "
+          >
+
+
+            <!-- =================================
+                 SECURITY ICON
+                 ================================== -->
+
+            <table
+              width="100%"
+              cellpadding="0"
+              cellspacing="0"
+              border="0"
+            >
+
+              <tr>
+
+                <td align="center">
+
+                  <div
+                    style="
+                      width:60px;
+                      height:60px;
+
+                      line-height:60px;
+
+                      border-radius:50%;
+
+                      background:#fff1ed;
+
+                      border:
+                        1px solid #ffd8cc;
+
+                      color:#ff5426;
+
+                      font-size:25px;
+
+                      text-align:center;
+                    "
+                  >
+                    🔐
+                  </div>
+
+                </td>
+
+              </tr>
+
+            </table>
+
+
+            <!-- =================================
+                 TITLE
+                 ================================== -->
+
+            <h1
+              style="
+                margin:22px 0 0;
+
+                padding:0;
+
+                text-align:center;
+
+                font-size:26px;
+                line-height:34px;
+
+                font-weight:700;
+
+                color:#111827;
+              "
+            >
+              Verify Your Login
+            </h1>
+
+
+            <!-- =================================
+                 DESCRIPTION
+                 ================================== -->
+
+            <p
+              style="
+                margin:13px 0 0;
+
+                text-align:center;
+
+                font-size:15px;
+                line-height:24px;
+
+                color:#6b7280;
+              "
+            >
+              We received a request to sign in to your
+              admin account. Use the verification code
+              below to continue.
+            </p>
+
+
+            <!-- =================================
+                 OTP BOX
+                 ================================== -->
+
+            <table
+              width="100%"
+              cellpadding="0"
+              cellspacing="0"
+              border="0"
+              style="
+                margin:30px 0 18px;
+              "
+            >
+
+              <tr>
+
+                <td
+                  class="otp-box"
+                  align="center"
+                  style="
+                    background:#fff8f5;
+
+                    border:
+                      1px solid #ffd6c9;
+
+                    border-radius:15px;
+
+                    padding:25px 15px;
+
+                    text-align:center;
+                  "
+                >
+
+
+                  <!-- OTP LABEL -->
+
+                  <div
+                    style="
+                      font-size:10px;
+
+                      line-height:16px;
+
+                      letter-spacing:2px;
+
+                      font-weight:700;
+
+                      color:#9ca3af;
+
+                      text-transform:uppercase;
+                    "
+                  >
+                    Your Verification Code
+                  </div>
+
+
+                  <!-- =================================
+                       SUPABASE OTP
+
+                       KEEP {{ .Token }} EXACTLY
+                       ================================== -->
+
+                  <div
+                    class="animated-otp otp-code"
+                    style="
+                      margin-top:10px;
+
+                      font-family:
+                        'Courier New',
+                        Courier,
+                        monospace;
+
+                      font-size:36px;
+
+                      line-height:44px;
+
+                      letter-spacing:8px;
+
+                      font-weight:900;
+
+                      color:#ff5426;
+
+                      background:
+                        linear-gradient(
+                          90deg,
+                          #ff5426,
+                          #ff3d81,
+                          #7c3aed,
+                          #2563eb,
+                          #ff5426
+                        );
+
+                      background-size:300% 300%;
+
+                      -webkit-background-clip:text;
+
+                      background-clip:text;
+
+                      -webkit-text-fill-color:transparent;
+                    "
+                  >
+                    {{ .Token }}
+                  </div>
+
+
+                </td>
+
+              </tr>
+
+            </table>
+
+
+            <!-- =================================
+                 EXPIRATION
+                 ================================== -->
+
+            <table
+              width="100%"
+              cellpadding="0"
+              cellspacing="0"
+              border="0"
+            >
+
+              <tr>
+
+                <td
+                  align="center"
+                  style="
+                    background:#f8fafc;
+
+                    border-radius:10px;
+
+                    padding:13px 15px;
+
+                    text-align:center;
+                  "
+                >
+
+                  <span
+                    style="
+                      font-size:13px;
+
+                      line-height:20px;
+
+                      color:#6b7280;
+                    "
+                  >
+
+                    ⏱ Code expires in
+
+                    <strong
+                      style="
+                        color:#374151;
+                      "
+                    >
+                      15 minutes
+                    </strong>
+
+                  </span>
+
+                </td>
+
+              </tr>
+
+            </table>
+
+
+            <!-- =================================
+                 INSTRUCTIONS
+                 ================================== -->
+
+            <p
+              style="
+                margin:25px 0 0;
+
+                font-size:13px;
+
+                line-height:21px;
+
+                color:#6b7280;
+              "
+            >
+              Enter this verification code on the
+              admin login screen to complete your
+              authentication.
+            </p>
+
+
+            <!-- =================================
+                 SECURITY NOTICE
+                 ================================== -->
+
+            <table
+              width="100%"
+              cellpadding="0"
+              cellspacing="0"
+              border="0"
+              style="
+                margin-top:20px;
+              "
+            >
+
+              <tr>
+
+                <td
+                  style="
+                    border-left:
+                      3px solid #ff5426;
+
+                    background:#fafafa;
+
+                    padding:11px 14px;
+                  "
+                >
+
+                  <p
+                    style="
+                      margin:0;
+
+                      font-size:12px;
+
+                      line-height:19px;
+
+                      color:#888888;
+                    "
+                  >
+                    If you did not request this
+                    verification code, you can safely
+                    ignore this email. Your account
+                    remains secure.
+                  </p>
+
+                </td>
+
+              </tr>
+
+            </table>
+
+
+          </td>
+
+        </tr>
+
+
+        <!-- ====================================
+             FOOTER
+             ===================================== -->
+
+        <tr>
+
+          <td
+            style="
+              border-top:
+                1px solid #eef0f2;
+
+              padding:25px 30px;
+
+              text-align:center;
+
+              background:#ffffff;
+            "
+          >
+
+            <p
+              style="
+                margin:0;
+
+                font-size:12px;
+
+                line-height:18px;
+
+                color:#9ca3af;
+              "
+            >
+              This is an automated security message.
+              Please do not reply to this email.
+            </p>
+
+
+            <p
+              style="
+                margin:8px 0 0;
+
+                font-size:11px;
+
+                line-height:17px;
+
+                color:#c1c5ca;
+              "
+            >
+              © 2026 Sri Mahavishnu Colour Graphicz
+            </p>
+
+
+          </td>
+
+        </tr>
+
+
+      </table>
+
+    </td>
+
+  </tr>
+
+</table>
+
+
+</body>
+
+</html>

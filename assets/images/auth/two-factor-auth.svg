@@ -1,0 +1,166 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="100%" height="100%">
+  <defs>
+    <!-- Filter for subtle drop shadow on card -->
+    <filter id="cardShadow" x="-10%" y="-10%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#000000" flood-opacity="0.08" />
+    </filter>
+    <!-- Glow filter for security lock -->
+    <filter id="glowLock" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+  </defs>
+
+  <!-- Ground shadow subtle line -->
+  <line x1="20" y1="470" x2="480" y2="470" stroke="#f1f5f9" stroke-width="3" stroke-linecap="round" />
+
+  <!-- ============================================== -->
+  <!-- 1. RIGHT SIDE: STORAGE BOXES & PLANT -->
+  <!-- ============================================== -->
+  <g id="storageBoxes" transform="translate(235, 390)">
+    <!-- Bottom Box -->
+    <rect x="0" y="42" width="140" height="42" rx="4" fill="#e2e8f0" />
+    <rect x="2" y="38" width="136" height="8" rx="2" fill="#cbd5e1" />
+    <rect x="52" y="56" width="36" height="12" rx="2" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+
+    <!-- Top Box -->
+    <rect x="18" y="0" width="120" height="40" rx="4" fill="#f1f5f9" />
+    <rect x="16" y="-3" width="124" height="7" rx="2" fill="#e2e8f0" />
+    <rect x="62" y="14" width="32" height="11" rx="2" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+  </g>
+
+  <!-- Potted Plant on the Right -->
+  <g id="plantAndPot" transform="translate(360, 310)">
+    <!-- Foliage / Leaves -->
+    <!-- Dark brown / charcoal rear leaves -->
+    <path d="M45 130 C 50 80, 20 40, 25 10 C 35 45, 65 75, 50 130 Z" fill="#2d2a2e" />
+    <path d="M48 130 C 55 90, 75 55, 80 25 C 75 60, 60 95, 52 130 Z" fill="#3a353c" />
+    <path d="M45 130 C 35 95, 10 70, 0 45 C 18 70, 38 100, 45 130 Z" fill="#332e35" />
+    
+    <!-- Vivid Teal / Cyan Foreground Leaves -->
+    <path d="M48 130 C 30 100, 15 65, 22 35 C 38 65, 45 95, 48 130 Z" fill="#00c49f" />
+    <path d="M49 130 C 50 90, 48 40, 52 15 C 60 50, 55 90, 50 130 Z" fill="#00b4d8" />
+    <path d="M50 130 C 65 100, 90 70, 105 50 C 90 80, 70 105, 52 130 Z" fill="#0ea5e9" />
+    <path d="M46 130 C 25 110, -5 95, -15 80 C 5 95, 30 115, 46 130 Z" fill="#06b6d4" />
+    <path d="M51 130 C 70 115, 100 105, 118 95 C 95 110, 72 120, 51 130 Z" fill="#14b8a6" />
+
+    <!-- Terracotta Flower Pot -->
+    <polygon points="25,130 75,130 68,172 32,172" fill="#e76f51" />
+    <rect x="20" y="125" width="60" height="9" rx="3" fill="#f4a261" />
+  </g>
+
+  <!-- ============================================== -->
+  <!-- 2. AUTHENTICATION WINDOW / 2FA BROWSER MODAL -->
+  <!-- ============================================== -->
+  <g id="securityWindow" transform="translate(180, 20)">
+    <!-- Window Body -->
+    <rect x="0" y="0" width="220" height="195" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="2.5" filter="url(#cardShadow)" />
+    
+    <!-- Window Top Header Bar -->
+    <path d="M 0 14 C 0 6.2, 6.2 0, 14 0 L 206 0 C 213.8 0, 220 6.2, 220 14 L 220 28 L 0 28 Z" fill="#ffffff" />
+    <line x1="0" y1="28" x2="220" y2="28" stroke="#f1f5f9" stroke-width="2" />
+    
+    <!-- Window 3 Control Dots -->
+    <circle cx="16" cy="14" r="3.5" fill="#334155" />
+    <circle cx="28" cy="14" r="3.5" fill="#334155" />
+    <circle cx="40" cy="14" r="3.5" fill="#334155" />
+
+    <!-- Orbit rings around Lock -->
+    <ellipse cx="110" cy="88" rx="42" ry="20" fill="none" stroke="#fed7aa" stroke-width="1.8" stroke-dasharray="3 3" transform="rotate(-15 110 88)" />
+    <ellipse cx="110" cy="88" rx="46" ry="18" fill="none" stroke="#fdba74" stroke-width="1.5" transform="rotate(20 110 88)" opacity="0.6" />
+    
+    <!-- Sparkles -->
+    <circle cx="68" cy="68" r="1.8" fill="#f97316" />
+    <circle cx="154" cy="70" r="1.8" fill="#f97316" />
+    <polygon points="152,62 153,60 154,62 156,63 154,64 153,66 152,64 150,63" fill="#fb923c" />
+
+    <!-- Padlock Shackle -->
+    <path d="M 98 75 L 98 62 C 98 52, 122 52, 122 62 L 122 75" fill="none" stroke="#d9480f" stroke-width="5.5" stroke-linecap="round" />
+    <!-- Padlock Body -->
+    <rect x="91" y="72" width="38" height="32" rx="6" fill="#f76707" filter="url(#glowLock)" />
+    <!-- Padlock Keyhole -->
+    <circle cx="110" cy="84" r="3.2" fill="#7a1a02" />
+    <polygon points="108,84 112,84 111,94 109,94" fill="#7a1a02" />
+
+    <!-- Email text display -->
+    <text x="110" y="142" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#374151" text-anchor="middle">
+      username@gmail.com
+    </text>
+
+    <!-- Two small verification indicator dots -->
+    <circle cx="103" cy="162" r="5" fill="#f1f5f9" />
+    <circle cx="117" cy="162" r="5" fill="#f1f5f9" />
+  </g>
+
+  <!-- ============================================== -->
+  <!-- 3. PERSON / USER AT LAPTOP -->
+  <!-- ============================================== -->
+  <g id="personAndStool">
+    <!-- Ottoman Stool -->
+    <g transform="translate(15, 345)">
+      <!-- Stool Cushion Body -->
+      <rect x="0" y="0" width="124" height="92" rx="10" fill="#f77f00" />
+      <path d="M 0 10 C 0 4.5, 4.5 0, 10 0 L 114 0 C 119.5 0, 124 4.5, 124 10 L 124 20 L 0 20 Z" fill="#fc9d28" />
+      <!-- Stool Wood Legs -->
+      <rect x="12" y="90" width="10" height="36" rx="2" fill="#1c1917" />
+      <rect x="102" y="90" width="10" height="36" rx="2" fill="#1c1917" />
+    </g>
+
+    <!-- Person Figure -->
+    <g id="character" transform="translate(10, 95)">
+      <!-- Legs & Trousers -->
+      <!-- Left Leg (bent) -->
+      <path d="M 55 175 C 55 175, 150 185, 142 245 C 138 275, 130 305, 115 315 C 95 320, 80 270, 75 240 C 70 205, 55 190, 55 175 Z" fill="#18181b" />
+      <!-- Right Leg (bent down) -->
+      <path d="M 65 175 C 65 175, 105 185, 115 235 C 122 270, 115 320, 98 340 C 75 350, 70 300, 68 260 C 65 210, 65 175, 65 175 Z" fill="#09090b" />
+
+      <!-- Shoes / Socks (Bright Teal / Cyan) -->
+      <path d="M 115 315 L 140 335 L 155 335 C 160 338, 158 345, 148 345 L 110 345 C 105 340, 105 330, 115 315 Z" fill="#00c49f" />
+      <path d="M 98 340 L 102 385 L 122 392 C 128 396, 122 402, 112 402 L 78 402 C 72 396, 75 385, 88 340 Z" fill="#00b4d8" />
+
+      <!-- Torso & Shirt (Black) -->
+      <path d="M 28 140 C 28 120, 48 100, 75 100 C 105 100, 120 120, 112 155 C 105 185, 85 205, 55 205 C 35 205, 28 170, 28 140 Z" fill="#18181b" />
+
+      <!-- Left Arm & Sleeve -->
+      <path d="M 38 105 C 38 90, 18 100, 15 125 C 12 145, 28 155, 38 150 Z" fill="#18181b" />
+      <!-- Left Forearm (reaching to laptop) -->
+      <path d="M 22 145 C 30 155, 65 175, 92 172 C 98 172, 100 162, 90 158 C 70 152, 45 140, 22 145 Z" fill="#fcd0a1" />
+
+      <!-- Right Arm (reaching over to keyboard) -->
+      <path d="M 95 110 C 108 120, 115 145, 105 168 C 95 185, 118 185, 125 170 C 132 152, 125 125, 108 105 Z" fill="#18181b" />
+      <path d="M 105 165 C 115 172, 138 176, 142 168 C 145 162, 130 155, 115 152 Z" fill="#fcd0a1" />
+
+      <!-- Neck -->
+      <rect x="58" y="70" width="18" height="25" fill="#fcd0a1" />
+
+      <!-- Head / Face -->
+      <ellipse cx="68" cy="55" rx="20" ry="24" fill="#fcd0a1" />
+      
+      <!-- Facial Features -->
+      <ellipse cx="78" cy="52" rx="2.5" ry="3.5" fill="#1c1917" /> <!-- Eye -->
+      <path d="M 74 44 Q 80 43 85 46" stroke="#1c1917" stroke-width="1.8" fill="none" stroke-linecap="round" /> <!-- Eyebrow -->
+      <path d="M 85 55 Q 89 60 85 63" stroke="#e09f67" stroke-width="1.8" fill="none" stroke-linecap="round" /> <!-- Nose -->
+      <path d="M 78 68 Q 84 72 88 68" stroke="#1c1917" stroke-width="2" fill="none" stroke-linecap="round" /> <!-- Smile -->
+
+      <!-- Hair (Dark Brown Bun) -->
+      <path d="M 45 55 C 40 25, 75 22, 85 35 C 92 42, 88 55, 85 62 C 80 50, 75 42, 60 45 C 50 48, 48 58, 45 55 Z" fill="#292524" />
+      <!-- Hair Bun behind head -->
+      <circle cx="38" cy="40" r="14" fill="#292524" />
+
+      <!-- LAPTOP -->
+      <g id="laptop" transform="translate(70, 148)">
+        <!-- Laptop Screen (Open at angle) -->
+        <polygon points="4,20 14,-22 96,-22 86,20" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="1.5" />
+        <!-- Screen Display bezel -->
+        <polygon points="9,17 18,-18 92,-18 83,17" fill="#ffffff" />
+        <!-- Logo on screen back -->
+        <circle cx="53" cy="0" r="4.5" fill="#f1f5f9" />
+
+        <!-- Laptop Keyboard Base -->
+        <polygon points="0,20 86,20 112,25 24,25" fill="#cbd5e1" stroke="#94a3b8" stroke-width="1" />
+        <!-- Keyboard Area -->
+        <polygon points="12,21 82,21 98,24 28,24" fill="#64748b" />
+      </g>
+    </g>
+  </g>
+</svg>

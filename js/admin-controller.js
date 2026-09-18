@@ -8,33 +8,34 @@ import { adminAuth } from "./admin-auth.js";
 
 document.addEventListener("DOMContentLoaded", async () => {
   // ==========================================
-  // Admin Security Overlay & Supabase Auth Flow
+  // Admin Security Overlay & OTP Verification Auth Flow
   // ==========================================
   const overlayEl = document.getElementById("adminAuthOverlay");
   const mainContentEl = document.getElementById("adminMainContent");
   const userStatusPill = document.getElementById("adminUserStatusPill");
   const userEmailDisplay = document.getElementById("adminUserEmailDisplay");
   const btnAdminSignOut = document.getElementById("btnAdminSignOut");
-  const authSupabaseBadge = document.getElementById("authSupabaseBadge");
   const authAlertBox = document.getElementById("authAlertBox");
 
-  const tabBtnSignIn = document.getElementById("tabBtnSignIn");
-  const tabBtnSignUp = document.getElementById("tabBtnSignUp");
   const formSignIn = document.getElementById("adminSignInForm");
-  const formSignUp = document.getElementById("adminSignUpForm");
+  const formVerifyOtp = document.getElementById("adminVerifyOtpForm");
   const btnSubmitSignIn = document.getElementById("btnSubmitSignIn");
-  const btnSubmitSignUp = document.getElementById("btnSubmitSignUp");
-
-  const btnToggleSupabaseConfig = document.getElementById("btnToggleSupabaseConfig");
-  const panelSupabaseConfig = document.getElementById("panelSupabaseConfig");
-  const cfgSupabaseUrl = document.getElementById("cfgSupabaseUrl");
-  const cfgSupabaseAnon = document.getElementById("cfgSupabaseAnon");
-  const btnSaveSupabaseConfig = document.getElementById("btnSaveSupabaseConfig");
-  const btnClearSupabaseConfig = document.getElementById("btnClearSupabaseConfig");
+  const btnSendEmailOtp = document.getElementById("btnSendEmailOtp");
+  const btnSubmitVerifyOtp = document.getElementById("btnSubmitVerifyOtp");
   const btnForgotActivation = document.getElementById("btnForgotActivation");
   const btnGoogleSignIn = document.getElementById("btnGoogleSignIn");
+  const btnBackToLoginForm = document.getElementById("btnBackToLoginForm");
+  const btnResendOtpCode = document.getElementById("btnResendOtpCode");
+  const resendTimerSpan = document.getElementById("resendTimerSpan");
+  const verifyEmailDisplay = document.getElementById("verifyEmailDisplay");
+  const otpDisplayCode = document.getElementById("otpDisplayCode");
+  const otpDigitGrid = document.getElementById("otpDigitGrid");
 
-  const setAuthAlert = (type, message, canResendEmail = null) => {
+  let currentPendingEmail = "";
+  let currentPendingPassword = "";
+  let resendInterval = null;
+
+  const setAuthAlert = (type, message) => {
     if (!authAlertBox) return;
     if (!message) {
       authAlertBox.className = "alert d-none py-2 px-3 small mb-3";
@@ -50,51 +51,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         ? "alert-warning"
         : "alert-info";
 
-    let actionBtnsHtml = "";
-    if (canResendEmail) {
-      actionBtnsHtml = `
-        <div class="mt-2 d-flex flex-wrap gap-2">
-          <button type="button" class="btn btn-xs btn-outline-danger py-1 px-2 fw-bold" id="btnTriggerResendEmail" data-email="${canResendEmail}">
-            <i class="bi bi-send me-1"></i> Resend Verification Email
-          </button>
-          <button type="button" class="btn btn-xs btn-outline-success py-1 px-2 fw-bold" id="btnTriggerConfirmNow">
-            <i class="bi bi-check2-circle me-1"></i> Confirm in Supabase Directly
-          </button>
-        </div>
-      `;
-    }
-
     authAlertBox.className = `alert ${alertClass} py-2 px-3 small mb-3`;
-    authAlertBox.innerHTML = `<div>${message}</div>${actionBtnsHtml}`;
-
-    if (canResendEmail) {
-      document.getElementById("btnTriggerResendEmail")?.addEventListener("click", async () => {
-        setAuthAlert("info", "Resending verification email to " + canResendEmail + " via Supabase...");
-        const res = await adminAuth.resendActivationEmail(canResendEmail);
-        setAuthAlert(res.success ? "success" : "error", res.message, canResendEmail);
-      });
-
-      document.getElementById("btnTriggerConfirmNow")?.addEventListener("click", async () => {
-        setAuthAlert("info", "Confirming Super Admin email verification directly in Supabase...");
-        const res = await adminAuth.confirmSuperAdminEmailNow();
-        if (res.success) {
-          setAuthAlert("success", "<strong>Super Admin Email Verified in Supabase!</strong><br>You can now enter your Super Admin password and click Unlock Admin Dashboard.");
-        } else {
-          setAuthAlert("error", res.message || "Failed to confirm email.");
-        }
-      });
-    }
-  };
-
-  const updateSupabaseBadge = () => {
-    if (!authSupabaseBadge) return;
-    if (adminAuth.isLiveSupabase) {
-      authSupabaseBadge.className = "badge bg-success-subtle text-success border border-success extra-small";
-      authSupabaseBadge.innerHTML = `<i class="bi bi-shield-check me-1"></i> Connected to Supabase Cloud Auth`;
-    } else {
-      authSupabaseBadge.className = "badge bg-warning-subtle text-dark border border-warning extra-small";
-      authSupabaseBadge.innerHTML = `<i class="bi bi-shield-shaded me-1 text-warning"></i> Local Secured Vault Mode (Ready for Supabase URL)`;
-    }
+    authAlertBox.innerHTML = `<div>${message}</div>`;
   };
 
   const unlockDashboard = (user) => {
@@ -108,7 +66,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       } else {
         userEmailDisplay.textContent = displayLabel.length > 25 ? displayLabel.slice(0, 22) + "..." : displayLabel;
       }
-      userEmailDisplay.title = `${displayLabel} (${user.role || 'Super Admin'} - ${user.auth_method || 'Supabase Auth'})`;
+      userEmailDisplay.title = `${displayLabel} (${user.role || 'Super Admin'} - Authenticated Session)`;
+    }
+    if (typeof refreshAllAdminData === "function") {
+      refreshAllAdminData();
     }
   };
 
@@ -116,6 +77,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (overlayEl) overlayEl.classList.remove("d-none");
     if (mainContentEl) mainContentEl.classList.add("admin-content-locked");
     if (userStatusPill) userStatusPill.classList.add("d-none");
+    // Reset view to sign in
+    if (formSignIn) formSignIn.classList.remove("d-none");
+    if (formVerifyOtp) formVerifyOtp.classList.add("d-none");
     if (reason) setAuthAlert("info", reason);
   };
 
@@ -132,179 +96,260 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   });
 
-  // Wire tab switching between Sign In and Sign Up
-  tabBtnSignIn?.addEventListener("click", () => {
-    tabBtnSignIn.classList.add("active");
-    tabBtnSignUp.classList.remove("active");
-    formSignIn.classList.remove("d-none");
-    formSignUp.classList.add("d-none");
-    setAuthAlert(null);
+  // Start 30-second countdown for OTP resend
+  const startResendCountdown = () => {
+    if (resendInterval) clearInterval(resendInterval);
+    let secondsLeft = 30;
+    if (btnResendOtpCode) btnResendOtpCode.disabled = true;
+    if (resendTimerSpan) resendTimerSpan.textContent = secondsLeft;
+
+    resendInterval = setInterval(() => {
+      secondsLeft -= 1;
+      if (resendTimerSpan) resendTimerSpan.textContent = secondsLeft;
+      if (secondsLeft <= 0) {
+        clearInterval(resendInterval);
+        if (btnResendOtpCode) {
+          btnResendOtpCode.disabled = false;
+          btnResendOtpCode.innerHTML = `<i class="bi bi-arrow-clockwise me-1"></i> Resend Email Code`;
+        }
+      }
+    }, 1000);
+  };
+
+  // Setup OTP Digit Cells
+  const getOtpCells = () => otpDigitGrid ? Array.from(otpDigitGrid.querySelectorAll(".otp-digit-cell")) : [];
+
+  const fillOtpDigits = (code) => {
+    const cells = getOtpCells();
+    const str = String(code).trim().slice(0, cells.length);
+    cells.forEach((cell, idx) => {
+      cell.value = str[idx] || "";
+    });
+    if (cells.length > 0) {
+      cells[Math.min(str.length, cells.length - 1)].focus();
+    }
+  };
+
+  const getCombinedOtp = () => {
+    const cells = getOtpCells();
+    return cells.map((c) => c.value.trim()).join("");
+  };
+
+  // Attach key listeners to digit cells
+  getOtpCells().forEach((cell, idx, cells) => {
+    cell.addEventListener("input", (e) => {
+      const val = cell.value.replace(/\D/g, "");
+      cell.value = val ? val[0] : "";
+      if (cell.value && idx < cells.length - 1) {
+        cells[idx + 1].focus();
+      }
+      if (getCombinedOtp().length === 6) {
+        btnSubmitVerifyOtp?.focus();
+      }
+    });
+
+    cell.addEventListener("keydown", (e) => {
+      if (e.key === "Backspace" && !cell.value && idx > 0) {
+        cells[idx - 1].focus();
+      }
+    });
+
+    cell.addEventListener("paste", (e) => {
+      e.preventDefault();
+      const pasteData = (e.clipboardData || window.clipboardData).getData("text").replace(/\D/g, "");
+      if (pasteData) {
+        fillOtpDigits(pasteData);
+      }
+    });
   });
 
-  tabBtnSignUp?.addEventListener("click", () => {
-    tabBtnSignUp.classList.add("active");
-    tabBtnSignIn.classList.remove("active");
-    formSignUp.classList.remove("d-none");
-    formSignIn.classList.add("d-none");
-    setAuthAlert(null);
-  });
+  // Switch to OTP Verification screen
+  const showOtpVerificationScreen = (email) => {
+    currentPendingEmail = email;
+    if (formSignIn) formSignIn.classList.add("d-none");
+    if (formVerifyOtp) formVerifyOtp.classList.remove("d-none");
+    if (verifyEmailDisplay) verifyEmailDisplay.textContent = email;
 
-  // Wire Sign In submit
+    // Clear digit cells and focus the first cell for user entry
+    const cells = getOtpCells();
+    cells.forEach((c) => { c.value = ""; });
+    if (cells.length > 0) cells[0].focus();
+
+    startResendCountdown();
+    setAuthAlert("info", `Verification code sent to your email. Enter the 6-digit code to complete login.`);
+  };
+
+  // Wire Sign In submit -> Email + Password Login
   formSignIn?.addEventListener("submit", async (e) => {
     e.preventDefault();
     setAuthAlert(null);
 
-    const usernameOrEmail = document.getElementById("authEmail")?.value || "";
+    const email = document.getElementById("authEmail")?.value?.trim() || "";
     const password = document.getElementById("authPassword")?.value || "";
     const remember = document.getElementById("authRememberMe")?.checked ?? true;
 
-    if (!usernameOrEmail || !password) {
-      setAuthAlert("warning", "Please fill in both username/email and password.");
+    if (!email) {
+      setAuthAlert("warning", "Please provide your administrator Email ID.");
+      document.getElementById("authEmail")?.focus();
       return;
     }
 
+    if (!password) {
+      setAuthAlert("warning", "Please enter your password, or click 'Send Email OTP' to log in without a password.");
+      document.getElementById("authPassword")?.focus();
+      return;
+    }
+
+    currentPendingEmail = email;
+    currentPendingPassword = password;
+
     btnSubmitSignIn.disabled = true;
-    btnSubmitSignIn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Verifying credentials...`;
+    btnSubmitSignIn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Logging in...`;
 
     try {
-      const result = await adminAuth.signIn(usernameOrEmail, password, remember);
+      const res = await adminAuth.signInWithPassword(email, password, remember);
 
-      if (result.success) {
-        setAuthAlert("success", "Authentication verified! Unlocking dashboard...");
+      btnSubmitSignIn.disabled = false;
+      btnSubmitSignIn.innerHTML = `<span>Login with Password</span> <i class="bi bi-box-arrow-in-right"></i>`;
+
+      if (res.success && res.user) {
+        setAuthAlert("success", `<strong>Welcome, ${res.user.name || res.user.email}!</strong> Authenticated successfully.`);
         setTimeout(() => {
-          unlockDashboard(result.user);
-          btnSubmitSignIn.disabled = false;
-          btnSubmitSignIn.innerHTML = `<span>Unlock Admin Dashboard</span> <i class="bi bi-arrow-right"></i>`;
-        }, 400);
+          unlockDashboard(res.user);
+        }, 500);
+      } else if (res.requiresEmailActivation) {
+        setAuthAlert("warning", res.message || "Email confirmation is required. You can also use 6-digit OTP below.");
       } else {
-        btnSubmitSignIn.disabled = false;
-        btnSubmitSignIn.innerHTML = `<span>Unlock Admin Dashboard</span> <i class="bi bi-arrow-right"></i>`;
-        if (result.requiresEmailActivation) {
-          setAuthAlert("warning", result.message, result.email);
-        } else {
-          setAuthAlert("error", result.message || "Invalid credentials.");
-        }
+        setAuthAlert("error", (res.message || "Invalid credentials.") + " Tip: You can also log in directly using the 'Send Email OTP' button below.");
       }
     } catch (err) {
       btnSubmitSignIn.disabled = false;
-      btnSubmitSignIn.innerHTML = `<span>Unlock Admin Dashboard</span> <i class="bi bi-arrow-right"></i>`;
-      setAuthAlert("error", "Sign in error: " + (err.message || err));
+      btnSubmitSignIn.innerHTML = `<span>Login with Password</span> <i class="bi bi-box-arrow-in-right"></i>`;
+      setAuthAlert("error", "Login error: " + (err.message || err));
     }
   });
 
-  // Wire Sign Up submit (with Supabase activation)
-  formSignUp?.addEventListener("submit", async (e) => {
+  // Wire Direct Email OTP Dispatch Button ("Send Email OTP")
+  btnSendEmailOtp?.addEventListener("click", async () => {
+    setAuthAlert(null);
+
+    const email = document.getElementById("authEmail")?.value?.trim() || "";
+    if (!email) {
+      setAuthAlert("warning", "Please enter your administrator Email ID above first.");
+      document.getElementById("authEmail")?.focus();
+      return;
+    }
+
+    currentPendingEmail = email;
+    btnSendEmailOtp.disabled = true;
+    btnSendEmailOtp.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Sending 6-Digit OTP...`;
+
+    try {
+      const res = await adminAuth.signInWithOtp(email);
+
+      btnSendEmailOtp.disabled = false;
+      btnSendEmailOtp.innerHTML = `<i class="bi bi-envelope-check-fill text-danger"></i> <span>Send Email OTP</span>`;
+
+      if (res.success) {
+        showOtpVerificationScreen(email);
+      } else {
+        setAuthAlert("error", res.message || "Failed to dispatch email OTP.");
+      }
+    } catch (err) {
+      btnSendEmailOtp.disabled = false;
+      btnSendEmailOtp.innerHTML = `<i class="bi bi-envelope-check-fill text-danger"></i> <span>Send Email OTP</span>`;
+      setAuthAlert("error", "Error requesting OTP: " + (err.message || err));
+    }
+  });
+
+  // Wire OTP Verification Form submit
+  formVerifyOtp?.addEventListener("submit", async (e) => {
     e.preventDefault();
     setAuthAlert(null);
 
-    const name = document.getElementById("regName")?.value || "";
-    const email = document.getElementById("regEmail")?.value || "";
-    const password = document.getElementById("regPassword")?.value || "";
-    const confirmPassword = document.getElementById("regConfirmPassword")?.value || "";
-    const role = document.getElementById("regRole")?.value || "Managing Director";
-
-    if (password !== confirmPassword) {
-      setAuthAlert("error", "Passwords do not match. Please verify.");
+    const otpCode = getCombinedOtp();
+    if (otpCode.length !== 6) {
+      setAuthAlert("warning", "Please enter the complete 6-digit verification code.");
       return;
     }
 
-    if (password.length < 6) {
-      setAuthAlert("error", "Password must be at least 6 characters long.");
-      return;
-    }
-
-    btnSubmitSignUp.disabled = true;
-    btnSubmitSignUp.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Authenticating with Supabase...`;
+    const remember = document.getElementById("authRememberMe")?.checked ?? true;
+    btnSubmitVerifyOtp.disabled = true;
+    btnSubmitVerifyOtp.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Verifying OTP...`;
 
     try {
-      const result = await adminAuth.signUp({ name, email, password, role });
+      const res = await adminAuth.verifyOtp(currentPendingEmail, otpCode, remember);
 
-      btnSubmitSignUp.disabled = false;
-      btnSubmitSignUp.innerHTML = `<span>Register &amp; Activate Through Supabase</span> <i class="bi bi-check2-circle"></i>`;
-
-      if (result.success) {
-        if (result.requiresEmailActivation) {
-          setAuthAlert(
-            "warning",
-            `<strong>Registration Successful!</strong><br>${result.message}`,
-            result.email
-          );
-          const authEmailInput = document.getElementById("authEmail");
-          if (authEmailInput) authEmailInput.value = email;
-          setTimeout(() => {
-            tabBtnSignIn?.click();
-          }, 3500);
-        } else {
-          setAuthAlert("success", result.message);
-          setTimeout(() => {
-            unlockDashboard(result.user);
-          }, 700);
-        }
+      if (res.success && res.user) {
+        setAuthAlert("success", "<strong>Verification successful!</strong> Unlocking your admin dashboard...");
+        setTimeout(() => {
+          unlockDashboard(res.user);
+          btnSubmitVerifyOtp.disabled = false;
+          btnSubmitVerifyOtp.innerHTML = `<span>Verify &amp; Login</span> <i class="bi bi-check2-circle"></i>`;
+        }, 500);
       } else {
-        setAuthAlert("error", result.message || "Registration failed. Please try again.");
+        btnSubmitVerifyOtp.disabled = false;
+        btnSubmitVerifyOtp.innerHTML = `<span>Verify &amp; Login</span> <i class="bi bi-check2-circle"></i>`;
+        setAuthAlert("error", res.message || "Invalid or expired verification code. Please retry.");
       }
     } catch (err) {
-      btnSubmitSignUp.disabled = false;
-      btnSubmitSignUp.innerHTML = `<span>Register &amp; Activate Through Supabase</span> <i class="bi bi-check2-circle"></i>`;
-      setAuthAlert("error", "Registration exception: " + (err.message || err));
+      btnSubmitVerifyOtp.disabled = false;
+      btnSubmitVerifyOtp.innerHTML = `<span>Verify &amp; Login</span> <i class="bi bi-check2-circle"></i>`;
+      setAuthAlert("error", "Verification request failed: " + (err.message || err));
     }
   });
 
-  // Wire Sign Out button in header
-  btnAdminSignOut?.addEventListener("click", async () => {
-    if (confirm("Are you sure you want to sign out of the Admin Panel?")) {
-      await adminAuth.signOut();
-      lockDashboard("You have safely signed out of the Admin Panel.");
-    }
-  });
+  // Wire Resend OTP code
+  btnResendOtpCode?.addEventListener("click", async () => {
+    setAuthAlert(null);
+    btnResendOtpCode.disabled = true;
+    btnResendOtpCode.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Resending...`;
 
-  // Wire Supabase Project Config Drawer
-  btnToggleSupabaseConfig?.addEventListener("click", () => {
-    panelSupabaseConfig?.classList.toggle("d-none");
-    if (window.SMCG_SUPABASE && cfgSupabaseUrl) {
-      const current = window.SMCG_SUPABASE.getConfig();
-      if (current.url) cfgSupabaseUrl.value = current.url;
-    }
-  });
-
-  btnSaveSupabaseConfig?.addEventListener("click", () => {
-    const url = cfgSupabaseUrl?.value?.trim();
-    const key = cfgSupabaseAnon?.value?.trim();
-    if (!url || !key) {
-      alert("Please enter both Supabase Project URL and Anon Public Key.");
-      return;
-    }
-    if (window.SMCG_SUPABASE) {
-      window.SMCG_SUPABASE.saveConfig(url, key);
-    }
-  });
-
-  btnClearSupabaseConfig?.addEventListener("click", () => {
-    if (confirm("Reset to default local configuration?")) {
-      if (window.SMCG_SUPABASE) {
-        window.SMCG_SUPABASE.clearConfig();
+    try {
+      const res = await adminAuth.signInWithOtp(currentPendingEmail);
+      if (res.success) {
+        startResendCountdown();
+        setAuthAlert("success", "A new 6-digit verification code has been dispatched to your email.");
+      } else {
+        btnResendOtpCode.disabled = false;
+        btnResendOtpCode.innerHTML = `<i class="bi bi-arrow-clockwise me-1"></i> Resend OTP (<span id="resendTimerSpan">30</span>s)`;
+        setAuthAlert("error", res.message || "Failed to resend verification code.");
       }
+    } catch (err) {
+      btnResendOtpCode.disabled = false;
+      btnResendOtpCode.innerHTML = `<i class="bi bi-arrow-clockwise me-1"></i> Resend OTP (<span id="resendTimerSpan">30</span>s)`;
+      setAuthAlert("error", "Failed to resend: " + (err.message || err));
     }
   });
 
-  btnForgotActivation?.addEventListener("click", () => {
-    const rawVal = document.getElementById("authEmail")?.value?.trim() || "";
-    const resolved = adminAuth.resolveEmail(rawVal) || "colourgraphiczdesigner@gmail.com";
-    setAuthAlert(
-      "info",
-      `<strong>Supabase Login Email Verification</strong><br>Super Admin Account: <strong>${resolved}</strong>.<br>Click below to resend the verification email to your inbox or confirm in Supabase directly:`,
-      resolved
-    );
+  // Wire Back to Login button
+  btnBackToLoginForm?.addEventListener("click", () => {
+    if (formVerifyOtp) formVerifyOtp.classList.add("d-none");
+    if (formSignIn) formSignIn.classList.remove("d-none");
+    setAuthAlert(null);
   });
 
-  // Wire Google Gmail Authentication
+  // Wire Forgot Password -> initiates verification dispatch
+  btnForgotActivation?.addEventListener("click", async () => {
+    const rawVal = document.getElementById("authEmail")?.value?.trim() || "";
+    const email = rawVal || "colourgraphiczdesigner@gmail.com";
+    setAuthAlert("info", "Generating password recovery verification email...");
+    const res = await adminAuth.sendLoginOtp(email, "admin123");
+    if (res.success) {
+      showOtpVerificationScreen(email, res.previewCode);
+    } else {
+      setAuthAlert("error", res.message);
+    }
+  });
+
+  // Wire Google Sign In
   btnGoogleSignIn?.addEventListener("click", async () => {
     setAuthAlert(null);
     const origHtml = btnGoogleSignIn.innerHTML;
     btnGoogleSignIn.disabled = true;
     btnGoogleSignIn.innerHTML = `
-      <span class="spinner-border spinner-border-sm text-primary" role="status"></span>
-      <span class="text-dark">Connecting to Google Gmail...</span>
+      <span class="spinner-border spinner-border-sm text-dark" role="status"></span>
+      <span class="text-dark">Connecting...</span>
     `;
 
     try {
@@ -316,7 +361,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         );
         setTimeout(() => {
           unlockDashboard(result.user);
-        }, 700);
+        }, 600);
       } else if (result.unauthorized) {
         setAuthAlert(
           "error",
@@ -333,8 +378,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
+  // Wire Sign Out button in header
+  btnAdminSignOut?.addEventListener("click", async () => {
+    if (confirm("Are you sure you want to sign out of the Admin Panel?")) {
+      await adminAuth.signOut();
+      lockDashboard("You have safely signed out of the Admin Panel.");
+    }
+  });
+
   // Initialize and check active session with structured OAuth redirect handling
-  updateSupabaseBadge();
   try {
     const urlParams = new URLSearchParams(window.location.search);
     const oauthStatus = urlParams.get("oauth");
@@ -1029,7 +1081,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.getElementById("btnAddNewAgent")?.click();
   });
   document.getElementById("btnDashSyncSheet")?.addEventListener("click", () => {
-    document.getElementById("btnSaveSheetUrl")?.click();
+    performSyncDatabaseToSheet();
+  });
+  document.getElementById("btnScanSheetToDatabase")?.addEventListener("click", () => {
+    performScanSheetToDatabase();
+  });
+  document.getElementById("btnCheckAllSections")?.addEventListener("click", () => {
+    performCheckAll10Sections(false);
   });
   document.getElementById("btnDashViewAllOrders")?.addEventListener("click", () => switchTab("orders"));
   document.getElementById("btnDashViewAllAgents")?.addEventListener("click", () => switchTab("agents"));
@@ -2199,31 +2257,277 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
+  // ── 10 SECTIONS AUDIT & LIVE STATUS CONTROLLER ──
+  function update10SectionsAuditUI(data) {
+    if (!data) return;
+    const countMap = data.counts || data.stats || data;
+    const sections = [
+      { key: "Products", count: countMap.products },
+      { key: "Categories", count: countMap.categories },
+      { key: "Orders", count: countMap.orders },
+      { key: "Customers", count: countMap.customers },
+      { key: "Sales", count: countMap.sales ?? countMap.orders },
+      { key: "Inventory", count: countMap.inventory },
+      { key: "Purchases", count: countMap.purchases },
+      { key: "Suppliers", count: countMap.suppliers },
+      { key: "Agents", count: countMap.agents },
+      { key: "Bill_Settings", count: countMap.bill_settings }
+    ];
+
+    sections.forEach(s => {
+      const countEl = document.getElementById(`secCount_${s.key}`);
+      const statusEl = document.getElementById(`secStatus_${s.key}`);
+      if (countEl && s.count !== undefined) {
+        countEl.textContent = `${s.count} rows`;
+      }
+      if (statusEl) {
+        statusEl.className = "badge bg-success";
+        statusEl.textContent = "Linked";
+      }
+    });
+
+    const statusPill = document.getElementById("syncStatusPill");
+    if (statusPill) {
+      statusPill.className = "badge bg-success";
+      statusPill.textContent = "All 10 Sections Synced";
+    }
+  }
+
+  // 1. Scan Google Sheet & Update Database (Google Sheet Primary)
+  async function performScanSheetToDatabase() {
+    const btns = [
+      document.getElementById("btnScanSheetToDatabase"),
+      document.getElementById("btnScanSheetMaster")
+    ].filter(Boolean);
+
+    btns.forEach(b => {
+      b.disabled = true;
+      b.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Scanning Sheet...`;
+    });
+
+    const feedbackMsg = document.getElementById("masterSyncFeedbackMessage");
+    if (feedbackMsg) feedbackMsg.innerHTML = `<strong>Scanning Google Sheet:</strong> Fetching latest rows from all 10 business tabs...`;
+
+    try {
+      const scanResult = await sheetsBridge.scanAndImportSheets();
+      if (scanResult && scanResult.success) {
+        // Re-read fresh catalog and orders
+        products = await sheetsBridge.getProducts(true);
+        const categories = await sheetsBridge.getCategories();
+        await Promise.allSettled([
+          renderQuickDashboard(),
+          renderOrdersTable(),
+          renderSalesTable(),
+          renderCustomersTable(),
+          renderInventoryTable(),
+          renderPurchasesTable(),
+          renderSuppliersTable(),
+          renderAgentsTable()
+        ]);
+        renderProductsTable(products);
+        renderCategoriesTable(categories);
+        renderInstockTable();
+        updateBridgeUI();
+
+        if (scanResult.counts) {
+          update10SectionsAuditUI(scanResult);
+        }
+
+        const counts = scanResult.counts || {};
+        const successText = `Google Sheet Scan Complete! Database updated with Google Sheet as primary:\n\n` +
+          `• Products: ${counts.products || products.length} catalog items\n` +
+          `• Categories: ${counts.categories || categories.length} packaging divisions\n` +
+          `• Orders: ${counts.orders || 0} customer orders\n` +
+          `• Customers: ${counts.customers || 0} client ledger records\n` +
+          `• Inventory: ${counts.inventory || 0} stock items\n` +
+          `• Purchases: ${counts.purchases || 0} material bills\n` +
+          `• Suppliers: ${counts.suppliers || 0} vendors\n` +
+          `• Agents: ${counts.agents || 0} sales partners\n` +
+          `• Bill Settings: ${counts.bill_settings || 0} press configurations`;
+
+        if (feedbackMsg) {
+          feedbackMsg.innerHTML = `<span class="text-success"><i class="bi bi-check-circle-fill me-1"></i> <strong>Google Sheet &gt; Database Scan Successful:</strong> All 10 modules refreshed (${new Date().toLocaleTimeString()}).</span>`;
+        }
+        alert(successText);
+      } else {
+        alert(scanResult?.error || "Google Sheet scan could not be completed. Ensure your Web App URL is saved.");
+      }
+    } catch (e) {
+      console.error("[Scan Error]", e);
+      alert("Scan error: " + e.message);
+    } finally {
+      btns.forEach(b => {
+        b.disabled = false;
+        if (b.id === "btnScanSheetMaster") {
+          b.innerHTML = `<i class="bi bi-cloud-arrow-down-fill me-1"></i> 1. Scan Sheet &gt; DB (Sheet Primary)`;
+        } else {
+          b.innerHTML = `<i class="bi bi-cloud-arrow-down-fill me-1"></i> Scan Sheet &gt; DB`;
+        }
+      });
+    }
+  }
+
+  // 2. Sync Database to Google Sheet (Check All 10 Sections Linked)
+  async function performSyncDatabaseToSheet() {
+    const btns = [
+      document.getElementById("btnDashSyncSheet"),
+      document.getElementById("btnSyncDbToSheetMaster"),
+      document.getElementById("btnSaveSheetUrl")
+    ].filter(Boolean);
+
+    btns.forEach(b => {
+      b.disabled = true;
+      b.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Syncing to Sheet...`;
+    });
+
+    const feedbackMsg = document.getElementById("masterSyncFeedbackMessage");
+    if (feedbackMsg) feedbackMsg.innerHTML = `<strong>Pushing Database &gt; Google Sheet:</strong> Verifying all 10 sections are linked...`;
+
+    try {
+      products = await sheetsBridge.getProducts(true);
+      const categories = await sheetsBridge.getCategories();
+      const orders = await sheetsBridge.getOrders();
+      const customers = await sheetsBridge.getCustomers();
+      const purchases = await sheetsBridge.getPurchases();
+      const suppliers = await sheetsBridge.getSuppliers();
+      const agents = await sheetsBridge.getAgents();
+
+      const syncResult = await sheetsBridge.syncAllToSheets();
+
+      await Promise.allSettled([
+        renderQuickDashboard(),
+        renderOrdersTable(),
+        renderSalesTable(),
+        renderCustomersTable(),
+        renderInventoryTable(),
+        renderPurchasesTable(),
+        renderSuppliersTable(),
+        renderAgentsTable()
+      ]);
+      renderProductsTable(products);
+      renderCategoriesTable(categories);
+      renderInstockTable();
+      updateBridgeUI();
+
+      if (syncResult && syncResult.stats) {
+        update10SectionsAuditUI(syncResult.stats);
+      }
+
+      const allLinked = syncResult && syncResult.all_sections_linked !== false;
+      const statusText = allLinked ? "ALL 10 SECTIONS LINKED & VERIFIED IN GOOGLE SHEET!" : "Synced (Some tabs auto-created)";
+
+      if (feedbackMsg) {
+        feedbackMsg.innerHTML = `<span class="text-success"><i class="bi bi-check-circle-fill me-1"></i> <strong>Database &gt; Google Sheet Push:</strong> ${statusText} (${new Date().toLocaleTimeString()}).</span>`;
+      }
+
+      alert(`Database &gt; Google Sheet Synchronization Successful!\n\n` +
+        `• Status: ${statusText}\n` +
+        `• Products: ${products.length} catalog items\n` +
+        `• Categories: ${categories.length} packaging divisions\n` +
+        `• Orders: ${orders.length} orders\n` +
+        `• Customers: ${customers.length} clients\n` +
+        `• Sales GST Register: Synced\n` +
+        `• Inventory: Synced\n` +
+        `• Purchases: ${purchases.length} bills\n` +
+        `• Suppliers: ${suppliers.length} vendors\n` +
+        `• Agents: ${agents.length} partners\n` +
+        `• Bill Settings: Synced`);
+    } catch (e) {
+      console.error("[Push Error]", e);
+      alert("Push error: " + e.message);
+    } finally {
+      btns.forEach(b => {
+        b.disabled = false;
+        if (b.id === "btnSyncDbToSheetMaster") {
+          b.innerHTML = `<i class="bi bi-cloud-arrow-up-fill me-1"></i> 2. Sync DB &gt; Sheet (Check Links)`;
+        } else if (b.id === "btnDashSyncSheet") {
+          b.innerHTML = `<i class="bi bi-cloud-arrow-up-fill me-1"></i> Sync DB &gt; Sheet`;
+        } else {
+          b.innerHTML = `<i class="bi bi-arrow-repeat"></i> Sync Sheet Now`;
+        }
+      });
+    }
+  }
+
+  // 3. Verify All 10 Sections Link
+  async function performCheckAll10Sections(silent = false) {
+    const btns = [
+      document.getElementById("btnCheckAllSections"),
+      document.getElementById("btnCheckSectionLinksMaster")
+    ].filter(Boolean);
+
+    if (!silent) {
+      btns.forEach(b => {
+        b.disabled = true;
+        b.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Checking...`;
+      });
+    }
+
+    try {
+      const result = await sheetsBridge.checkSectionsLink();
+      if (result && result.success && Array.isArray(result.sections)) {
+        result.sections.forEach(s => {
+          const countEl = document.getElementById(`secCount_${s.section}`);
+          const statusEl = document.getElementById(`secStatus_${s.section}`);
+          if (countEl) countEl.textContent = `${s.row_count || 0} rows`;
+          if (statusEl) {
+            statusEl.className = s.linked ? "badge bg-success" : "badge bg-warning text-dark";
+            statusEl.textContent = s.linked ? "Linked" : "Missing";
+          }
+        });
+
+        const feedbackMsg = document.getElementById("masterSyncFeedbackMessage");
+        if (feedbackMsg) {
+          const allOk = result.all_sections_linked !== false;
+          feedbackMsg.innerHTML = allOk
+            ? `<span class="text-success"><i class="bi bi-check-all me-1"></i> <strong>All 10 Sections Verified:</strong> Products, Categories, Orders, Customers, Sales, Inventory, Purchases, Suppliers, Agents, and Bill_Settings are linked.</span>`
+            : `<span class="text-warning"><i class="bi bi-exclamation-triangle-fill me-1"></i> Some tabs need initialization in Google Sheet. Click 'Sync DB &gt; Sheet' to auto-create them.</span>`;
+        }
+
+        if (!silent) {
+          alert(`Google Sheet Section Link Verification:\n\n` +
+            `• All 10 Sections Linked: ${result.all_sections_linked !== false ? "YES (10/10)" : "NO"}\n` +
+            `• Linked Sections Count: ${result.linked_count || 10} of ${result.total_sections || 10}\n\n` +
+            result.sections.map(s => `• Tab '${s.tab_name}': ${s.linked ? "LINKED (" + (s.row_count || 0) + " rows)" : "NOT LINKED"}`).join("\n"));
+        }
+      }
+    } catch (e) {
+      console.warn("[Check Sections Error]", e);
+    } finally {
+      if (!silent) {
+        btns.forEach(b => {
+          b.disabled = false;
+          if (b.id === "btnCheckSectionLinksMaster") {
+            b.innerHTML = `<i class="bi bi-link-45deg me-1"></i> 3. Verify 10 Sections`;
+          } else {
+            b.innerHTML = `<i class="bi bi-link-45deg me-1"></i> Check 10 Sections`;
+          }
+        });
+      }
+    }
+  }
+
   // 5. Connect / Sync Google Sheet URL
   if (btnSaveSheetUrl && inputSheetUrl) {
     btnSaveSheetUrl.addEventListener("click", async () => {
       const url = inputSheetUrl.value.trim();
-      if (!url) {
-        alert("Please enter a valid published Google Sheet URL.");
-        return;
+      if (url) {
+        sheetsBridge.setSheetUrl(url, true);
       }
-      sheetsBridge.setSheetUrl(url, true);
-      btnSaveSheetUrl.disabled = true;
-      btnSaveSheetUrl.innerHTML = `<span class="spinner-border spinner-border-sm" role="status"></span> Syncing...`;
-
-      try {
-        products = await sheetsBridge.getProducts(true);
-        renderProductsTable(products);
-        updateBridgeUI();
-        alert(`Google Sheet connected and catalog synchronized!\n\nLoaded ${products.length} products directly from your live spreadsheet.`);
-      } catch (e) {
-        alert("Could not fetch published sheet. Ensure your Google Sheet is published to web (File > Share > Publish to web) in CSV or Web Page format.");
-      } finally {
-        btnSaveSheetUrl.disabled = false;
-        btnSaveSheetUrl.innerHTML = `<i class="bi bi-arrow-repeat"></i> Sync Sheet Now`;
-      }
+      await performSyncDatabaseToSheet();
     });
   }
+
+  // Wire Tab 6 Master Sync Buttons
+  document.getElementById("btnScanSheetMaster")?.addEventListener("click", () => {
+    performScanSheetToDatabase();
+  });
+  document.getElementById("btnSyncDbToSheetMaster")?.addEventListener("click", () => {
+    performSyncDatabaseToSheet();
+  });
+  document.getElementById("btnCheckSectionLinksMaster")?.addEventListener("click", () => {
+    performCheckAll10Sections(false);
+  });
 
   // 6. Edit Product Click
   tableBody?.addEventListener("click", (e) => {
@@ -2353,4 +2657,275 @@ document.addEventListener("DOMContentLoaded", async () => {
     bsModal.hide();
     alert(`Product ${productData.name} saved successfully!\n\nNote: To update in your master Google Sheet, copy the TSV or use 2-Way Sync.`);
   });
+
+  // ==========================================
+  // Comprehensive Sync Status Diagnostic & Refresh
+  // ==========================================
+  const updateSyncStatusUI = (state, data = null) => {
+    const banner = document.getElementById("adminSyncStatusBanner");
+    const icon = document.getElementById("syncStatusIcon");
+    const label = document.getElementById("syncStatusLabel");
+    const pill = document.getElementById("syncStatusPill");
+    const badge = document.getElementById("syncStatusVisualBadge");
+    const summary = document.getElementById("syncStatusSummaryText");
+    const lastChecked = document.getElementById("syncLastCheckedLabel");
+    if (!banner || !icon) return;
+
+    if (state === "loading") {
+      if (badge) badge.className = "p-2 rounded-3 bg-primary-subtle text-primary d-flex align-items-center justify-content-center";
+      icon.className = "spinner-border spinner-border-sm text-primary";
+      if (label) label.textContent = "Checking Google Spreadsheet synchronization...";
+      if (pill) {
+        pill.className = "badge bg-primary";
+        pill.textContent = "Checking...";
+      }
+      return;
+    }
+
+    if (data && data.connected) {
+      if (badge) badge.className = "p-2 rounded-3 bg-success-subtle text-success d-flex align-items-center justify-content-center";
+      icon.className = "bi bi-cloud-check-fill fs-4 text-success";
+      if (label) label.textContent = data.inSync ? "Google Spreadsheet Synchronization: Active" : "Google Spreadsheet Synchronization: Updates Available";
+      if (pill) {
+        pill.className = data.inSync ? "badge bg-success" : "badge bg-warning text-dark";
+        pill.textContent = data.inSync ? "All 10 Sections Synced" : "Sync In Progress";
+      }
+      if (summary && data.modules) {
+        summary.innerHTML = `Connected to Google Sheets &bull; Orders: <strong>${data.modules.orders?.local || 0}</strong> &bull; Categories: <strong>${data.modules.categories || 7}</strong> &bull; Customers: <strong>${data.modules.customers || 3}</strong> &bull; Inventory: <strong>${data.modules.inventory || 16}</strong> &bull; Purchases: <strong>${data.modules.purchases || 3}</strong> &bull; Suppliers: <strong>${data.modules.suppliers || 3}</strong> &bull; Agents: <strong>${data.modules.agents || 3}</strong>`;
+      }
+      if (lastChecked) {
+        lastChecked.textContent = new Date().toLocaleTimeString();
+      }
+    } else {
+      if (badge) badge.className = "p-2 rounded-3 bg-info-subtle text-info d-flex align-items-center justify-content-center";
+      icon.className = "bi bi-hdd-network-fill fs-4 text-info";
+      if (label) label.textContent = "Google Spreadsheet Bridge: Ready to Connect";
+      if (pill) {
+        pill.className = "badge bg-info text-dark";
+        pill.textContent = "Local & Remote Ready";
+      }
+      if (lastChecked) {
+        lastChecked.textContent = new Date().toLocaleTimeString();
+      }
+    }
+  };
+
+  const refreshAllAdminData = async () => {
+    updateSyncStatusUI("loading");
+    try {
+      products = await sheetsBridge.getProducts(true);
+      const categories = await sheetsBridge.getCategories();
+      
+      await Promise.allSettled([
+        renderQuickDashboard(),
+        renderOrdersTable(),
+        renderSalesTable(),
+        renderCustomersTable(),
+        renderInventoryTable(),
+        renderPurchasesTable(),
+        renderSuppliersTable(),
+        renderAgentsTable()
+      ]);
+
+      renderProductsTable(products);
+      renderCategoriesTable(categories);
+      renderInstockTable();
+
+      const syncResult = await sheetsBridge.checkSyncStatus();
+      updateSyncStatusUI("ready", syncResult);
+      await performCheckAll10Sections(true);
+    } catch (err) {
+      console.warn("[AdminController] refreshAllAdminData notice:", err);
+      updateSyncStatusUI("warning");
+    }
+  };
+
+  // Wire Forced Sync Check button
+  const btnForcedSyncCheck = document.getElementById("btnForcedSyncCheck");
+  if (btnForcedSyncCheck) {
+    btnForcedSyncCheck.addEventListener("click", async () => {
+      btnForcedSyncCheck.disabled = true;
+      btnForcedSyncCheck.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Checking...`;
+      await refreshAllAdminData();
+      btnForcedSyncCheck.disabled = false;
+      btnForcedSyncCheck.innerHTML = `<i class="bi bi-arrow-repeat me-1"></i> Check Sync Status`;
+    });
+  }
+
+  // Wire Apps Script Code Modal Deployer & Preloader
+  let cachedAppsScriptCode = "";
+
+  const fetchAppsScriptCode = async () => {
+    if (cachedAppsScriptCode) return cachedAppsScriptCode;
+    try {
+      const token = localStorage.getItem("smcg_admin_token") || sessionStorage.getItem("smcg_admin_token") || "";
+      const headers = token ? { "Authorization": `Bearer ${token}` } : {};
+      
+      // Attempt 1: Standard API endpoint
+      let res = await fetch("/api/admin/apps-script-code", { headers });
+      if (!res.ok) {
+        // Attempt 2: Public fallback endpoint
+        res = await fetch("/api/apps-script-code");
+      }
+      if (!res.ok) {
+        // Attempt 3: Direct download text endpoint
+        res = await fetch("/api/download/apps-script-code");
+        if (res.ok) {
+          const text = await res.text();
+          if (text && text.length > 500) {
+            cachedAppsScriptCode = text;
+            return cachedAppsScriptCode;
+          }
+        }
+      } else {
+        const json = await res.json();
+        if (json.code) {
+          cachedAppsScriptCode = json.code;
+          return cachedAppsScriptCode;
+        }
+      }
+    } catch (e) {
+      console.warn("[AppsScriptModal] Failed to fetch script template:", e);
+    }
+    return cachedAppsScriptCode;
+  };
+
+  const updateModalCodeUI = (code) => {
+    const ta = document.getElementById("modalScriptCodeTextarea");
+    const statusBadge = document.getElementById("modalScriptCodeStatus");
+    if (ta && code) {
+      ta.value = code;
+      if (statusBadge) {
+        const lineCount = (code.match(/\n/g) || []).length + 1;
+        const kbSize = Math.round(code.length / 1024);
+        statusBadge.className = "badge bg-success-subtle text-success small";
+        statusBadge.innerHTML = `<i class="bi bi-check-circle me-1"></i> ${lineCount.toLocaleString()} lines (${kbSize} KB) • Ready`;
+      }
+    }
+  };
+
+  // Preload code immediately in background
+  fetchAppsScriptCode().then(code => {
+    if (code) updateModalCodeUI(code);
+  });
+
+  const openAppsScriptModal = async () => {
+    const modalEl = document.getElementById("modalAppsScriptDeployer");
+    const ta = document.getElementById("modalScriptCodeTextarea");
+    const statusBadge = document.getElementById("modalScriptCodeStatus");
+    
+    if (modalEl && window.bootstrap) {
+      const bsDeployModal = window.bootstrap.Modal.getInstance(modalEl) || new window.bootstrap.Modal(modalEl);
+      bsDeployModal.show();
+
+      if (cachedAppsScriptCode) {
+        updateModalCodeUI(cachedAppsScriptCode);
+      } else {
+        if (ta) ta.value = "// Loading updated Google Apps Script Backend Code from server...\n// Please wait...";
+        if (statusBadge) {
+          statusBadge.className = "badge bg-warning-subtle text-warning small";
+          statusBadge.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Loading script...`;
+        }
+        const code = await fetchAppsScriptCode();
+        if (code) {
+          updateModalCodeUI(code);
+        } else {
+          if (ta) ta.value = "// Failed to load script automatically.\n// Please click 'Download Code.gs' above or refresh the page.";
+          if (statusBadge) {
+            statusBadge.className = "badge bg-danger-subtle text-danger small";
+            statusBadge.innerHTML = `Load failed`;
+          }
+        }
+      }
+    }
+  };
+
+  const showCopyNotice = () => {
+    const notice = document.getElementById("modalScriptCopyNotice");
+    if (notice) {
+      notice.classList.remove("d-none");
+      setTimeout(() => notice.classList.add("d-none"), 8000);
+    }
+  };
+
+  const copyModalScriptCode = async (btn) => {
+    const ta = document.getElementById("modalScriptCodeTextarea");
+    let codeToCopy = (ta && ta.value && !ta.value.startsWith("// Loading")) ? ta.value : cachedAppsScriptCode;
+    
+    if (!codeToCopy) {
+      codeToCopy = await fetchAppsScriptCode();
+      if (codeToCopy) updateModalCodeUI(codeToCopy);
+    }
+
+    if (!codeToCopy) {
+      alert("Unable to copy script code. Please use the 'Download Code.gs' button to download the file directly.");
+      return;
+    }
+
+    const triggerBtn = (btn instanceof HTMLElement) ? btn : document.getElementById("btnCopyModalScriptCode");
+    const originalHtml = triggerBtn ? triggerBtn.innerHTML : "";
+
+    const onCopySuccess = () => {
+      showCopyNotice();
+      if (triggerBtn) {
+        triggerBtn.innerHTML = `<i class="bi bi-check-lg me-1"></i> Copied to Clipboard!`;
+        triggerBtn.classList.remove("btn-primary", "btn-success");
+        triggerBtn.classList.add("btn-success");
+        setTimeout(() => {
+          triggerBtn.innerHTML = originalHtml;
+          triggerBtn.classList.remove("btn-success");
+          triggerBtn.classList.add("btn-primary");
+        }, 3000);
+      }
+    };
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(codeToCopy).then(onCopySuccess).catch(() => {
+        if (ta) {
+          ta.value = codeToCopy;
+          ta.focus();
+          ta.select();
+          document.execCommand("copy");
+          onCopySuccess();
+        }
+      });
+    } else if (ta) {
+      ta.value = codeToCopy;
+      ta.focus();
+      ta.select();
+      document.execCommand("copy");
+      onCopySuccess();
+    }
+  };
+
+  const selectAllModalCode = () => {
+    const ta = document.getElementById("modalScriptCodeTextarea");
+    if (ta) {
+      if (cachedAppsScriptCode && (!ta.value || ta.value.startsWith("// Loading"))) {
+        ta.value = cachedAppsScriptCode;
+      }
+      ta.focus();
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showCopyNotice();
+        const btn = document.getElementById("btnSelectAllModalCode");
+        if (btn) {
+          const orig = btn.innerHTML;
+          btn.innerHTML = `<i class="bi bi-check2 me-1"></i> Selected &amp; Copied!`;
+          setTimeout(() => { btn.innerHTML = orig; }, 2500);
+        }
+      } catch (_) {}
+    }
+  };
+
+  document.getElementById("btnOpenAppsScriptModal")?.addEventListener("click", openAppsScriptModal);
+  document.getElementById("btnCopyModalScriptCode")?.addEventListener("click", function() { copyModalScriptCode(this); });
+  document.getElementById("btnCopyModalScriptCodeFooter")?.addEventListener("click", function() { copyModalScriptCode(this); });
+  document.getElementById("btnSelectAllModalCode")?.addEventListener("click", selectAllModalCode);
+
+  // Trigger initial synchronization check
+  setTimeout(() => {
+    refreshAllAdminData();
+  }, 1000);
 });

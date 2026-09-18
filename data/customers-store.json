@@ -1,0 +1,38 @@
+[
+  {
+    "customer_id": "C00001",
+    "name": "Yogeswaran S",
+    "phone": "8778483441",
+    "email": "colourgraphiczdesigner@gmail.com",
+    "city": "Sivakasi",
+    "state": "Tamil Nadu",
+    "address": "381/E Amman Match Back Side TTL, Sivakasi",
+    "orders_count": 3,
+    "total_spent": 14500,
+    "last_order_date": "2026-03-28"
+  },
+  {
+    "customer_id": "C00002",
+    "name": "Sri Mahavishnu Traders",
+    "phone": "9443122890",
+    "email": "srimahavishnutraders56@gmail.com",
+    "city": "Sivakasi",
+    "state": "Tamil Nadu",
+    "address": "1073/3 P.K.N. Road, Sivakasi",
+    "orders_count": 5,
+    "total_spent": 28900,
+    "last_order_date": "2026-03-29"
+  },
+  {
+    "customer_id": "C00003",
+    "name": "Standard Print Tech & Co",
+    "phone": "9842155678",
+    "email": "contact@standardprinttech.com",
+    "city": "Madurai",
+    "state": "Tamil Nadu",
+    "address": "45 Goods Shed Street, Madurai",
+    "orders_count": 2,
+    "total_spent": 9200,
+    "last_order_date": "2026-03-27"
+  }
+]

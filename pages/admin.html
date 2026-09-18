@@ -142,14 +142,265 @@
     }
     .admin-auth-card {
       width: 100%;
-      max-width: 480px;
-      background: var(--surface, #ffffff);
-      color: var(--ink, #1b1c1f);
-      border: 1px solid var(--line, rgba(0, 0, 0, 0.12));
-      border-radius: 24px;
-      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.45);
+      max-width: 980px;
+      background: #ffffff;
+      color: #1b1c1f;
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      border-radius: 28px;
+      box-shadow: 0 30px 70px -15px rgba(0, 0, 0, 0.35);
       overflow: hidden;
+      padding: 16px;
       animation: authCardPop 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .auth-split-container {
+      display: flex;
+      flex-direction: row;
+      gap: 16px;
+      min-height: 570px;
+    }
+    /* Left Visual Hero Card (Theme Styled - NOT Blue!) */
+    .auth-hero-banner {
+      flex: 1 1 45%;
+      border-radius: 22px;
+      background: linear-gradient(155deg, #1b1c1f 0%, #2a1b18 42%, #ff5426 100%);
+      color: #ffffff;
+      padding: 42px 34px 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+      box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.25);
+    }
+    .auth-hero-banner::before {
+      content: "";
+      position: absolute;
+      top: -25%;
+      right: -25%;
+      width: 320px;
+      height: 320px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 84, 38, 0.35) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .auth-hero-banner::after {
+      content: "";
+      position: absolute;
+      bottom: -20%;
+      left: -20%;
+      width: 260px;
+      height: 260px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(160, 237, 50, 0.18) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .auth-hero-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: clamp(1.8rem, 2.4vw, 2.3rem);
+      line-height: 1.15;
+      color: #ffffff;
+      margin: 0 0 14px 0;
+      letter-spacing: -0.02em;
+    }
+    .auth-hero-sub {
+      font-family: 'Manrope', sans-serif;
+      font-size: 0.92rem;
+      line-height: 1.5;
+      color: rgba(255, 255, 255, 0.82);
+      margin: 0;
+      max-width: 330px;
+    }
+    .auth-hero-illustration {
+      position: relative;
+      z-index: 2;
+      margin-top: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    /* Right Form Card */
+    .auth-form-panel {
+      flex: 1 1 55%;
+      padding: 24px 36px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .auth-form-inner {
+      max-width: 390px;
+      margin: 0 auto;
+      width: 100%;
+    }
+    .auth-brand-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .auth-brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: rgba(255, 84, 38, 0.12);
+      color: #ff5426;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.25rem;
+    }
+    .auth-brand-name {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 1.15rem;
+      color: #1b1c1f;
+    }
+    .auth-welcome-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 1.75rem;
+      color: #1b1c1f;
+      margin: 0 0 4px 0;
+      letter-spacing: -0.02em;
+    }
+    .auth-welcome-sub {
+      font-size: 0.92rem;
+      color: #6b7280;
+      margin: 0 0 20px 0;
+    }
+    /* Input Styling matching layout */
+    .auth-input-group {
+      margin-bottom: 16px;
+    }
+    .auth-input-box {
+      background: #f3f4f6;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-size: 0.95rem;
+      color: #1b1c1f;
+      width: 100%;
+      height: 48px;
+      outline: none;
+      transition: all 0.2s ease;
+    }
+    .auth-input-box:focus {
+      background: #ffffff;
+      border-color: #ff5426;
+      box-shadow: 0 0 0 3px rgba(255, 84, 38, 0.15);
+    }
+    .auth-input-with-icon {
+      position: relative;
+    }
+    .auth-input-icon-btn {
+      position: absolute;
+      right: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      color: #6b7280;
+      cursor: pointer;
+      padding: 0;
+      font-size: 1.1rem;
+    }
+    .auth-input-icon-btn:hover {
+      color: #1b1c1f;
+    }
+    /* Brand Theme Login Button (Coral Theme - NOT Blue!) */
+    .btn-login-theme {
+      background: #ff5426 !important;
+      color: #ffffff !important;
+      font-weight: 700 !important;
+      font-size: 1rem !important;
+      border: none !important;
+      border-radius: 12px !important;
+      height: 48px !important;
+      width: 100% !important;
+      box-shadow: 0 8px 20px rgba(255, 84, 38, 0.3) !important;
+      transition: all 0.2s ease !important;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .btn-login-theme:hover {
+      background: #ea4518 !important;
+      transform: translateY(-1px);
+      box-shadow: 0 10px 24px rgba(255, 84, 38, 0.4) !important;
+      color: #ffffff !important;
+    }
+    .btn-login-theme:active {
+      transform: translateY(0);
+    }
+    /* Social login button */
+    .btn-auth-social {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      height: 44px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #374151;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+      width: 100%;
+      cursor: pointer;
+    }
+    .btn-auth-social:hover {
+      background: #f9fafb;
+      border-color: #d1d5db;
+      color: #111827;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    }
+    /* OTP 6-box input */
+    .otp-digit-grid {
+      display: flex;
+      gap: 8px;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+    .otp-digit-cell {
+      width: 48px;
+      height: 52px;
+      text-align: center;
+      font-size: 1.4rem;
+      font-weight: 700;
+      background: #f3f4f6;
+      border: 1.5px solid #e5e7eb;
+      border-radius: 12px;
+      outline: none;
+      transition: all 0.2s ease;
+      font-family: monospace;
+      color: #1b1c1f;
+    }
+    .otp-digit-cell:focus {
+      background: #ffffff;
+      border-color: #ff5426;
+      box-shadow: 0 0 0 3px rgba(255, 84, 38, 0.15);
+    }
+    @media (max-width: 820px) {
+      .auth-split-container {
+        flex-direction: column;
+      }
+      .auth-hero-banner {
+        padding: 28px 24px;
+      }
+      .auth-hero-illustration {
+        display: none;
+      }
+      .auth-form-panel {
+        padding: 16px 8px;
+      }
+      .admin-auth-card {
+        padding: 14px;
+        border-radius: 20px;
+      }
     }
     @keyframes authCardPop {
       from {
@@ -317,7 +568,7 @@
           </div>
           <div class="d-flex flex-wrap align-items-center gap-2">
             <button type="button" class="btn btn-sm btn-primary" id="btnDashAddProduct">
-              <i class="bi bi-plus-circle me-1"></i> Add Product (3 Varieties)
+              <i class="bi bi-plus-circle me-1"></i> Add Product
             </button>
             <button type="button" class="btn btn-sm btn-outline-dark" id="btnDashAddPurchase">
               <i class="bi bi-cart-plus me-1"></i> Inward Purchase
@@ -328,9 +579,44 @@
             <button type="button" class="btn btn-sm btn-outline-info text-dark" id="btnDashAddAgent">
               <i class="bi bi-ticket-perforated me-1"></i> Add Agent &amp; Coupon
             </button>
-            <button type="button" class="btn btn-sm btn-success" id="btnDashSyncSheet">
-              <i class="bi bi-arrow-repeat me-1"></i> Sync Sheets Now
+            <button type="button" class="btn btn-sm btn-warning text-dark fw-bold" id="btnScanSheetToDatabase" title="Scan Google Sheet and update local database (Google Sheet is Primary)">
+              <i class="bi bi-cloud-arrow-down-fill me-1"></i> Scan Sheet &gt; DB
             </button>
+            <button type="button" class="btn btn-sm btn-success fw-bold" id="btnDashSyncSheet" title="Sync database to Google Sheet and check all 10 section links">
+              <i class="bi bi-cloud-arrow-up-fill me-1"></i> Sync DB &gt; Sheet
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-primary" id="btnCheckAllSections" title="Verify all 10 business sections are linked in Google Sheet">
+              <i class="bi bi-link-45deg me-1"></i> Check 10 Sections
+            </button>
+          </div>
+        </div>
+
+        <!-- Visual Sync Status Diagnostic Banner -->
+        <div class="p-3 mb-4 rounded-4 bg-white shadow-sm border" id="adminSyncStatusBanner">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div class="d-flex align-items-center gap-3">
+              <div id="syncStatusVisualBadge" class="p-2 rounded-3 bg-success-subtle text-success d-flex align-items-center justify-content-center" style="width: 44px; height: 44px;">
+                <i class="bi bi-cloud-check-fill fs-4" id="syncStatusIcon"></i>
+              </div>
+              <div>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                  <h6 class="fw-bold mb-0 text-dark" id="syncStatusLabel">Google Spreadsheet Synchronization: Active</h6>
+                  <span class="badge bg-success" id="syncStatusPill">All 10 Sections Synced</span>
+                  <span class="badge bg-light text-secondary border extra-small" id="syncLastCheckedLabel">Just Now</span>
+                </div>
+                <div class="small text-muted mt-1" id="syncStatusSummaryText">
+                  All 10 business modules (Products, Categories, Orders, Customers, Sales, Inventory, Purchases, Suppliers, Agents, Bill Settings) are connected to Google Sheets.
+                </div>
+              </div>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <button type="button" class="btn btn-sm btn-outline-primary" id="btnForcedSyncCheck">
+                <i class="bi bi-arrow-repeat me-1"></i> Check Sync Status
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-dark" id="btnOpenAppsScriptModal">
+                <i class="bi bi-code-square me-1"></i> Copy Apps Script Code
+              </button>
+            </div>
           </div>
         </div>
 
@@ -911,6 +1197,139 @@
                 <div class="small text-muted pt-2 border-top" id="writeFeedbackText">
                   Write gateway ready. Click <strong>Test Send</strong> to verify a row appears in your Google Sheet and PDF in Drive.
                 </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Master 2-Way Synchronization & 10 Section Link Audit Panel -->
+          <div class="card border rounded-4 shadow-sm mb-4 overflow-hidden">
+            <div class="card-header bg-white border-bottom p-3">
+              <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div>
+                  <h6 class="fw-bold mb-0 text-dark">
+                    <i class="bi bi-arrow-left-right text-primary me-2"></i>Google Sheet &lt;&ndash;&gt; Database 2-Way Master Sync &amp; Link Verification
+                  </h6>
+                  <div class="small text-muted">
+                    Strict synchronization between Sivakasi store database and Google Sheets with live tab verification.
+                  </div>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                  <button type="button" class="btn btn-sm btn-warning text-dark fw-bold" id="btnScanSheetMaster">
+                    <i class="bi bi-cloud-arrow-down-fill me-1"></i> 1. Scan Sheet &gt; DB (Sheet Primary)
+                  </button>
+                  <button type="button" class="btn btn-sm btn-success fw-bold" id="btnSyncDbToSheetMaster">
+                    <i class="bi bi-cloud-arrow-up-fill me-1"></i> 2. Sync DB &gt; Sheet (Check Links)
+                  </button>
+                  <button type="button" class="btn btn-sm btn-outline-primary" id="btnCheckSectionLinksMaster">
+                    <i class="bi bi-link-45deg me-1"></i> 3. Verify 10 Sections
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div class="card-body p-3 bg-light">
+              <div class="p-2 mb-3 bg-white rounded-3 border small" id="masterSyncFeedbackBanner">
+                <i class="bi bi-info-circle text-primary me-1"></i>
+                <span id="masterSyncFeedbackMessage">
+                  <strong>Sync Architecture:</strong> When a client places an order, Google Sheet is immediately updated. You can also scan Google Sheet to make it the primary source, or push database changes while verifying all 10 business section tabs are linked.
+                </span>
+              </div>
+
+              <!-- 10 Core Business Sections Verification Table -->
+              <div class="table-responsive">
+                <table class="table table-sm table-bordered bg-white small mb-0 align-middle">
+                  <thead class="table-light">
+                    <tr>
+                      <th style="width: 50px;" class="text-center">#</th>
+                      <th>Business Module</th>
+                      <th>Google Sheet Tab</th>
+                      <th class="text-center">Link Status</th>
+                      <th class="text-center">Synced Records</th>
+                      <th>Primary Direction</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tableBody10SectionsAudit">
+                    <tr>
+                      <td class="text-center fw-bold">1</td>
+                      <td><strong>Products Catalog</strong> <span class="text-muted d-block extra-small">Catalog, prices, paper GSM &amp; specs</span></td>
+                      <td><code>Products</code></td>
+                      <td class="text-center"><span class="badge bg-success" id="secStatus_Products">Linked</span></td>
+                      <td class="text-center fw-bold" id="secCount_Products">--</td>
+                      <td><span class="badge bg-light text-dark border">Sheet &harr; Database</span></td>
+                    </tr>
+                    <tr>
+                      <td class="text-center fw-bold">2</td>
+                      <td><strong>Divisions &amp; Categories</strong> <span class="text-muted d-block extra-small">7 packaging &amp; print departments</span></td>
+                      <td><code>Categories</code></td>
+                      <td class="text-center"><span class="badge bg-success" id="secStatus_Categories">Linked</span></td>
+                      <td class="text-center fw-bold" id="secCount_Categories">--</td>
+                      <td><span class="badge bg-light text-dark border">Sheet &harr; Database</span></td>
+                    </tr>
+                    <tr>
+                      <td class="text-center fw-bold">3</td>
+                      <td><strong>Customer Orders</strong> <span class="text-muted d-block extra-small">Live store orders &amp; Drive bills</span></td>
+                      <td><code>Orders</code></td>
+                      <td class="text-center"><span class="badge bg-success" id="secStatus_Orders">Linked</span></td>
+                      <td class="text-center fw-bold" id="secCount_Orders">--</td>
+                      <td><span class="badge bg-primary">Instant Store &rarr; Sheet</span></td>
+                    </tr>
+                    <tr>
+                      <td class="text-center fw-bold">4</td>
+                      <td><strong>Customers Ledger</strong> <span class="text-muted d-block extra-small">Client contacts, address &amp; spent total</span></td>
+                      <td><code>Customers</code></td>
+                      <td class="text-center"><span class="badge bg-success" id="secStatus_Customers">Linked</span></td>
+                      <td class="text-center fw-bold" id="secCount_Customers">--</td>
+                      <td><span class="badge bg-light text-dark border">Sheet &harr; Database</span></td>
+                    </tr>
+                    <tr>
+                      <td class="text-center fw-bold">5</td>
+                      <td><strong>GST Sales Register</strong> <span class="text-muted d-block extra-small">Taxable value, CGST, SGST, IGST breakdown</span></td>
+                      <td><code>Sales</code></td>
+                      <td class="text-center"><span class="badge bg-success" id="secStatus_Sales">Linked</span></td>
+                      <td class="text-center fw-bold" id="secCount_Sales">--</td>
+                      <td><span class="badge bg-light text-dark border">Sheet &harr; Database</span></td>
+                    </tr>
+                    <tr>
+                      <td class="text-center fw-bold">6</td>
+                      <td><strong>Godown Inventory</strong> <span class="text-muted d-block extra-small">Available stock &amp; auto-deduction</span></td>
+                      <td><code>Inventory</code></td>
+                      <td class="text-center"><span class="badge bg-success" id="secStatus_Inventory">Linked</span></td>
+                      <td class="text-center fw-bold" id="secCount_Inventory">--</td>
+                      <td><span class="badge bg-light text-dark border">Sheet &harr; Database</span></td>
+                    </tr>
+                    <tr>
+                      <td class="text-center fw-bold">7</td>
+                      <td><strong>Purchases Ledger</strong> <span class="text-muted d-block extra-small">Paper board, foil &amp; ink inward bills</span></td>
+                      <td><code>Purchases</code></td>
+                      <td class="text-center"><span class="badge bg-success" id="secStatus_Purchases">Linked</span></td>
+                      <td class="text-center fw-bold" id="secCount_Purchases">--</td>
+                      <td><span class="badge bg-light text-dark border">Sheet &harr; Database</span></td>
+                    </tr>
+                    <tr>
+                      <td class="text-center fw-bold">8</td>
+                      <td><strong>Supplier Directory</strong> <span class="text-muted d-block extra-small">Paper mills, chemical vendors</span></td>
+                      <td><code>Suppliers</code></td>
+                      <td class="text-center"><span class="badge bg-success" id="secStatus_Suppliers">Linked</span></td>
+                      <td class="text-center fw-bold" id="secCount_Suppliers">--</td>
+                      <td><span class="badge bg-light text-dark border">Sheet &harr; Database</span></td>
+                    </tr>
+                    <tr>
+                      <td class="text-center fw-bold">9</td>
+                      <td><strong>Sales Agents &amp; Coupons</strong> <span class="text-muted d-block extra-small">Field agents, discount codes &amp; commissions</span></td>
+                      <td><code>Agents</code></td>
+                      <td class="text-center"><span class="badge bg-success" id="secStatus_Agents">Linked</span></td>
+                      <td class="text-center fw-bold" id="secCount_Agents">--</td>
+                      <td><span class="badge bg-light text-dark border">Sheet &harr; Database</span></td>
+                    </tr>
+                    <tr>
+                      <td class="text-center fw-bold">10</td>
+                      <td><strong>Bill &amp; Press Settings</strong> <span class="text-muted d-block extra-small">GSTIN, Sivakasi press address, bank details</span></td>
+                      <td><code>Bill_Settings</code></td>
+                      <td class="text-center"><span class="badge bg-success" id="secStatus_Bill_Settings">Linked</span></td>
+                      <td class="text-center fw-bold" id="secCount_Bill_Settings">--</td>
+                      <td><span class="badge bg-light text-dark border">Sheet &harr; Database</span></td>
+                    </tr>
+                  </tbody>
+                </table>
               </div>
             </div>
           </div>
@@ -1773,208 +2192,296 @@
     </div>
   </div>
 
-  <!-- Admin Security Overlay Modal (Supabase Password & Auth Protection) -->
+  <!-- Admin Security Overlay Modal (New Split-Card Design in Brand Theme) -->
   <div id="adminAuthOverlay" class="admin-auth-overlay" role="dialog" aria-modal="true" aria-labelledby="authCardTitle">
     <div class="admin-auth-card">
-      <!-- Card Header -->
-      <div class="auth-card-header p-4 text-center border-bottom">
-        <div class="d-inline-flex align-items-center justify-content-center p-3 rounded-circle bg-primary-subtle text-primary mb-3 shadow-sm" style="width: 64px; height: 64px;">
-          <i class="bi bi-shield-lock-fill fs-2"></i>
-        </div>
-        <h2 class="h4 mb-1 fw-bold" id="authCardTitle" style="font-family: 'Space Grotesk', sans-serif;">Admin Access Control</h2>
-        <p class="text-muted small mb-0">Sri Mahavishnu Colour Graphicz &bull; Sivakasi</p>
+      <div class="auth-split-container">
         
-        <!-- Supabase Status Badge -->
-        <div class="mt-2">
-          <span id="authSupabaseBadge" class="badge bg-light text-secondary border extra-small">
-            <i class="bi bi-circle-fill text-warning me-1" style="font-size: 8px;"></i> Initializing Supabase Auth...
-          </span>
+        <!-- Left Hero Visual Column (Theme Styled - NOT Blue!) -->
+        <div class="auth-hero-banner">
+          <div>
+            <h1 class="auth-hero-title">Simplify<br>management With<br>Our dashboard.</h1>
+            <p class="auth-hero-sub">Simplify your e-commerce management with our user-friendly admin dashboard.</p>
+          </div>
+
+          <!-- Stylized Modern Dashboard Workspace Illustration -->
+          <div class="auth-hero-illustration">
+            <svg width="280" height="190" viewBox="0 0 320 220" fill="none" xmlns="http://www.w3.org/2000/svg" style="max-width: 100%; height: auto; filter: drop-shadow(0 14px 28px rgba(0,0,0,0.35));">
+              <!-- Desk Surface -->
+              <rect x="20" y="185" width="280" height="8" rx="4" fill="rgba(255,255,255,0.18)" />
+              <rect x="50" y="193" width="12" height="24" rx="2" fill="rgba(255,255,255,0.12)" />
+              <rect x="258" y="193" width="12" height="24" rx="2" fill="rgba(255,255,255,0.12)" />
+              
+              <!-- Main Monitor / Dashboard Display -->
+              <rect x="65" y="45" width="190" height="120" rx="10" fill="#1e2024" stroke="rgba(255,255,255,0.18)" stroke-width="2" />
+              <!-- Monitor Stand -->
+              <rect x="148" y="165" width="24" height="20" fill="#2a2c32" />
+              <rect x="135" y="183" width="50" height="4" rx="2" fill="#3a3d44" />
+              <!-- Dashboard Screen UI -->
+              <rect x="73" y="53" width="174" height="104" rx="6" fill="#121316" />
+              <!-- Top bar on screen -->
+              <rect x="73" y="53" width="174" height="16" rx="6" fill="#1a1c20" />
+              <circle cx="83" cy="61" r="2.5" fill="#ff5426" />
+              <circle cx="91" cy="61" r="2.5" fill="#f59e0b" />
+              <circle cx="99" cy="61" r="2.5" fill="#A0ED32" />
+              <rect x="115" y="58" width="50" height="6" rx="3" fill="rgba(255,255,255,0.15)" />
+              
+              <!-- Screen metric cards -->
+              <rect x="80" y="76" width="46" height="34" rx="4" fill="rgba(255,84,38,0.18)" stroke="rgba(255,84,38,0.4)" />
+              <rect x="85" y="82" width="22" height="5" rx="2" fill="#ff5426" />
+              <rect x="85" y="92" width="34" height="10" rx="2" fill="rgba(255,255,255,0.85)" />
+              
+              <rect x="132" y="76" width="46" height="34" rx="4" fill="rgba(160,237,50,0.15)" stroke="rgba(160,237,50,0.35)" />
+              <rect x="137" y="82" width="22" height="5" rx="2" fill="#A0ED32" />
+              <rect x="137" y="92" width="34" height="10" rx="2" fill="rgba(255,255,255,0.85)" />
+              
+              <rect x="184" y="76" width="56" height="34" rx="4" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.12)" />
+              <rect x="189" y="82" width="26" height="5" rx="2" fill="rgba(255,255,255,0.4)" />
+              <rect x="189" y="92" width="42" height="10" rx="2" fill="rgba(255,255,255,0.85)" />
+              
+              <!-- Chart line on screen -->
+              <path d="M 82 142 Q 115 125, 140 134 T 195 120 T 238 116" fill="none" stroke="#A0ED32" stroke-width="2.5" stroke-linecap="round" />
+              <circle cx="238" cy="116" r="3.5" fill="#A0ED32" />
+              
+              <!-- Floating Brand Badge -->
+              <g transform="translate(205, 30)">
+                <rect width="84" height="36" rx="8" fill="#ffffff" filter="drop-shadow(0 6px 14px rgba(0,0,0,0.25))" />
+                <circle cx="18" cy="18" r="9" fill="#ff5426" />
+                <path d="M15 18 L17 20 L22 15" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                <rect x="33" y="12" width="38" height="5" rx="2" fill="#1b1c1f" />
+                <rect x="33" y="20" width="24" height="4" rx="2" fill="#9ca3af" />
+              </g>
+              
+              <!-- Coffee Cup on Desk -->
+              <g transform="translate(36, 160)">
+                <rect x="0" y="8" width="16" height="18" rx="3" fill="#ff5426" />
+                <path d="M 16 12 Q 22 12, 22 17 Q 22 22, 16 22" fill="none" stroke="#ff5426" stroke-width="2" />
+                <rect x="1" y="24" width="14" height="2" fill="#ea4518" />
+                <path d="M 5 3 Q 7 0, 5 -3" fill="none" stroke="rgba(255,255,255,0.5)" stroke-width="1.2" stroke-linecap="round" />
+                <path d="M 10 4 Q 12 1, 10 -2" fill="none" stroke="rgba(255,255,255,0.5)" stroke-width="1.2" stroke-linecap="round" />
+              </g>
+
+              <!-- Plant on Desk -->
+              <g transform="translate(268, 150)">
+                <rect x="4" y="22" width="18" height="14" rx="2" fill="#e5e7eb" />
+                <path d="M 13 22 Q 8 10, 3 14" fill="none" stroke="#A0ED32" stroke-width="2.5" stroke-linecap="round" />
+                <path d="M 13 22 Q 18 8, 24 12" fill="none" stroke="#A0ED32" stroke-width="2.5" stroke-linecap="round" />
+                <path d="M 13 22 Q 13 4, 13 2" fill="none" stroke="#8ed42b" stroke-width="2" stroke-linecap="round" />
+              </g>
+            </svg>
+          </div>
         </div>
-        <div class="mt-2 small text-muted">
-          <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
-            <i class="bi bi-person-check-fill me-1"></i> Super Admin: Colour Graphicz
-          </span>
-          <div class="extra-small text-muted mt-1">colourgraphiczdesigner@gmail.com &bull; Mail Verification Enabled</div>
-        </div>
-      </div>
 
-      <!-- Auth Navigation Tabs: Sign In vs Sign Up -->
-      <div class="p-4 pt-3">
-        <ul class="nav nav-pills nav-fill mb-3" id="authTabList">
-          <li class="nav-item">
-            <button class="nav-link active fw-bold py-2" id="tabBtnSignIn" type="button">
-              <i class="bi bi-box-arrow-in-right me-1"></i> Sign In
-            </button>
-          </li>
-          <li class="nav-item">
-            <button class="nav-link fw-bold py-2 text-dark" id="tabBtnSignUp" type="button">
-              <i class="bi bi-person-plus-fill me-1"></i> Register New Admin
-            </button>
-          </li>
-        </ul>
-
-        <!-- Alert Notice Box -->
-        <div id="authAlertBox" class="alert d-none py-2 px-3 small mb-3" role="alert"></div>
-
-        <!-- High-Security Google Gmail Authentication Option -->
-        <div class="mb-3" id="googleAuthSection">
-          <div class="p-3 bg-light rounded-3 border mb-3">
-            <div class="d-flex align-items-center justify-content-between mb-2">
-              <div class="d-flex align-items-center gap-2">
-                <span class="badge bg-primary text-white p-1 rounded-circle" style="width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center;">
-                  <i class="bi bi-google" style="font-size: 11px;"></i>
-                </span>
-                <span class="small fw-bold text-dark">Google Gmail Authentication</span>
+        <!-- Right Form Column -->
+        <div class="auth-form-panel">
+          <div class="auth-form-inner">
+            
+            <!-- Brand Badge -->
+            <div class="auth-brand-badge">
+              <div class="auth-brand-icon">
+                <i class="bi bi-palette-fill"></i>
               </div>
-              <span class="badge bg-success-subtle text-success border border-success-subtle extra-small fw-semibold">
-                <i class="bi bi-shield-check me-1"></i> Highly Secured
-              </span>
+              <span class="auth-brand-name">Colour Graphicz</span>
             </div>
-            <p class="extra-small text-muted mb-2 lh-sm">
-              Instant administrator verification via authorized Google account:
-              <strong class="text-dark d-block mt-0.5">colourgraphiczdesigner@gmail.com</strong>
-            </p>
-            <button type="button" id="btnGoogleSignIn" class="btn btn-white bg-white w-100 py-2 border shadow-sm fw-bold d-flex align-items-center justify-content-center gap-2">
-              <svg width="18" height="18" viewBox="0 0 24 24" style="flex-shrink: 0;">
-                <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
-                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
-              </svg>
-              <span class="text-dark">Sign in with Google (Gmail)</span>
-            </button>
-            <div id="gsiContainer" class="mt-2 d-none"></div>
-          </div>
-        </div>
 
-        <div class="position-relative text-center my-3">
-          <hr class="text-muted opacity-25 m-0">
-          <span class="position-absolute top-50 start-50 translate-middle bg-white px-2 text-muted extra-small">or continue with credentials</span>
-        </div>
-
-        <!-- Sign In Form Pane -->
-        <form id="adminSignInForm">
-          <div class="mb-3">
-            <label for="authEmail" class="form-label small fw-bold">Admin Username or Email</label>
-            <div class="input-group">
-              <span class="input-group-text"><i class="bi bi-person-badge"></i></span>
-              <input type="text" id="authEmail" class="form-control" placeholder="Colour Graphicz or colourgraphiczdesigner@gmail.com" value="Colour Graphicz" required autocomplete="username">
+            <!-- Header Titles -->
+            <div id="authHeaderTitles">
+              <h2 class="auth-welcome-title" id="authCardTitle">Welcome Back</h2>
+              <p class="auth-welcome-sub" id="authCardSub">Please login to your account</p>
             </div>
-          </div>
 
-          <div class="mb-3">
-            <div class="d-flex justify-content-between align-items-center mb-1">
-              <label for="authPassword" class="form-label small fw-bold mb-0">Password</label>
-              <span class="extra-small text-muted" id="authHintText">Supabase Backend Auth</span>
-            </div>
-            <div class="input-group">
-              <span class="input-group-text"><i class="bi bi-key"></i></span>
-              <input type="password" id="authPassword" class="form-control" placeholder="Enter admin password" required autocomplete="current-password">
-              <button class="btn btn-outline-secondary btn-toggle-pw" type="button" data-target="authPassword" title="Toggle password visibility">
-                <i class="bi bi-eye"></i>
-              </button>
-            </div>
-          </div>
+            <!-- Alert Notice Box -->
+            <div id="authAlertBox" class="alert d-none py-2 px-3 small mb-3" role="alert"></div>
 
-          <div class="d-flex justify-content-between align-items-center mb-3">
-            <div class="form-check">
-              <input class="form-check-input" type="checkbox" id="authRememberMe" checked>
-              <label class="form-check-label small" for="authRememberMe">Remember this session</label>
-            </div>
-            <button type="button" id="btnForgotActivation" class="btn btn-link text-decoration-none p-0 extra-small text-primary fw-semibold">
-              <i class="bi bi-envelope-check me-1"></i> Resend verification email?
-            </button>
-          </div>
+            <!-- VIEW 1: Sign In Form (Default) -->
+            <form id="adminSignInForm">
+              <div class="auth-input-group">
+                <label class="form-label extra-small text-muted fw-semibold mb-1" for="authEmail">Email</label>
+                <input type="text" id="authEmail" class="auth-input-box" placeholder="Enter your Email ID" required autocomplete="username">
+              </div>
 
-          <button type="submit" id="btnSubmitSignIn" class="btn btn-primary w-100 py-2 fw-bold d-flex align-items-center justify-content-center gap-2">
-            <span>Unlock Admin Dashboard</span>
-            <i class="bi bi-arrow-right"></i>
-          </button>
-        </form>
+              <div class="auth-input-group">
+                <label class="form-label extra-small text-muted fw-semibold mb-1" for="authPassword">Password</label>
+                <div class="auth-input-with-icon">
+                  <input type="password" id="authPassword" class="auth-input-box" placeholder="Password" autocomplete="current-password">
+                  <button type="button" class="auth-input-icon-btn btn-toggle-pw" data-target="authPassword" title="Toggle password visibility">
+                    <i class="bi bi-eye"></i>
+                  </button>
+                </div>
+              </div>
 
-        <!-- Sign Up Form Pane (Create New Admin with Supabase Activation) -->
-        <form id="adminSignUpForm" class="d-none">
-          <div class="mb-2">
-            <label for="regName" class="form-label small fw-bold mb-1">Admin Full Name</label>
-            <div class="input-group">
-              <span class="input-group-text"><i class="bi bi-person"></i></span>
-              <input type="text" id="regName" class="form-control form-control-sm" placeholder="e.g. Sivakasi Press Administrator" required autocomplete="name">
-            </div>
-          </div>
-
-          <div class="mb-2">
-            <label for="regEmail" class="form-label small fw-bold mb-1">Official Work Email</label>
-            <div class="input-group">
-              <span class="input-group-text"><i class="bi bi-envelope"></i></span>
-              <input type="email" id="regEmail" class="form-control form-control-sm" placeholder="e.g. srimahavishnutraders56@gmail.com" required autocomplete="email">
-            </div>
-          </div>
-
-          <div class="row g-2 mb-2">
-            <div class="col-6">
-              <label for="regPassword" class="form-label small fw-bold mb-1">Password</label>
-              <div class="input-group">
-                <input type="password" id="regPassword" class="form-control form-control-sm" placeholder="Min 6 chars" minlength="6" required autocomplete="new-password">
-                <button class="btn btn-outline-secondary btn-sm btn-toggle-pw" type="button" data-target="regPassword" title="Show password">
-                  <i class="bi bi-eye"></i>
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="authRememberMe" checked>
+                  <label class="form-check-label extra-small text-muted" for="authRememberMe">Remember me</label>
+                </div>
+                <button type="button" id="btnForgotActivation" class="btn btn-link text-decoration-none p-0 extra-small text-muted fw-semibold">
+                  Forgot Password?
                 </button>
               </div>
-            </div>
-            <div class="col-6">
-              <label for="regConfirmPassword" class="form-label small fw-bold mb-1">Confirm</label>
-              <input type="password" id="regConfirmPassword" class="form-control form-control-sm" placeholder="Repeat password" minlength="6" required autocomplete="new-password">
-            </div>
-          </div>
 
-          <div class="mb-3">
-            <label for="regRole" class="form-label small fw-bold mb-1">Administrative Role</label>
-            <select id="regRole" class="form-select form-select-sm">
-              <option value="Managing Director">Managing Director / Owner</option>
-              <option value="Production Supervisor">Production & Press Supervisor</option>
-              <option value="Billing & Accounts">Billing & GST Accounts</option>
-              <option value="Inventory Manager">Inventory & Godown Manager</option>
-            </select>
-          </div>
-
-          <div class="p-2 rounded bg-light border mb-3">
-            <div class="extra-small text-muted d-flex align-items-start gap-1">
-              <i class="bi bi-info-circle text-primary mt-1"></i>
-              <span>New admin accounts are authenticated through Supabase. If your Supabase project requires email confirmation, an activation link will be delivered to your inbox.</span>
-            </div>
-          </div>
-
-          <button type="submit" id="btnSubmitSignUp" class="btn btn-primary w-100 py-2 fw-bold d-flex align-items-center justify-content-center gap-2">
-            <span>Register &amp; Activate Through Supabase</span>
-            <i class="bi bi-check2-circle"></i>
-          </button>
-        </form>
-
-        <!-- Collapsible Supabase Project Config -->
-        <div class="mt-4 pt-3 border-top text-center">
-          <button type="button" class="btn btn-link text-decoration-none extra-small text-muted p-0" id="btnToggleSupabaseConfig">
-            <i class="bi bi-gear-fill me-1"></i> Supabase Project Settings
-          </button>
-          <div id="panelSupabaseConfig" class="d-none text-start mt-3 p-3 rounded bg-light border">
-            <p class="extra-small text-muted mb-2">Connect your live Supabase project to enforce server-grade cloud authentication:</p>
-            <div class="mb-2">
-              <label for="cfgSupabaseUrl" class="form-label extra-small fw-bold mb-0">Project URL</label>
-              <input type="text" id="cfgSupabaseUrl" class="form-control form-control-sm font-monospace" placeholder="https://xyzcompany.supabase.co">
-            </div>
-            <div class="mb-2">
-              <label for="cfgSupabaseAnon" class="form-label extra-small fw-bold mb-0">Anon Public Key</label>
-              <input type="password" id="cfgSupabaseAnon" class="form-control form-control-sm font-monospace" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...">
-            </div>
-            <div class="d-flex justify-content-between align-items-center mt-2">
-              <button type="button" id="btnSaveSupabaseConfig" class="btn btn-xs btn-outline-primary px-3">
-                <i class="bi bi-save me-1"></i> Save &amp; Reconnect
+              <button type="submit" id="btnSubmitSignIn" class="btn-login-theme mb-2">
+                <span>Login with Password</span>
+                <i class="bi bi-box-arrow-in-right"></i>
               </button>
-              <button type="button" id="btnClearSupabaseConfig" class="btn btn-xs btn-link text-danger p-0 text-decoration-none">
-                Reset
+
+              <div class="position-relative text-center my-3">
+                <hr class="text-muted opacity-25 m-0">
+                <span class="position-absolute top-50 start-50 translate-middle bg-white px-2 text-muted extra-small">OR LOGIN WITH OTP</span>
+              </div>
+
+              <button type="button" id="btnSendEmailOtp" class="btn btn-outline-dark w-100 py-2 rounded-3 fw-semibold extra-small d-flex align-items-center justify-content-center gap-2 mb-3">
+                <i class="bi bi-envelope-check-fill text-danger"></i>
+                <span>Send Email OTP</span>
               </button>
-            </div>
+
+              <div class="position-relative text-center my-2">
+                <hr class="text-muted opacity-25 m-0">
+                <span class="position-absolute top-50 start-50 translate-middle bg-white px-2 text-muted extra-small">Or Login With</span>
+              </div>
+
+              <div class="d-grid">
+                <button type="button" id="btnGoogleSignIn" class="btn-auth-social w-100 justify-content-center">
+                  <svg width="18" height="18" viewBox="24 24">
+                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
+                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
+                  </svg>
+                  <span>Google</span>
+                </button>
+              </div>
+
+              <div class="text-center mt-3">
+                <span class="extra-small text-muted">
+                  Sri Mahavishnu Colour Graphicz &bull; Sivakasi
+                </span>
+              </div>
+            </form>
+
+            <!-- VIEW 2: Email Verification OTP Screen (Triggered on Send Email OTP) -->
+            <form id="adminVerifyOtpForm" class="d-none">
+              <div class="text-center mb-3">
+                <div class="d-inline-flex align-items-center justify-content-center rounded-circle p-2 mb-2" style="background: rgba(255, 84, 38, 0.12); color: #ff5426; width: 46px; height: 46px;">
+                  <i class="bi bi-envelope-check-fill fs-4"></i>
+                </div>
+                <h3 class="h5 fw-bold mb-1" style="font-family: 'Space Grotesk';">Verify the Email ID with 6 Digit OTP</h3>
+                <p class="extra-small text-muted mb-0">
+                  A 6-digit verification code has been dispatched to:
+                  <strong class="d-block text-dark font-monospace mt-1" id="verifyEmailDisplay">colourgraphiczdesigner@gmail.com</strong>
+                </p>
+              </div>
+
+              <!-- Secure Verification Notice -->
+              <div class="alert alert-light border py-2 px-3 small mb-3 text-center text-muted">
+                <i class="bi bi-shield-lock-fill text-primary me-1"></i> Verification code: Enter the 6-digit code received in your email.
+              </div>
+
+              <!-- 6 Digit Input Cells -->
+              <div class="otp-digit-grid" id="otpDigitGrid">
+                <input type="text" maxlength="1" class="otp-digit-cell" inputmode="numeric" pattern="[0-9]*" autofocus>
+                <input type="text" maxlength="1" class="otp-digit-cell" inputmode="numeric" pattern="[0-9]*">
+                <input type="text" maxlength="1" class="otp-digit-cell" inputmode="numeric" pattern="[0-9]*">
+                <input type="text" maxlength="1" class="otp-digit-cell" inputmode="numeric" pattern="[0-9]*">
+                <input type="text" maxlength="1" class="otp-digit-cell" inputmode="numeric" pattern="[0-9]*">
+                <input type="text" maxlength="1" class="otp-digit-cell" inputmode="numeric" pattern="[0-9]*">
+              </div>
+
+              <input type="hidden" id="otpFullValue" name="otpFullValue">
+
+              <button type="submit" id="btnSubmitVerifyOtp" class="btn-login-theme mb-3">
+                <span>Verify &amp; Login</span>
+                <i class="bi bi-check2-circle"></i>
+              </button>
+
+              <div class="d-flex justify-content-between align-items-center mt-2">
+                <span class="extra-small text-muted">Didn't receive the code?</span>
+                <button type="button" id="btnResendOtpCode" class="btn btn-link p-0 text-decoration-none extra-small text-danger fw-semibold">
+                  <i class="bi bi-arrow-clockwise me-1"></i> Resend OTP (<span id="resendTimerSpan">30</span>s)
+                </button>
+              </div>
+
+              <div class="text-center mt-3">
+                <button type="button" id="btnBackToLoginForm" class="btn btn-link p-0 text-decoration-none extra-small text-muted">
+                  <i class="bi bi-arrow-left me-1"></i> Back to Login
+                </button>
+              </div>
+            </form>
+
           </div>
         </div>
 
+      </div>
+    </div>
+  </div>
+
+  <!-- Google Apps Script Deployment & Code Modal -->
+  <div class="modal fade" id="modalAppsScriptDeployer" tabindex="-1" aria-labelledby="modalAppsScriptDeployerLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content border-0 shadow-lg rounded-4">
+        <div class="modal-header border-bottom px-4 py-3">
+          <div class="d-flex align-items-center gap-2">
+            <span class="badge bg-primary-subtle text-primary p-2 fs-6 rounded-3">
+              <i class="bi bi-file-earmark-code-fill"></i>
+            </span>
+            <div>
+              <h5 class="modal-title fw-bold mb-0" id="modalAppsScriptDeployerLabel">Google Apps Script Backend (v2.5 Master Sync)</h5>
+              <div class="extra-small text-muted">Auto-creates &amp; synchronizes all 10 business tabs into your Google Spreadsheet</div>
+            </div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body px-4 py-3">
+          <div class="alert alert-info border-0 rounded-3 mb-3 d-flex align-items-start gap-2">
+            <i class="bi bi-info-circle-fill text-primary fs-5 mt-1"></i>
+            <div class="small">
+              <strong>Quick 3-Step Setup in Google Sheets:</strong><br>
+              1. In your Google Sheet, click <strong>Extensions &rarr; Apps Script</strong>.<br>
+              2. Select all text in <code>Code.gs</code>, delete it, and <strong>Paste (Ctrl+V)</strong> the script below.<br>
+              3. Click <strong>Deploy &rarr; Manage deployments &rarr; Edit (Pencil) &rarr; New version &rarr; Deploy</strong>.<br>
+              <em>Done! All 10 sheets (Categories, Customers, Orders, Sales GST, Inventory, Purchases, Suppliers, Agents) will automatically create and sync.</em>
+            </div>
+          </div>
+
+          <div id="modalScriptCopyNotice" class="alert alert-success d-none py-2 px-3 small rounded-3 mb-3">
+            <i class="bi bi-check-circle-fill me-1"></i> <strong>Copied to clipboard!</strong> Now open your Google Sheet &rarr; Extensions &rarr; Apps Script &rarr; select all in <code>Code.gs</code> &rarr; Paste &rarr; Save &rarr; Deploy as Web App.
+          </div>
+
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <div class="d-flex align-items-center gap-2">
+              <label class="form-label fw-bold small mb-0"><i class="bi bi-code-slash text-primary"></i> Apps Script Code (Code.gs):</label>
+              <span id="modalScriptCodeStatus" class="badge bg-secondary-subtle text-secondary small">Ready</span>
+            </div>
+            <div class="d-flex gap-2">
+              <a href="/api/download/apps-script-code" class="btn btn-sm btn-outline-primary" download="Code.gs" title="Download Code.gs file directly">
+                <i class="bi bi-download me-1"></i> Download Code.gs
+              </a>
+              <button type="button" class="btn btn-sm btn-outline-secondary" id="btnSelectAllModalCode">
+                <i class="bi bi-check2-all me-1"></i> Select All
+              </button>
+              <button type="button" class="btn btn-sm btn-primary" id="btnCopyModalScriptCode">
+                <i class="bi bi-clipboard-check me-1"></i> 1-Click Copy Code
+              </button>
+            </div>
+          </div>
+          <div class="position-relative">
+            <textarea id="modalScriptCodeTextarea" class="form-control font-monospace small bg-light" rows="14" readonly style="font-size: 12px; resize: vertical;"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer border-top px-4 py-3 d-flex justify-content-between">
+          <div class="text-muted extra-small">
+            <i class="bi bi-shield-check text-success me-1"></i> Covers all 10 business sections &amp; Google Drive PDF invoices
+          </div>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+            <a href="/api/download/apps-script-code" class="btn btn-outline-primary btn-sm" download="Code.gs">
+              <i class="bi bi-download me-1"></i> Download File
+            </a>
+            <button type="button" class="btn btn-success btn-sm" id="btnCopyModalScriptCodeFooter">
+              <i class="bi bi-clipboard-check me-1"></i> Copy Code to Clipboard
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
