@@ -4,8 +4,7 @@
     "sku": "SMCG-BOX-RIGID",
     "name": "Rigid Luxury Magnetic Gift Boxes",
     "category_id": "CAT001",
-    "category_name": "Packaging Boxes",
-    "hsn_code": "4819",
+    "hsn_code": 4819,
     "description": "Handcrafted high-density greyboard wrapped in art paper with concealed magnetic flap.",
     "mrp": 450,
     "selling_price": 280,
@@ -14,17 +13,15 @@
     "unit": "BOX",
     "stock": 850,
     "min_stock": 100,
-    "image": "assets/images/products/rigid-box.jpg",
-    "status": "ACTIVE",
-    "featured": true
+    "image": "/assets/images/products/custom-boxes.webp",
+    "status": "ACTIVE"
   },
   {
     "product_id": "P00002",
     "sku": "SMCG-BOX-MAILER",
     "name": "Custom E-Commerce Corrugated Mailer Boxes",
     "category_id": "CAT001",
-    "category_name": "Packaging Boxes",
-    "hsn_code": "4819",
+    "hsn_code": 4819,
     "description": "3-ply corrugated E-flute shipping mailers with full-color interior and exterior branding.",
     "mrp": 35,
     "selling_price": 18.5,
@@ -33,17 +30,15 @@
     "unit": "PCS",
     "stock": 4500,
     "min_stock": 500,
-    "image": "assets/images/products/mailer-box.jpg",
-    "status": "ACTIVE",
-    "featured": true
+    "image": "/assets/images/products/custom-boxes.webp",
+    "status": "ACTIVE"
   },
   {
     "product_id": "P00003",
     "sku": "SMCG-BOX-MONOCARTON",
     "name": "Pharmaceutical & Cosmetics Monocarton Boxes",
     "category_id": "CAT001",
-    "category_name": "Packaging Boxes",
-    "hsn_code": "4819",
+    "hsn_code": 4819,
     "description": "350 GSM CyberXL white-back folding cartons with UV coating and embossing.",
     "mrp": 12,
     "selling_price": 4.8,
@@ -52,7 +47,7 @@
     "unit": "PCS",
     "stock": 12000,
     "min_stock": 2000,
-    "image": "assets/images/products/monocarton.jpg",
+    "image": "/assets/images/products/custom-boxes.webp",
     "status": "ACTIVE"
   },
   {
@@ -60,8 +55,7 @@
     "sku": "SMCG-BOX-FOOD",
     "name": "Eco-Friendly Food Grade Takeaway Boxes",
     "category_id": "CAT001",
-    "category_name": "Packaging Boxes",
-    "hsn_code": "4819",
+    "hsn_code": 4819,
     "description": "Virgin kraft virgin pulp food containers with oil and grease resistant barrier coating.",
     "mrp": 8.5,
     "selling_price": 3.9,
@@ -70,7 +64,7 @@
     "unit": "PCS",
     "stock": 8000,
     "min_stock": 1000,
-    "image": "assets/images/products/food-box.jpg",
+    "image": "/assets/images/products/paper-bags.webp",
     "status": "ACTIVE"
   },
   {
@@ -78,8 +72,7 @@
     "sku": "SMCG-STK-GOLD",
     "name": "Custom Gold Metallic Foil Stickers",
     "category_id": "CAT002",
-    "category_name": "Stickers & Labels",
-    "hsn_code": "3919",
+    "hsn_code": 3919,
     "description": "High-sheen mirror metallic polyester stickers with durable permanent adhesive.",
     "mrp": 4.5,
     "selling_price": 2.4,
@@ -88,17 +81,15 @@
     "unit": "PCS",
     "stock": 15000,
     "min_stock": 1500,
-    "image": "assets/images/products/gold-sticker.jpg",
-    "status": "ACTIVE",
-    "featured": true
+    "image": "/assets/images/products/custom-stickers.webp",
+    "status": "ACTIVE"
   },
   {
     "product_id": "P00006",
     "sku": "SMCG-STK-VINYL",
     "name": "Waterproof Die-Cut Vinyl Decals",
     "category_id": "CAT002",
-    "category_name": "Stickers & Labels",
-    "hsn_code": "3919",
+    "hsn_code": 3919,
     "description": "UV-cured outdoor grade vinyl decals, contour die cut to any custom logo shape.",
     "mrp": 3,
     "selling_price": 1.2,
@@ -107,7 +98,7 @@
     "unit": "PCS",
     "stock": 25000,
     "min_stock": 2500,
-    "image": "assets/images/products/diecut-vinyl.jpg",
+    "image": "/assets/images/products/stickers-by-shape.webp",
     "status": "ACTIVE"
   },
   {
@@ -115,8 +106,7 @@
     "sku": "SMCG-STK-CLEAR",
     "name": "Ultra-Clear Transparent Bottle Labels",
     "category_id": "CAT002",
-    "category_name": "Stickers & Labels",
-    "hsn_code": "3919",
+    "hsn_code": 3919,
     "description": "Clear BOPP transparent film labels with opaque white ink underprint for jars and bottles.",
     "mrp": 3.8,
     "selling_price": 1.85,
@@ -125,7 +115,7 @@
     "unit": "PCS",
     "stock": 18000,
     "min_stock": 2000,
-    "image": "assets/images/products/transparent-label.jpg",
+    "image": "/assets/images/products/stickers-by-shape.webp",
     "status": "ACTIVE"
   },
   {
@@ -133,8 +123,7 @@
     "sku": "SMCG-BC-FOIL",
     "name": "Luxury Velvet Foil Business Cards",
     "category_id": "CAT003",
-    "category_name": "Business Cards & Stationery",
-    "hsn_code": "4901",
+    "hsn_code": 4901,
     "description": "400 GSM heavy duplex board coated with tactile velvet lamination and raised gold foiling.",
     "mrp": 7,
     "selling_price": 3.5,
@@ -143,17 +132,15 @@
     "unit": "PCS",
     "stock": 20000,
     "min_stock": 2000,
-    "image": "assets/images/products/foil-business-cards.jpg",
-    "status": "ACTIVE",
-    "featured": true
+    "image": "/assets/images/products/foil-business-cards.webp",
+    "status": "ACTIVE"
   },
   {
     "product_id": "P00009",
     "sku": "SMCG-STAT-LTR",
     "name": "Corporate Executive Letterheads",
     "category_id": "CAT003",
-    "category_name": "Business Cards & Stationery",
-    "hsn_code": "4817",
+    "hsn_code": 4817,
     "description": "100 GSM super-smooth sunshine executive bond paper compatible with inkjet and laser printers.",
     "mrp": 4.5,
     "selling_price": 2.2,
@@ -162,7 +149,7 @@
     "unit": "PCS",
     "stock": 10000,
     "min_stock": 1000,
-    "image": "assets/images/products/letterhead.jpg",
+    "image": "/assets/images/products/brochures-flyers.webp",
     "status": "ACTIVE"
   },
   {
@@ -170,8 +157,7 @@
     "sku": "SMCG-STAT-ENV",
     "name": "Custom Printed Peel-and-Seal Envelopes",
     "category_id": "CAT003",
-    "category_name": "Business Cards & Stationery",
-    "hsn_code": "4817",
+    "hsn_code": 4817,
     "description": "Size 9.5x4.25 inch and A4 envelopes with branded flap print and adhesive release tape.",
     "mrp": 5.5,
     "selling_price": 2.8,
@@ -180,7 +166,7 @@
     "unit": "PCS",
     "stock": 8000,
     "min_stock": 1000,
-    "image": "assets/images/products/envelopes.jpg",
+    "image": "/assets/images/products/paper-bags.webp",
     "status": "ACTIVE"
   },
   {
@@ -188,8 +174,7 @@
     "sku": "SMCG-PRINT-BROCH",
     "name": "Tri-Fold Product Marketing Brochures",
     "category_id": "CAT004",
-    "category_name": "Commercial & Marketing Print",
-    "hsn_code": "4911",
+    "hsn_code": 4911,
     "description": "170 GSM gloss art paper, double-sided full color offset print with machine creasing.",
     "mrp": 6,
     "selling_price": 2.8,
@@ -198,17 +183,15 @@
     "unit": "PCS",
     "stock": 15000,
     "min_stock": 1500,
-    "image": "assets/images/products/brochure.jpg",
-    "status": "ACTIVE",
-    "featured": true
+    "image": "/assets/images/products/brochure.webp",
+    "status": "ACTIVE"
   },
   {
     "product_id": "P00012",
     "sku": "SMCG-PRINT-CATALOG",
     "name": "Saddle-Stitched Product Catalogues",
     "category_id": "CAT004",
-    "category_name": "Commercial & Marketing Print",
-    "hsn_code": "4901",
+    "hsn_code": 4901,
     "description": "16-page / 32-page corporate product book with 300 GSM laminated cover and 130 GSM inner pages.",
     "mrp": 65,
     "selling_price": 34,
@@ -217,7 +200,7 @@
     "unit": "PCS",
     "stock": 2500,
     "min_stock": 300,
-    "image": "assets/images/products/catalog.jpg",
+    "image": "/assets/images/products/catalog.webp",
     "status": "ACTIVE"
   },
   {
@@ -225,8 +208,7 @@
     "sku": "SMCG-SIGN-STAND",
     "name": "Retractable Expo Roll-Up Banner Standee",
     "category_id": "CAT005",
-    "category_name": "Signage & Large Format",
-    "hsn_code": "4911",
+    "hsn_code": 4911,
     "description": "Standard 6x3 feet size, high-resolution star-flex or non-tear satin print with heavy aluminum base and padded carrying bag.",
     "mrp": 1450,
     "selling_price": 850,
@@ -235,17 +217,15 @@
     "unit": "SET",
     "stock": 120,
     "min_stock": 15,
-    "image": "assets/images/products/standee.jpg",
-    "status": "ACTIVE",
-    "featured": true
+    "image": "/assets/images/products/expo-banner.webp",
+    "status": "ACTIVE"
   },
   {
     "product_id": "P00014",
     "sku": "SMCG-SIGN-LED",
     "name": "Ultra-Slim LED Clip-On Backlit Board",
     "category_id": "CAT005",
-    "category_name": "Signage & Large Format",
-    "hsn_code": "9405",
+    "hsn_code": 9405,
     "description": "A1/A2 size aluminum snap frame with laser-dotted light guide plate and high CRI LED edge illumination.",
     "mrp": 15000,
     "selling_price": 11000,
@@ -254,17 +234,15 @@
     "unit": "SET",
     "stock": 40,
     "min_stock": 5,
-    "image": "assets/images/products/led-frame.jpg",
-    "status": "ACTIVE",
-    "featured": true
+    "image": "/assets/images/products/led-sign-board.webp",
+    "status": "ACTIVE"
   },
   {
     "product_id": "P00015",
     "sku": "SMCG-INV-WED",
     "name": "Laser-Cut Royal Wedding Invitation Set",
     "category_id": "CAT006",
-    "category_name": "Invitations & Speciality",
-    "hsn_code": "4909",
+    "hsn_code": 4909,
     "description": "Intricate laser-cut floral filigree envelope, gold metallic inserts, and matching tassel box.",
     "mrp": 180,
     "selling_price": 95,
@@ -273,7 +251,7 @@
     "unit": "SET",
     "stock": 1500,
     "min_stock": 200,
-    "image": "assets/images/products/wedding-card.jpg",
+    "image": "/assets/images/products/embossed-stone-print.webp",
     "status": "ACTIVE"
   },
   {
@@ -281,8 +259,7 @@
     "sku": "SMCG-CAL-DESK",
     "name": "Executive Table Tent Desktop Calendar",
     "category_id": "CAT007",
-    "category_name": "Calendars & Corporate Gifts",
-    "hsn_code": "4910",
+    "hsn_code": 4910,
     "description": "13-sheet wire-o bound desk calendar on sturdy cardboard tent stand with UV highlights.",
     "mrp": 120,
     "selling_price": 65,
@@ -291,7 +268,7 @@
     "unit": "PCS",
     "stock": 3500,
     "min_stock": 400,
-    "image": "assets/images/products/desk-calendar.jpg",
+    "image": "/assets/images/products/catalog.webp",
     "status": "ACTIVE"
   }
 ]

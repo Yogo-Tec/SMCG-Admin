@@ -34,5 +34,47 @@
     "orders_count": 2,
     "total_spent": 9200,
     "last_order_date": "2026-03-27"
+  },
+  {
+    "customer_id": "CUST004",
+    "name": "Sivakasi Spark Prints",
+    "phone": "9843219800",
+    "city": "Sivakasi Industrial Estate",
+    "total_orders": 1,
+    "total_spend": 2400,
+    "last_order_date": "2026-10-11"
+  },
+  {
+    "customer_id": "CUST005",
+    "name": "Security Probe",
+    "phone": "0000000000",
+    "city": "Sivakasi",
+    "total_orders": 1,
+    "total_spend": 100,
+    "last_order_date": "2026-10-11"
+  },
+  {
+    "customer_id": "C00006",
+    "name": "A",
+    "phone": "123",
+    "email": "",
+    "city": "Sivakasi",
+    "state": "Tamil Nadu",
+    "address": "",
+    "orders_count": 1,
+    "total_spent": 0,
+    "last_order_date": "2026-10-11"
+  },
+  {
+    "customer_id": "C00007",
+    "name": "Sivakasi Print Client",
+    "phone": "9876543210",
+    "email": "",
+    "city": "Sivakasi",
+    "state": "Tamil Nadu",
+    "address": "Sivakasi Industrial Estate, TN",
+    "orders_count": 3,
+    "total_spent": 1350,
+    "last_order_date": "2026-10-12"
   }
 ]

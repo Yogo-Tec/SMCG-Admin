@@ -4,463 +4,27 @@
  */
 
 import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
-import { adminAuth } from "./admin-auth.js";
+import { adminAuth, wireAdminAuthOverlay } from "./admin-auth.js";
+import { openPrintableInvoiceModal, DEFAULT_BILL_SETTINGS } from "./printable-invoice-modal.js";
 
 document.addEventListener("DOMContentLoaded", async () => {
+  let refreshAllAdminData = null;
+
   // ==========================================
-  // Admin Security Overlay & OTP Verification Auth Flow
+  // Admin Security Overlay & Verification Auth Flow
   // ==========================================
-  const overlayEl = document.getElementById("adminAuthOverlay");
-  const mainContentEl = document.getElementById("adminMainContent");
-  const userStatusPill = document.getElementById("adminUserStatusPill");
-  const userEmailDisplay = document.getElementById("adminUserEmailDisplay");
-  const btnAdminSignOut = document.getElementById("btnAdminSignOut");
-  const authAlertBox = document.getElementById("authAlertBox");
-
-  const formSignIn = document.getElementById("adminSignInForm");
-  const formVerifyOtp = document.getElementById("adminVerifyOtpForm");
-  const btnSubmitSignIn = document.getElementById("btnSubmitSignIn");
-  const btnSendEmailOtp = document.getElementById("btnSendEmailOtp");
-  const btnSubmitVerifyOtp = document.getElementById("btnSubmitVerifyOtp");
-  const btnForgotActivation = document.getElementById("btnForgotActivation");
-  const btnGoogleSignIn = document.getElementById("btnGoogleSignIn");
-  const btnBackToLoginForm = document.getElementById("btnBackToLoginForm");
-  const btnResendOtpCode = document.getElementById("btnResendOtpCode");
-  const resendTimerSpan = document.getElementById("resendTimerSpan");
-  const verifyEmailDisplay = document.getElementById("verifyEmailDisplay");
-  const otpDisplayCode = document.getElementById("otpDisplayCode");
-  const otpDigitGrid = document.getElementById("otpDigitGrid");
-
-  let currentPendingEmail = "";
-  let currentPendingPassword = "";
-  let resendInterval = null;
-
-  const setAuthAlert = (type, message) => {
-    if (!authAlertBox) return;
-    if (!message) {
-      authAlertBox.className = "alert d-none py-2 px-3 small mb-3";
-      authAlertBox.innerHTML = "";
-      return;
-    }
-    const alertClass =
-      type === "error"
-        ? "alert-danger"
-        : type === "success"
-        ? "alert-success"
-        : type === "warning"
-        ? "alert-warning"
-        : "alert-info";
-
-    authAlertBox.className = `alert ${alertClass} py-2 px-3 small mb-3`;
-    authAlertBox.innerHTML = `<div>${message}</div>`;
-  };
-
-  const unlockDashboard = (user) => {
-    if (overlayEl) overlayEl.classList.add("d-none");
-    if (mainContentEl) mainContentEl.classList.remove("admin-content-locked");
-    if (userStatusPill) userStatusPill.classList.remove("d-none");
-    if (userEmailDisplay && user) {
-      const displayLabel = user.username || user.name || user.email || "Colour Graphicz";
-      if (user.provider === "google") {
-        userEmailDisplay.innerHTML = `<span class="badge bg-primary text-white p-0 px-1 me-1 extra-small"><i class="bi bi-google"></i></span> ${displayLabel}`;
-      } else {
-        userEmailDisplay.textContent = displayLabel.length > 25 ? displayLabel.slice(0, 22) + "..." : displayLabel;
+  await wireAdminAuthOverlay({
+    overlayId: "adminAuthOverlay",
+    contentId: "adminMainContent",
+    userPillId: "adminUserStatusPill",
+    userEmailDisplayId: "adminUserEmailDisplay",
+    signOutBtnIds: ["btnAdminSignOut"],
+    onUnlock: (user) => {
+      if (typeof refreshAllAdminData === "function") {
+        refreshAllAdminData();
       }
-      userEmailDisplay.title = `${displayLabel} (${user.role || 'Super Admin'} - Authenticated Session)`;
-    }
-    if (typeof refreshAllAdminData === "function") {
-      refreshAllAdminData();
-    }
-  };
-
-  const lockDashboard = (reason = null) => {
-    if (overlayEl) overlayEl.classList.remove("d-none");
-    if (mainContentEl) mainContentEl.classList.add("admin-content-locked");
-    if (userStatusPill) userStatusPill.classList.add("d-none");
-    // Reset view to sign in
-    if (formSignIn) formSignIn.classList.remove("d-none");
-    if (formVerifyOtp) formVerifyOtp.classList.add("d-none");
-    if (reason) setAuthAlert("info", reason);
-  };
-
-  // Wire password visibility toggles
-  document.querySelectorAll(".btn-toggle-pw").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const targetId = btn.getAttribute("data-target");
-      const input = document.getElementById(targetId);
-      if (input) {
-        const isPw = input.type === "password";
-        input.type = isPw ? "text" : "password";
-        btn.innerHTML = isPw ? '<i class="bi bi-eye-slash"></i>' : '<i class="bi bi-eye"></i>';
-      }
-    });
-  });
-
-  // Start 30-second countdown for OTP resend
-  const startResendCountdown = () => {
-    if (resendInterval) clearInterval(resendInterval);
-    let secondsLeft = 30;
-    if (btnResendOtpCode) btnResendOtpCode.disabled = true;
-    if (resendTimerSpan) resendTimerSpan.textContent = secondsLeft;
-
-    resendInterval = setInterval(() => {
-      secondsLeft -= 1;
-      if (resendTimerSpan) resendTimerSpan.textContent = secondsLeft;
-      if (secondsLeft <= 0) {
-        clearInterval(resendInterval);
-        if (btnResendOtpCode) {
-          btnResendOtpCode.disabled = false;
-          btnResendOtpCode.innerHTML = `<i class="bi bi-arrow-clockwise me-1"></i> Resend Email Code`;
-        }
-      }
-    }, 1000);
-  };
-
-  // Setup OTP Digit Cells
-  const getOtpCells = () => otpDigitGrid ? Array.from(otpDigitGrid.querySelectorAll(".otp-digit-cell")) : [];
-
-  const fillOtpDigits = (code) => {
-    const cells = getOtpCells();
-    const str = String(code).trim().slice(0, cells.length);
-    cells.forEach((cell, idx) => {
-      cell.value = str[idx] || "";
-    });
-    if (cells.length > 0) {
-      cells[Math.min(str.length, cells.length - 1)].focus();
-    }
-  };
-
-  const getCombinedOtp = () => {
-    const cells = getOtpCells();
-    return cells.map((c) => c.value.trim()).join("");
-  };
-
-  // Attach key listeners to digit cells
-  getOtpCells().forEach((cell, idx, cells) => {
-    cell.addEventListener("input", (e) => {
-      const val = cell.value.replace(/\D/g, "");
-      cell.value = val ? val[0] : "";
-      if (cell.value && idx < cells.length - 1) {
-        cells[idx + 1].focus();
-      }
-      if (getCombinedOtp().length === 6) {
-        btnSubmitVerifyOtp?.focus();
-      }
-    });
-
-    cell.addEventListener("keydown", (e) => {
-      if (e.key === "Backspace" && !cell.value && idx > 0) {
-        cells[idx - 1].focus();
-      }
-    });
-
-    cell.addEventListener("paste", (e) => {
-      e.preventDefault();
-      const pasteData = (e.clipboardData || window.clipboardData).getData("text").replace(/\D/g, "");
-      if (pasteData) {
-        fillOtpDigits(pasteData);
-      }
-    });
-  });
-
-  // Switch to OTP Verification screen
-  const showOtpVerificationScreen = (email) => {
-    currentPendingEmail = email;
-    if (formSignIn) formSignIn.classList.add("d-none");
-    if (formVerifyOtp) formVerifyOtp.classList.remove("d-none");
-    if (verifyEmailDisplay) verifyEmailDisplay.textContent = email;
-
-    // Clear digit cells and focus the first cell for user entry
-    const cells = getOtpCells();
-    cells.forEach((c) => { c.value = ""; });
-    if (cells.length > 0) cells[0].focus();
-
-    startResendCountdown();
-    setAuthAlert("info", `Verification code sent to your email. Enter the 6-digit code to complete login.`);
-  };
-
-  // Wire Sign In submit -> Email + Password Login
-  formSignIn?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    setAuthAlert(null);
-
-    const email = document.getElementById("authEmail")?.value?.trim() || "";
-    const password = document.getElementById("authPassword")?.value || "";
-    const remember = document.getElementById("authRememberMe")?.checked ?? true;
-
-    if (!email) {
-      setAuthAlert("warning", "Please provide your administrator Email ID.");
-      document.getElementById("authEmail")?.focus();
-      return;
-    }
-
-    if (!password) {
-      setAuthAlert("warning", "Please enter your password, or click 'Send Email OTP' to log in without a password.");
-      document.getElementById("authPassword")?.focus();
-      return;
-    }
-
-    currentPendingEmail = email;
-    currentPendingPassword = password;
-
-    btnSubmitSignIn.disabled = true;
-    btnSubmitSignIn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Logging in...`;
-
-    try {
-      const res = await adminAuth.signInWithPassword(email, password, remember);
-
-      btnSubmitSignIn.disabled = false;
-      btnSubmitSignIn.innerHTML = `<span>Login with Password</span> <i class="bi bi-box-arrow-in-right"></i>`;
-
-      if (res.success && res.user) {
-        setAuthAlert("success", `<strong>Welcome, ${res.user.name || res.user.email}!</strong> Authenticated successfully.`);
-        setTimeout(() => {
-          unlockDashboard(res.user);
-        }, 500);
-      } else if (res.requiresEmailActivation) {
-        setAuthAlert("warning", res.message || "Email confirmation is required. You can also use 6-digit OTP below.");
-      } else {
-        setAuthAlert("error", (res.message || "Invalid credentials.") + " Tip: You can also log in directly using the 'Send Email OTP' button below.");
-      }
-    } catch (err) {
-      btnSubmitSignIn.disabled = false;
-      btnSubmitSignIn.innerHTML = `<span>Login with Password</span> <i class="bi bi-box-arrow-in-right"></i>`;
-      setAuthAlert("error", "Login error: " + (err.message || err));
     }
   });
-
-  // Wire Direct Email OTP Dispatch Button ("Send Email OTP")
-  btnSendEmailOtp?.addEventListener("click", async () => {
-    setAuthAlert(null);
-
-    const email = document.getElementById("authEmail")?.value?.trim() || "";
-    if (!email) {
-      setAuthAlert("warning", "Please enter your administrator Email ID above first.");
-      document.getElementById("authEmail")?.focus();
-      return;
-    }
-
-    currentPendingEmail = email;
-    btnSendEmailOtp.disabled = true;
-    btnSendEmailOtp.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Sending 6-Digit OTP...`;
-
-    try {
-      const res = await adminAuth.signInWithOtp(email);
-
-      btnSendEmailOtp.disabled = false;
-      btnSendEmailOtp.innerHTML = `<i class="bi bi-envelope-check-fill text-danger"></i> <span>Send Email OTP</span>`;
-
-      if (res.success) {
-        showOtpVerificationScreen(email);
-      } else {
-        setAuthAlert("error", res.message || "Failed to dispatch email OTP.");
-      }
-    } catch (err) {
-      btnSendEmailOtp.disabled = false;
-      btnSendEmailOtp.innerHTML = `<i class="bi bi-envelope-check-fill text-danger"></i> <span>Send Email OTP</span>`;
-      setAuthAlert("error", "Error requesting OTP: " + (err.message || err));
-    }
-  });
-
-  // Wire OTP Verification Form submit
-  formVerifyOtp?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    setAuthAlert(null);
-
-    const otpCode = getCombinedOtp();
-    if (otpCode.length !== 6) {
-      setAuthAlert("warning", "Please enter the complete 6-digit verification code.");
-      return;
-    }
-
-    const remember = document.getElementById("authRememberMe")?.checked ?? true;
-    btnSubmitVerifyOtp.disabled = true;
-    btnSubmitVerifyOtp.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Verifying OTP...`;
-
-    try {
-      const res = await adminAuth.verifyOtp(currentPendingEmail, otpCode, remember);
-
-      if (res.success && res.user) {
-        setAuthAlert("success", "<strong>Verification successful!</strong> Unlocking your admin dashboard...");
-        setTimeout(() => {
-          unlockDashboard(res.user);
-          btnSubmitVerifyOtp.disabled = false;
-          btnSubmitVerifyOtp.innerHTML = `<span>Verify &amp; Login</span> <i class="bi bi-check2-circle"></i>`;
-        }, 500);
-      } else {
-        btnSubmitVerifyOtp.disabled = false;
-        btnSubmitVerifyOtp.innerHTML = `<span>Verify &amp; Login</span> <i class="bi bi-check2-circle"></i>`;
-        setAuthAlert("error", res.message || "Invalid or expired verification code. Please retry.");
-      }
-    } catch (err) {
-      btnSubmitVerifyOtp.disabled = false;
-      btnSubmitVerifyOtp.innerHTML = `<span>Verify &amp; Login</span> <i class="bi bi-check2-circle"></i>`;
-      setAuthAlert("error", "Verification request failed: " + (err.message || err));
-    }
-  });
-
-  // Wire Resend OTP code
-  btnResendOtpCode?.addEventListener("click", async () => {
-    setAuthAlert(null);
-    btnResendOtpCode.disabled = true;
-    btnResendOtpCode.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Resending...`;
-
-    try {
-      const res = await adminAuth.signInWithOtp(currentPendingEmail);
-      if (res.success) {
-        startResendCountdown();
-        setAuthAlert("success", "A new 6-digit verification code has been dispatched to your email.");
-      } else {
-        btnResendOtpCode.disabled = false;
-        btnResendOtpCode.innerHTML = `<i class="bi bi-arrow-clockwise me-1"></i> Resend OTP (<span id="resendTimerSpan">30</span>s)`;
-        setAuthAlert("error", res.message || "Failed to resend verification code.");
-      }
-    } catch (err) {
-      btnResendOtpCode.disabled = false;
-      btnResendOtpCode.innerHTML = `<i class="bi bi-arrow-clockwise me-1"></i> Resend OTP (<span id="resendTimerSpan">30</span>s)`;
-      setAuthAlert("error", "Failed to resend: " + (err.message || err));
-    }
-  });
-
-  // Wire Back to Login button
-  btnBackToLoginForm?.addEventListener("click", () => {
-    if (formVerifyOtp) formVerifyOtp.classList.add("d-none");
-    if (formSignIn) formSignIn.classList.remove("d-none");
-    setAuthAlert(null);
-  });
-
-  // Wire Forgot Password -> initiates verification dispatch
-  btnForgotActivation?.addEventListener("click", async () => {
-    const rawVal = document.getElementById("authEmail")?.value?.trim() || "";
-    const email = rawVal || "colourgraphiczdesigner@gmail.com";
-    setAuthAlert("info", "Generating password recovery verification email...");
-    const res = await adminAuth.sendLoginOtp(email, "admin123");
-    if (res.success) {
-      showOtpVerificationScreen(email, res.previewCode);
-    } else {
-      setAuthAlert("error", res.message);
-    }
-  });
-
-  // Wire Google Sign In
-  btnGoogleSignIn?.addEventListener("click", async () => {
-    setAuthAlert(null);
-    const origHtml = btnGoogleSignIn.innerHTML;
-    btnGoogleSignIn.disabled = true;
-    btnGoogleSignIn.innerHTML = `
-      <span class="spinner-border spinner-border-sm text-dark" role="status"></span>
-      <span class="text-dark">Connecting...</span>
-    `;
-
-    try {
-      const result = await adminAuth.signInWithGoogle(true);
-      if (result.success && result.user) {
-        setAuthAlert(
-          "success",
-          `<strong><i class="bi bi-shield-check me-1"></i> Google Authentication Verified!</strong><br>Welcome Super Admin, ${result.user.name || result.user.email}. Unlocking Dashboard...`
-        );
-        setTimeout(() => {
-          unlockDashboard(result.user);
-        }, 600);
-      } else if (result.unauthorized) {
-        setAuthAlert(
-          "error",
-          `<strong><i class="bi bi-shield-x me-1"></i> Access Denied</strong><br>${result.message}`
-        );
-      } else {
-        setAuthAlert("error", result.message || "Google Authentication failed or was cancelled.");
-      }
-    } catch (err) {
-      setAuthAlert("error", "Google authentication error: " + (err.message || err));
-    } finally {
-      btnGoogleSignIn.disabled = false;
-      btnGoogleSignIn.innerHTML = origHtml;
-    }
-  });
-
-  // Wire Sign Out button in header
-  btnAdminSignOut?.addEventListener("click", async () => {
-    if (confirm("Are you sure you want to sign out of the Admin Panel?")) {
-      await adminAuth.signOut();
-      lockDashboard("You have safely signed out of the Admin Panel.");
-    }
-  });
-
-  // Initialize and check active session with structured OAuth redirect handling
-  try {
-    const urlParams = new URLSearchParams(window.location.search);
-    const oauthStatus = urlParams.get("oauth");
-    const authCode = urlParams.get("code");
-
-    if (oauthStatus === "success") {
-      window.history.replaceState({}, document.title, window.location.pathname);
-      const existingSession = await adminAuth.getActiveSession();
-      if (existingSession && existingSession.user && adminAuth.isSuperAdmin(existingSession.user)) {
-        unlockDashboard(existingSession.user);
-        setAuthAlert(
-          "success",
-          `<strong><i class="bi bi-shield-check me-1"></i> Google Authentication Verified!</strong><br>Welcome Super Admin, ${existingSession.user.name || existingSession.user.email}.`
-        );
-      } else {
-        lockDashboard();
-        setAuthAlert("error", "Session could not be verified. Please sign in with an authorized Google account.");
-      }
-    } else if (oauthStatus === "unauthorized") {
-      const unauthEmail = urlParams.get("email") || "your account";
-      window.history.replaceState({}, document.title, window.location.pathname);
-      await adminAuth.signOut();
-      lockDashboard();
-      setAuthAlert(
-        "error",
-        `<strong><i class="bi bi-shield-x me-1"></i> Access Denied: Unauthorized Google Account</strong><br>The Google account <strong>${unauthEmail}</strong> is not authorized to access this administrative portal. Only registered administrators can log in.`
-      );
-    } else if (oauthStatus === "error" || oauthStatus === "fallback") {
-      window.history.replaceState({}, document.title, window.location.pathname);
-      await adminAuth.signOut();
-      lockDashboard();
-      setAuthAlert("error", "Google Authentication was cancelled or could not be verified.");
-    } else if (authCode) {
-      window.history.replaceState({}, document.title, window.location.pathname);
-      setAuthAlert("info", "Verifying Google Authentication credentials with server...");
-      try {
-        const verifyRes = await fetch(`/auth/callback?format=json&code=${encodeURIComponent(authCode)}`);
-        const data = await verifyRes.json();
-        if (data && data.success && data.user && adminAuth.isSuperAdmin(data.user)) {
-          adminAuth.currentUser = data.user;
-          adminAuth.session = { user: data.user, expiresAt: Date.now() + 86400000 };
-          if (data.token) {
-            localStorage.setItem("smcg_admin_token", data.token);
-            sessionStorage.setItem("smcg_admin_token", data.token);
-          }
-          localStorage.setItem("smcg_admin_session", JSON.stringify(data.user));
-          unlockDashboard(data.user);
-          setAuthAlert(
-            "success",
-            `<strong><i class="bi bi-shield-check me-1"></i> Google Authentication Verified!</strong><br>Welcome Super Admin, ${data.user.name || data.user.email}.`
-          );
-        } else {
-          lockDashboard();
-          setAuthAlert(
-            "error",
-            `<strong><i class="bi bi-shield-x me-1"></i> Access Denied</strong><br>${data?.message || "Google account is not authorized for Super Admin access."}`
-          );
-        }
-      } catch (e) {
-        lockDashboard();
-        setAuthAlert("error", "Failed to verify Google credentials with server.");
-      }
-    } else {
-      const existingSession = await adminAuth.getActiveSession();
-      if (existingSession && existingSession.user && adminAuth.isSuperAdmin(existingSession.user)) {
-        unlockDashboard(existingSession.user);
-      } else {
-        lockDashboard();
-      }
-    }
-  } catch (initErr) {
-    console.warn("[AdminController] Session check notice:", initErr);
-    lockDashboard();
-  }
 
   // ==========================================
   // Dashboard Core Elements & Initialization
@@ -583,6 +147,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.getElementById("tabPaneProducts")?.classList.toggle("d-none", tabName !== "products");
     document.getElementById("tabPaneCategories")?.classList.toggle("d-none", tabName !== "categories");
     document.getElementById("tabPaneOrders")?.classList.toggle("d-none", tabName !== "orders");
+    document.getElementById("tabPaneOrderHistory")?.classList.toggle("d-none", tabName !== "order-history");
     document.getElementById("tabPaneSales")?.classList.toggle("d-none", tabName !== "sales");
     document.getElementById("tabPaneCustomers")?.classList.toggle("d-none", tabName !== "customers");
     document.getElementById("tabPaneInventory")?.classList.toggle("d-none", tabName !== "inventory");
@@ -596,6 +161,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (tabName === "dashboard") renderQuickDashboard();
     if (tabName === "products") renderProductsTable(products);
     if (tabName === "orders") renderOrdersTable();
+    if (tabName === "order-history") renderOrderHistoryTable();
     if (tabName === "sales") renderSalesTable();
     if (tabName === "customers") renderCustomersTable();
     if (tabName === "inventory") renderInventoryTable();
@@ -763,14 +329,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     ordersTableBody.innerHTML = "";
     orders.forEach((ord) => {
       const tr = document.createElement("tr");
+      const normStatus = normalizeStageName(ord.status);
       const statusClass =
-        ord.status === "DELIVERED"
+        normStatus === "Delivered"
           ? "bg-success text-white"
-          : ord.status === "SHIPPED"
+          : normStatus === "Shipped"
+          ? "bg-indigo text-white"
+          : normStatus === "Ready"
+          ? "bg-teal text-white"
+          : normStatus === "Production"
+          ? "bg-warning text-dark"
+          : normStatus === "Confirmed"
           ? "bg-info text-dark"
-          : ord.status === "PROCESSING"
-          ? "bg-primary text-white"
-          : "bg-warning text-dark";
+          : "bg-primary text-white";
 
       const billDriveUrl = ord.bill_drive_link || "https://drive.google.com/drive/folders/1zIQsMQvEssVUEeogtimdijxvn41d7tCD";
       const isDirectFile = billDriveUrl.includes("/file/d/");
@@ -788,17 +359,22 @@ document.addEventListener("DOMContentLoaded", async () => {
         <td><span class="small">${ord.date}</span></td>
         <td><span class="small text-muted text-break" style="max-width: 260px; display: inline-block;">${ord.items_summary}</span></td>
         <td><strong class="text-success fs-6">₹${Number(ord.grand_total).toLocaleString("en-IN")}</strong></td>
-        <td><span class="badge ${statusClass}">${ord.status}</span></td>
+        <td><span class="badge ${statusClass}">${normStatus}</span></td>
         <td>
           <div class="d-flex align-items-center gap-1 flex-wrap">
             <select class="form-select form-select-sm status-picker d-inline-block w-auto" data-id="${ord.order_id}">
-              <option value="NEW" ${ord.status === "NEW" ? "selected" : ""}>NEW</option>
-              <option value="PROCESSING" ${ord.status === "PROCESSING" ? "selected" : ""}>PROCESSING</option>
-              <option value="SHIPPED" ${ord.status === "SHIPPED" ? "selected" : ""}>SHIPPED</option>
-              <option value="DELIVERED" ${ord.status === "DELIVERED" ? "selected" : ""}>DELIVERED</option>
+              <option value="New" ${normStatus === "New" ? "selected" : ""}>New</option>
+              <option value="Confirmed" ${normStatus === "Confirmed" ? "selected" : ""}>Confirmed</option>
+              <option value="Production" ${normStatus === "Production" ? "selected" : ""}>Production</option>
+              <option value="Ready" ${normStatus === "Ready" ? "selected" : ""}>Ready</option>
+              <option value="Shipped" ${normStatus === "Shipped" ? "selected" : ""}>Shipped</option>
+              <option value="Delivered" ${normStatus === "Delivered" ? "selected" : ""}>Delivered</option>
             </select>
+            <button type="button" class="btn btn-sm ${normStatus === 'Confirmed' || normStatus === 'Production' || normStatus === 'Ready' || normStatus === 'Shipped' || normStatus === 'Delivered' ? 'btn-success text-white' : 'btn-outline-primary'} btn-print-order-modal-invoice" data-id="${ord.order_id}" title="Generate Printable PDF Invoice">
+              <i class="bi bi-file-earmark-pdf-fill me-1"></i> Invoice
+            </button>
             <a href="${billDriveUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm ${isDirectFile ? 'btn-success' : 'btn-outline-success'}" title="${isDirectFile ? 'Open PDF Invoice in Google Drive' : 'Open Google Drive Folder'}">
-              <i class="bi bi-google"></i> ${isDirectFile ? 'PDF Invoice' : 'Drive Folder'}
+              <i class="bi bi-google"></i> ${isDirectFile ? 'Drive File' : 'Folder'}
             </a>
           </div>
         </td>
@@ -811,8 +387,21 @@ document.addEventListener("DOMContentLoaded", async () => {
       sel.addEventListener("change", async (e) => {
         const orderId = e.target.getAttribute("data-id");
         const newStatus = e.target.value;
-        await sheetsBridge.updateOrderStatus(orderId, newStatus);
+        await updateOrderStatusEverywhere(orderId, newStatus);
         renderOrdersTable();
+        renderOrderHistoryTable();
+        renderQuickDashboard();
+      });
+    });
+
+    // Wire direct invoice buttons
+    ordersTableBody.querySelectorAll(".btn-print-order-modal-invoice").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const orderId = btn.getAttribute("data-id");
+        const targetOrder = orders.find((o) => (o.order_id === orderId || o.id === orderId));
+        if (targetOrder) {
+          openPrintableInvoiceModal(targetOrder, DEFAULT_BILL_SETTINGS);
+        }
       });
     });
   };
@@ -825,6 +414,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       btnRefreshOrders.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Refreshing...';
       try {
         await renderOrdersTable();
+        await renderOrderHistoryTable();
       } finally {
         btnRefreshOrders.disabled = false;
         btnRefreshOrders.innerHTML = '<i class="bi bi-arrow-clockwise"></i> Refresh Orders';
@@ -832,7 +422,670 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
+  // ==========================================================================
+  // Order History & Archival Records Engine (Date Range & Customer Filtering)
+  // Generates printable PDF invoices for confirmed records
+  // ==========================================================================
+  let adminHistoryFilters = {
+    customer: "",
+    startDate: "",
+    endDate: "",
+    status: "ALL",
+    preset: "all"
+  };
+
+  const renderOrderHistoryTable = async () => {
+    let orders = await sheetsBridge.getOrders();
+    if (!orders || orders.length === 0) {
+      try {
+        orders = JSON.parse(localStorage.getItem("smcg_sheet_orders") || "[]");
+      } catch (_) {}
+    }
+
+    const tableBody = document.getElementById("adminOrderHistoryTableBody");
+    const countBadge = document.getElementById("orderHistoryTabCount");
+    if (!tableBody) return;
+
+    if (countBadge) countBadge.textContent = orders.length;
+
+    // Read current filter inputs
+    const customerInput = document.getElementById("adminHistoryCustomerSearch");
+    const startDateInput = document.getElementById("adminHistoryStartDate");
+    const endDateInput = document.getElementById("adminHistoryEndDate");
+    const statusSelect = document.getElementById("adminHistoryStatusFilter");
+
+    const queryCustomer = (customerInput ? customerInput.value : adminHistoryFilters.customer).trim().toLowerCase();
+    const queryStart = startDateInput ? startDateInput.value : adminHistoryFilters.startDate;
+    const queryEnd = endDateInput ? endDateInput.value : adminHistoryFilters.endDate;
+    const queryStatus = (statusSelect ? statusSelect.value : adminHistoryFilters.status).toUpperCase();
+
+    // Filter orders
+    const filtered = orders.filter((ord) => {
+      // 1. Customer Name & Contact search
+      if (queryCustomer) {
+        const cName = String(ord.customer_name || ord.customer || "").toLowerCase();
+        const cPhone = String(ord.phone || "").toLowerCase();
+        const oId = String(ord.order_id || ord.id || "").toLowerCase();
+        const items = String(ord.items_summary || ord.jobDescription || "").toLowerCase();
+        if (!cName.includes(queryCustomer) && !cPhone.includes(queryCustomer) && !oId.includes(queryCustomer) && !items.includes(queryCustomer)) {
+          return false;
+        }
+      }
+
+      // 2. Date Range filter (ISO or YYYY-MM-DD)
+      if (queryStart || queryEnd) {
+        const rawDate = ord.date || ord.orderDate || "";
+        let orderDateStr = "";
+        try {
+          const d = new Date(rawDate);
+          if (!isNaN(d.getTime())) {
+            const yyyy = d.getFullYear();
+            const mm = String(d.getMonth() + 1).padStart(2, "0");
+            const dd = String(d.getDate()).padStart(2, "0");
+            orderDateStr = `${yyyy}-${mm}-${dd}`;
+          }
+        } catch (_) {}
+
+        if (!orderDateStr && typeof rawDate === "string" && rawDate.length >= 10) {
+          orderDateStr = rawDate.slice(0, 10);
+        }
+
+        if (orderDateStr) {
+          if (queryStart && orderDateStr < queryStart) return false;
+          if (queryEnd && orderDateStr > queryEnd) return false;
+        }
+      }
+
+      // 3. Status filter
+      if (queryStatus && queryStatus !== "ALL") {
+        const norm = normalizeStageName(ord.status).toUpperCase();
+        if (queryStatus === "CONFIRMED") {
+          const isConfirmed = norm === "CONFIRMED" || norm === "PRODUCTION" || norm === "READY" || norm === "SHIPPED" || norm === "DELIVERED";
+          if (!isConfirmed) return false;
+        } else if (norm !== queryStatus) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+
+    // Sort by date descending
+    filtered.sort((a, b) => {
+      const da = new Date(a.date || a.orderDate || 0).getTime();
+      const db = new Date(b.date || b.orderDate || 0).getTime();
+      return db - da;
+    });
+
+    // Compute KPI Stats
+    const totalOrdersCount = orders.length;
+    const filteredCount = filtered.length;
+    let totalRevenue = 0;
+    let confirmedCount = 0;
+
+    filtered.forEach((o) => {
+      const val = Number(o.grand_total || o.grandTotal || o.amount || 0);
+      totalRevenue += val;
+      const norm = normalizeStageName(o.status);
+      if (norm === "Confirmed" || norm === "Production" || norm === "Ready" || norm === "Shipped" || norm === "Delivered") {
+        confirmedCount++;
+      }
+    });
+
+    const aov = filteredCount > 0 ? Math.round(totalRevenue / filteredCount) : 0;
+
+    const elStatOrders = document.getElementById("historyStatTotalOrders");
+    const elStatOrdersSub = document.getElementById("historyStatOrdersSub");
+    const elStatRevenue = document.getElementById("historyStatTotalRevenue");
+    const elStatConfirmed = document.getElementById("historyStatConfirmedCount");
+    const elStatAOV = document.getElementById("historyStatAOV");
+    const elCountNotice = document.getElementById("adminHistoryRecordCountNotice");
+
+    if (elStatOrders) elStatOrders.textContent = filteredCount;
+    if (elStatOrdersSub) elStatOrdersSub.textContent = `Showing ${filteredCount} of ${totalOrdersCount} records`;
+    if (elStatRevenue) elStatRevenue.textContent = `₹${totalRevenue.toLocaleString("en-IN")}`;
+    if (elStatConfirmed) elStatConfirmed.textContent = confirmedCount;
+    if (elStatAOV) elStatAOV.textContent = `₹${aov.toLocaleString("en-IN")}`;
+    if (elCountNotice) elCountNotice.textContent = `Showing ${filteredCount} of ${totalOrdersCount} matching records`;
+
+    // Render Table Rows
+    tableBody.innerHTML = "";
+    if (filtered.length === 0) {
+      tableBody.innerHTML = `
+        <tr>
+          <td colspan="7" class="text-center py-5 text-muted">
+            <i class="bi bi-calendar-x fs-1 d-block mb-2 text-secondary opacity-50"></i>
+            <div class="fw-bold fs-6 text-dark">No historical orders match the selected filters</div>
+            <div class="small mt-1 text-muted">Try adjusting the customer name search or expanding the date range.</div>
+            <button type="button" class="btn btn-sm btn-outline-primary mt-3" id="btnEmptyResetHistory">
+              <i class="bi bi-arrow-counterclockwise me-1"></i> Reset All Filters
+            </button>
+          </td>
+        </tr>
+      `;
+      document.getElementById("btnEmptyResetHistory")?.addEventListener("click", () => {
+        document.getElementById("btnResetAdminHistoryFilters")?.click();
+      });
+      return;
+    }
+
+    filtered.forEach((ord) => {
+      const tr = document.createElement("tr");
+      const normStatus = normalizeStageName(ord.status);
+      const isConfirmed = normStatus === "Confirmed" || normStatus === "Production" || normStatus === "Ready" || normStatus === "Shipped" || normStatus === "Delivered";
+
+      const statusBadgeClass =
+        normStatus === "Delivered" ? "bg-success text-white" :
+        normStatus === "Shipped" ? "bg-indigo text-white" :
+        normStatus === "Ready" ? "bg-teal text-white" :
+        normStatus === "Production" ? "bg-warning text-dark" :
+        normStatus === "Confirmed" ? "bg-info text-dark" :
+        "bg-primary text-white";
+
+      const grandTotal = Number(ord.grand_total || ord.grandTotal || ord.amount || 0);
+      const billDriveUrl = ord.bill_drive_link || "https://drive.google.com/drive/folders/1zIQsMQvEssVUEeogtimdijxvn41d7tCD";
+      const isDirectFile = billDriveUrl.includes("/file/d/");
+
+      let displayDate = ord.date || ord.orderDate || "Not recorded";
+      try {
+        const d = new Date(displayDate);
+        if (!isNaN(d.getTime())) {
+          displayDate = d.toLocaleDateString("en-IN", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric"
+          });
+        }
+      } catch (_) {}
+
+      tr.innerHTML = `
+        <td>
+          <div class="fw-bold font-monospace text-primary">${ord.order_id || ord.id}</div>
+          ${ord.notes ? `<div class="extra-small text-muted text-truncate" style="max-width: 130px;" title="${ord.notes}">${ord.notes}</div>` : ""}
+        </td>
+        <td>
+          <div class="fw-bold text-dark">${ord.customer_name || ord.customer || "Valued Client"}</div>
+          <div class="small text-muted"><i class="bi bi-telephone text-success me-1"></i>${ord.phone || "No phone"}</div>
+          ${ord.address ? `<div class="extra-small text-muted text-truncate" style="max-width: 200px;" title="${ord.address}"><i class="bi bi-geo-alt me-1"></i>${ord.address}</div>` : ""}
+        </td>
+        <td>
+          <div class="small fw-semibold text-dark">${displayDate}</div>
+          <div class="extra-small text-muted">${ord.date ? String(ord.date).slice(11, 16) : ""}</div>
+        </td>
+        <td>
+          <div class="small text-dark text-break" style="max-width: 260px;">
+            ${ord.items_summary || ord.jobDescription || "Commercial Print Order"}
+          </div>
+          ${ord.category ? `<span class="badge bg-light text-secondary border extra-small mt-1">${ord.category}</span>` : ""}
+        </td>
+        <td>
+          <div class="fw-bolder fs-6 text-success font-monospace">₹${grandTotal.toLocaleString("en-IN")}</div>
+          <div class="extra-small text-muted">${ord.paymentStatus || "Payment Logged"}</div>
+        </td>
+        <td>
+          <span class="badge ${statusBadgeClass} rounded-pill px-2 py-1">${normStatus}</span>
+        </td>
+        <td>
+          <div class="d-flex align-items-center gap-1 flex-wrap">
+            <button type="button" class="btn btn-sm ${isConfirmed ? 'btn-success text-white' : 'btn-outline-primary'} btn-print-history-invoice" data-id="${ord.order_id || ord.id}" title="${isConfirmed ? 'Generate Printable PDF Invoice (Confirmed)' : 'Preview Pro-Forma Invoice'}">
+              <i class="bi bi-file-earmark-pdf-fill me-1"></i> ${isConfirmed ? 'Print PDF Invoice' : 'Pro-Forma'}
+            </button>
+            <a href="${billDriveUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary" title="${isDirectFile ? 'Open Drive PDF' : 'Open Drive Folder'}">
+              <i class="bi bi-google"></i>
+            </a>
+          </div>
+        </td>
+      `;
+
+      tableBody.appendChild(tr);
+    });
+
+    // Wire Print PDF Invoice click handlers in history table
+    tableBody.querySelectorAll(".btn-print-history-invoice").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const orderId = btn.getAttribute("data-id");
+        const ord = orders.find((o) => (o.order_id === orderId || o.id === orderId));
+        if (ord) {
+          openPrintableInvoiceModal(ord, DEFAULT_BILL_SETTINGS);
+        }
+      });
+    });
+  };
+
+  // Wire Admin Order History filter listeners
+  const inputHistSearch = document.getElementById("adminHistoryCustomerSearch");
+  const inputHistStart = document.getElementById("adminHistoryStartDate");
+  const inputHistEnd = document.getElementById("adminHistoryEndDate");
+  const selectHistStatus = document.getElementById("adminHistoryStatusFilter");
+  const btnResetHist = document.getElementById("btnResetAdminHistoryFilters");
+  const btnRefreshHist = document.getElementById("btnRefreshAdminHistory");
+  const btnExportHistCsv = document.getElementById("btnExportAdminHistoryCsv");
+
+  if (inputHistSearch) inputHistSearch.addEventListener("input", () => renderOrderHistoryTable());
+  if (inputHistStart) inputHistStart.addEventListener("change", () => renderOrderHistoryTable());
+  if (inputHistEnd) inputHistEnd.addEventListener("change", () => renderOrderHistoryTable());
+  if (selectHistStatus) selectHistStatus.addEventListener("change", () => renderOrderHistoryTable());
+
+  if (btnResetHist) {
+    btnResetHist.addEventListener("click", () => {
+      if (inputHistSearch) inputHistSearch.value = "";
+      if (inputHistStart) inputHistStart.value = "";
+      if (inputHistEnd) inputHistEnd.value = "";
+      if (selectHistStatus) selectHistStatus.value = "ALL";
+      document.querySelectorAll(".admin-hist-preset").forEach((b) => b.classList.toggle("active", b.getAttribute("data-preset") === "all"));
+      renderOrderHistoryTable();
+    });
+  }
+
+  if (btnRefreshHist) {
+    btnRefreshHist.addEventListener("click", async () => {
+      btnRefreshHist.disabled = true;
+      btnRefreshHist.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Refreshing...';
+      try {
+        await renderOrderHistoryTable();
+      } finally {
+        btnRefreshHist.disabled = false;
+        btnRefreshHist.innerHTML = '<i class="bi bi-arrow-clockwise"></i> Refresh History';
+      }
+    });
+  }
+
+  // Wire Quick Preset buttons
+  document.querySelectorAll(".admin-hist-preset").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".admin-hist-preset").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      const preset = btn.getAttribute("data-preset");
+      const today = new Date();
+      const formatDateStr = (d) => {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+        return `${y}-${m}-${day}`;
+      };
+
+      if (preset === "all") {
+        if (inputHistStart) inputHistStart.value = "";
+        if (inputHistEnd) inputHistEnd.value = "";
+      } else if (preset === "today") {
+        const s = formatDateStr(today);
+        if (inputHistStart) inputHistStart.value = s;
+        if (inputHistEnd) inputHistEnd.value = s;
+      } else if (preset === "last7") {
+        const past7 = new Date(today);
+        past7.setDate(past7.getDate() - 7);
+        if (inputHistStart) inputHistStart.value = formatDateStr(past7);
+        if (inputHistEnd) inputHistEnd.value = formatDateStr(today);
+      } else if (preset === "last30") {
+        const past30 = new Date(today);
+        past30.setDate(past30.getDate() - 30);
+        if (inputHistStart) inputHistStart.value = formatDateStr(past30);
+        if (inputHistEnd) inputHistEnd.value = formatDateStr(today);
+      } else if (preset === "thisMonth") {
+        const firstOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+        if (inputHistStart) inputHistStart.value = formatDateStr(firstOfMonth);
+        if (inputHistEnd) inputHistEnd.value = formatDateStr(today);
+      }
+      renderOrderHistoryTable();
+    });
+  });
+
+  // Export History CSV
+  if (btnExportHistCsv) {
+    btnExportHistCsv.addEventListener("click", async () => {
+      const orders = await sheetsBridge.getOrders();
+      if (!orders || orders.length === 0) return;
+      const headers = ["Order ID", "Customer Name", "Phone", "Date", "Items Summary", "Total Amount", "Status"];
+      const rows = orders.map((o) => [
+        `"${o.order_id || o.id}"`,
+        `"${(o.customer_name || o.customer || '').replace(/"/g, '""')}"`,
+        `"${o.phone || ''}"`,
+        `"${o.date || o.orderDate || ''}"`,
+        `"${(o.items_summary || o.jobDescription || '').replace(/"/g, '""')}"`,
+        o.grand_total || o.grandTotal || o.amount || 0,
+        `"${normalizeStageName(o.status)}"`
+      ]);
+      const csvContent = [headers.join(","), ...rows.map(r => r.join(","))].join("\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.setAttribute("href", url);
+      link.setAttribute("download", `SMCG_Order_History_${new Date().toISOString().slice(0, 10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    });
+  }
+
   renderOrdersTable();
+
+  // ==========================================================================
+  // Active Orders Workflow Progression Tracker (6-Stage Pipeline Engine)
+  // Categories: New -> Confirmed -> Production -> Ready -> Shipped -> Delivered
+  // ==========================================================================
+  const WORKFLOW_ORDER_STAGES = ["New", "Confirmed", "Production", "Ready", "Shipped", "Delivered"];
+
+  function normalizeStageName(rawStatus) {
+    if (!rawStatus) return "New";
+    const s = String(rawStatus).trim().toUpperCase();
+    if (s.includes("DELIVER")) return "Delivered";
+    if (s.includes("SHIP") || s.includes("DISPATCH")) return "Shipped";
+    if (s.includes("READY")) return "Ready";
+    if (s.includes("PRINT") || s.includes("PROD") || s.includes("PRESS")) return "Production";
+    if (s.includes("CONFIRM") || s.includes("PROCESS") || s.includes("APPROV")) return "Confirmed";
+    return "New";
+  }
+
+  const updateOrderStatusEverywhere = async (orderId, newStatus) => {
+    // 1. Update in sheetsBridge
+    await sheetsBridge.updateOrderStatus(orderId, newStatus);
+
+    // 2. Update in smcg_sheet_orders
+    try {
+      const orders = JSON.parse(localStorage.getItem("smcg_sheet_orders") || "[]");
+      const target = orders.find(o => o.order_id === orderId || o.id === orderId);
+      if (target) {
+        target.status = newStatus;
+        localStorage.setItem("smcg_sheet_orders", JSON.stringify(orders));
+      }
+    } catch (_) {}
+
+    // 3. Update in smcg_order_dashboard_data
+    try {
+      const dashOrders = JSON.parse(localStorage.getItem("smcg_order_dashboard_data") || "[]");
+      const targetDash = dashOrders.find(o => o.id === orderId || o.order_id === orderId);
+      if (targetDash) {
+        targetDash.status = newStatus;
+        localStorage.setItem("smcg_order_dashboard_data", JSON.stringify(dashOrders));
+      }
+    } catch (_) {}
+  };
+
+  const getAllAdminOrders = async () => {
+    const raw = await sheetsBridge.getOrders();
+    const orders = (raw || []).map(normalizeOrderRecord).filter(Boolean);
+
+    // Also merge from smcg_order_dashboard_data if available
+    try {
+      const dashOrders = JSON.parse(localStorage.getItem("smcg_order_dashboard_data") || "[]");
+      if (Array.isArray(dashOrders) && dashOrders.length > 0) {
+        dashOrders.forEach(d => {
+          const id = d.id || d.order_id;
+          if (id && !orders.some(o => o.order_id === id)) {
+            orders.push({
+              order_id: id,
+              customer_name: d.customer || d.customer_name || "Customer",
+              phone: d.phone || "+91 94431 00000",
+              address: d.address || "Sivakasi, Tamil Nadu",
+              date: d.orderDate || d.date || "2026-09-28",
+              items_summary: d.jobDescription || d.items_summary || "Carton / Printing Job",
+              subtotal: Math.round((d.amount || 0) / 1.18),
+              discount: 0,
+              grand_total: d.amount || 0,
+              status: d.status || "New",
+              notes: d.notes || "",
+              bill_drive_link: d.bill_drive_link || ""
+            });
+          }
+        });
+      }
+    } catch (_) {}
+
+    return orders;
+  };
+
+  let activeWfStageFilter = "All";
+  let activeWfSearchQuery = "";
+  let isWfListenersWired = false;
+
+  const renderWorkflowTrackingComponent = async (ordersList) => {
+    const container = document.getElementById("wfTrackerOrdersContainer");
+    if (!container) return;
+
+    const allOrders = ordersList && ordersList.length > 0 ? ordersList : await getAllAdminOrders();
+
+    const enrichedOrders = allOrders.map(o => {
+      const stage = normalizeStageName(o.status);
+      const stageIndex = WORKFLOW_ORDER_STAGES.indexOf(stage);
+      return {
+        ...o,
+        workflowStage: stage,
+        stageStep: stageIndex !== -1 ? stageIndex + 1 : 1
+      };
+    });
+
+    const stageCounts = {
+      All: 0,
+      New: 0,
+      Confirmed: 0,
+      Production: 0,
+      Ready: 0,
+      Shipped: 0,
+      Delivered: 0
+    };
+
+    enrichedOrders.forEach(o => {
+      stageCounts.All++;
+      if (stageCounts[o.workflowStage] !== undefined) {
+        stageCounts[o.workflowStage]++;
+      }
+    });
+
+    const activeJobsCount = enrichedOrders.filter(o => o.workflowStage !== "Delivered").length;
+    const badgeActiveEl = document.getElementById("wfTrackerActiveCount");
+    if (badgeActiveEl) badgeActiveEl.textContent = `${activeJobsCount} Active Jobs`;
+
+    const countMap = {
+      wfStageCountAll: stageCounts.All,
+      wfStageCountNew: stageCounts.New,
+      wfStageCountConfirmed: stageCounts.Confirmed,
+      wfStageCountProduction: stageCounts.Production,
+      wfStageCountReady: stageCounts.Ready,
+      wfStageCountShipped: stageCounts.Shipped
+    };
+    Object.entries(countMap).forEach(([id, val]) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = val;
+    });
+
+    let filtered = enrichedOrders;
+    if (activeWfStageFilter !== "All") {
+      filtered = filtered.filter(o => o.workflowStage === activeWfStageFilter);
+    } else {
+      filtered = [...filtered].sort((a, b) => {
+        if (a.workflowStage === "Delivered" && b.workflowStage !== "Delivered") return 1;
+        if (a.workflowStage !== "Delivered" && b.workflowStage === "Delivered") return -1;
+        return 0;
+      });
+    }
+
+    if (activeWfSearchQuery.trim()) {
+      const q = activeWfSearchQuery.toLowerCase().trim();
+      filtered = filtered.filter(o =>
+        (o.order_id && o.order_id.toLowerCase().includes(q)) ||
+        (o.customer_name && o.customer_name.toLowerCase().includes(q)) ||
+        (o.phone && o.phone.toLowerCase().includes(q)) ||
+        (o.items_summary && o.items_summary.toLowerCase().includes(q))
+      );
+    }
+
+    if (filtered.length === 0) {
+      container.innerHTML = `
+        <div class="p-4 rounded-4 bg-light text-center border">
+          <i class="bi bi-inbox fs-3 text-muted mb-2 d-block"></i>
+          <h6 class="fw-bold text-dark mb-1">No Orders in "${activeWfStageFilter}" Stage</h6>
+          <p class="extra-small text-muted mb-0">No active print jobs currently match your selected workflow stage or query.</p>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = filtered.map(ord => {
+      const step = ord.stageStep;
+      const percent = Math.min(100, Math.round(((step - 1) / 5) * 100));
+
+      const stageColors = {
+        New: "primary",
+        Confirmed: "info",
+        Production: "warning",
+        Ready: "teal",
+        Shipped: "indigo",
+        Delivered: "success"
+      };
+      const col = stageColors[ord.workflowStage] || "primary";
+
+      const billUrl = ord.bill_drive_link || "https://drive.google.com/drive/folders/1zIQsMQvEssVUEeogtimdijxvn41d7tCD";
+      const isDirectFile = billUrl.includes("/file/d/");
+
+      return `
+        <div class="wf-order-row-card shadow-sm">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2 pb-2 border-bottom">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <span class="badge bg-dark font-monospace">${ord.order_id}</span>
+              <strong class="text-dark">${ord.customer_name}</strong>
+              <span class="text-muted extra-small"><i class="bi bi-telephone text-success"></i> ${ord.phone || "Contact Press"}</span>
+              ${ord.address ? `<span class="text-muted extra-small d-none d-md-inline text-truncate" style="max-width: 200px;"><i class="bi bi-geo-alt"></i> ${ord.address}</span>` : ""}
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <span class="fw-bold font-monospace text-dark fs-6">₹${Number(ord.grand_total).toLocaleString("en-IN")}</span>
+              <span class="badge bg-${col}-subtle text-${col} border border-${col} px-2 py-1 fw-bold extra-small">
+                ${ord.workflowStage} (${step}/6)
+              </span>
+              ${step < 6 ? `
+                <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2 extra-small fw-bold btn-advance-wf-order" data-id="${ord.order_id}" data-current="${ord.workflowStage}">
+                  Advance <i class="bi bi-arrow-right"></i>
+                </button>
+              ` : `
+                <span class="badge bg-success-subtle text-success extra-small fw-bold"><i class="bi bi-check-all"></i> Fulfilled</span>
+              `}
+              <select class="form-select form-select-sm wf-select-order-stage d-inline-block w-auto py-1 px-2 extra-small font-monospace" data-id="${ord.order_id}">
+                ${WORKFLOW_ORDER_STAGES.map(s => `
+                  <option value="${s}" ${s === ord.workflowStage ? "selected" : ""}>${s}</option>
+                `).join("")}
+              </select>
+              <a href="${billUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm ${isDirectFile ? "btn-success" : "btn-outline-success"} py-1 px-2 extra-small" title="Google Drive Invoice">
+                <i class="bi bi-file-earmark-pdf"></i> Bill
+              </a>
+            </div>
+          </div>
+
+          <div class="row align-items-center g-3">
+            <div class="col-lg-4 col-md-5">
+              <div class="small fw-semibold text-dark text-truncate" title="${ord.items_summary}">
+                ${ord.items_summary}
+              </div>
+              <div class="extra-small text-muted d-flex align-items-center gap-2 mt-1">
+                <span><i class="bi bi-calendar3 text-muted"></i> ${ord.date || "Today"}</span>
+                ${ord.notes ? `<span class="text-truncate" style="max-width: 180px;"><i class="bi bi-tag-fill text-warning"></i> ${ord.notes}</span>` : ""}
+              </div>
+            </div>
+            
+            <div class="col-lg-8 col-md-7">
+              <!-- 6-Stage Visual Stepper Progression Track -->
+              <div class="wf-stepper-track">
+                <div class="wf-stepper-line-bg"></div>
+                <div class="wf-stepper-line-fill" style="width: calc(${percent}% - 14px);"></div>
+                
+                ${WORKFLOW_ORDER_STAGES.map((s, idx) => {
+                  const nodeStep = idx + 1;
+                  const isCompleted = nodeStep < step;
+                  const isCurrent = nodeStep === step;
+                  const stateClass = isCurrent ? "current" : isCompleted ? "completed" : "";
+                  const iconOrNum = isCompleted
+                    ? '<i class="bi bi-check"></i>'
+                    : isCurrent && nodeStep === 6
+                    ? '<i class="bi bi-check-all"></i>'
+                    : nodeStep;
+
+                  return `
+                    <div class="wf-step-node ${stateClass}" data-order-id="${ord.order_id}" data-set-stage="${s}" title="Set status to ${s}">
+                      <div class="wf-step-dot">${iconOrNum}</div>
+                      <span class="wf-step-label">${s}</span>
+                    </div>
+                  `;
+                }).join("")}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    container.querySelectorAll(".btn-advance-wf-order").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const orderId = btn.dataset.id;
+        const currentStage = btn.dataset.current;
+        const currIdx = WORKFLOW_ORDER_STAGES.indexOf(currentStage);
+        if (currIdx !== -1 && currIdx < WORKFLOW_ORDER_STAGES.length - 1) {
+          const nextStage = WORKFLOW_ORDER_STAGES[currIdx + 1];
+          btn.disabled = true;
+          btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+          await updateOrderStatusEverywhere(orderId, nextStage);
+          await renderQuickDashboard();
+          await renderOrdersTable();
+        }
+      });
+    });
+
+    container.querySelectorAll(".wf-select-order-stage").forEach(sel => {
+      sel.addEventListener("change", async (e) => {
+        const orderId = sel.dataset.id;
+        const newStage = e.target.value;
+        sel.disabled = true;
+        await updateOrderStatusEverywhere(orderId, newStage);
+        await renderQuickDashboard();
+        await renderOrdersTable();
+      });
+    });
+
+    container.querySelectorAll(".wf-step-node").forEach(node => {
+      node.addEventListener("click", async () => {
+        const orderId = node.dataset.orderId;
+        const targetStage = node.dataset.setStage;
+        if (orderId && targetStage) {
+          await updateOrderStatusEverywhere(orderId, targetStage);
+          await renderQuickDashboard();
+          await renderOrdersTable();
+        }
+      });
+    });
+  };
+
+  const setupWorkflowTrackerListeners = () => {
+    if (isWfListenersWired) return;
+    isWfListenersWired = true;
+
+    document.querySelectorAll(".wf-stage-pill").forEach(pill => {
+      pill.addEventListener("click", () => {
+        document.querySelectorAll(".wf-stage-pill").forEach(p => p.classList.remove("active"));
+        pill.classList.add("active");
+        activeWfStageFilter = pill.dataset.wfStage || "All";
+        renderWorkflowTrackingComponent();
+      });
+    });
+
+    const searchInput = document.getElementById("wfTrackerSearchInput");
+    if (searchInput) {
+      searchInput.addEventListener("input", (e) => {
+        activeWfSearchQuery = e.target.value;
+        renderWorkflowTrackingComponent();
+      });
+    }
+
+    const refreshBtn = document.getElementById("btnRefreshWorkflowTracker");
+    if (refreshBtn) {
+      refreshBtn.addEventListener("click", async () => {
+        refreshBtn.disabled = true;
+        refreshBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>';
+        try {
+          await renderQuickDashboard();
+        } finally {
+          refreshBtn.disabled = false;
+          refreshBtn.innerHTML = '<i class="bi bi-arrow-clockwise me-1"></i> Refresh';
+        }
+      });
+    }
+  };
 
   // ==========================================
   // Quick Dashboard Controller
@@ -915,7 +1168,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (elAgentCount) elAgentCount.textContent = String(agents.length);
     if (elAgentDue) elAgentDue.textContent = `₹${agentDue.toLocaleString("en-IN")}`;
 
-    // Render Recent Orders on Dashboard Table
+    // 5. Render Active Orders Workflow Progression Tracker Component
+    await renderWorkflowTrackingComponent(orders);
+    setupWorkflowTrackerListeners();
+
+    // 6. Render Recent Orders on Dashboard Table
     const recentOrdersTable = document.getElementById("dashRecentOrdersTableBody");
     if (recentOrdersTable) {
       recentOrdersTable.innerHTML = "";
@@ -925,16 +1182,19 @@ document.addEventListener("DOMContentLoaded", async () => {
       } else {
         latestOrders.forEach((ord) => {
           const tr = document.createElement("tr");
+          const normStatus = normalizeStageName(ord.status);
           const statusBadge =
-            ord.status === "DELIVERED"
+            normStatus === "Delivered"
               ? "badge bg-success"
-              : ord.status === "SHIPPED"
+              : normStatus === "Shipped"
+              ? "badge bg-indigo text-white"
+              : normStatus === "Ready"
+              ? "badge bg-teal text-white"
+              : normStatus === "Production"
+              ? "badge bg-warning text-dark"
+              : normStatus === "Confirmed"
               ? "badge bg-info text-dark"
-              : ord.status === "PRINTING"
-              ? "badge bg-secondary text-white"
-              : ord.status === "PROCESSING"
-              ? "badge bg-primary"
-              : "badge bg-warning text-dark";
+              : "badge bg-primary";
 
           tr.innerHTML = `
             <td><strong class="font-monospace text-primary">${ord.order_id}</strong></td>
@@ -944,14 +1204,15 @@ document.addEventListener("DOMContentLoaded", async () => {
             </td>
             <td><div class="text-truncate" style="max-width: 170px;" title="${ord.items_summary}">${ord.items_summary}</div></td>
             <td><strong class="text-dark">₹${Number(ord.grand_total).toLocaleString("en-IN")}</strong></td>
-            <td><span class="${statusBadge}">${ord.status}</span></td>
+            <td><span class="${statusBadge}">${normStatus}</span></td>
             <td class="text-end">
               <select class="form-select form-select-xs dash-order-status-sel" data-id="${ord.order_id}" style="width: 110px; font-size: 11px; padding: 2px 5px;">
-                <option value="NEW" ${ord.status === "NEW" ? "selected" : ""}>NEW</option>
-                <option value="PROCESSING" ${ord.status === "PROCESSING" ? "selected" : ""}>PROCESSING</option>
-                <option value="PRINTING" ${ord.status === "PRINTING" ? "selected" : ""}>PRINTING</option>
-                <option value="SHIPPED" ${ord.status === "SHIPPED" ? "selected" : ""}>SHIPPED</option>
-                <option value="DELIVERED" ${ord.status === "DELIVERED" ? "selected" : ""}>DELIVERED</option>
+                <option value="New" ${normStatus === "New" ? "selected" : ""}>New</option>
+                <option value="Confirmed" ${normStatus === "Confirmed" ? "selected" : ""}>Confirmed</option>
+                <option value="Production" ${normStatus === "Production" ? "selected" : ""}>Production</option>
+                <option value="Ready" ${normStatus === "Ready" ? "selected" : ""}>Ready</option>
+                <option value="Shipped" ${normStatus === "Shipped" ? "selected" : ""}>Shipped</option>
+                <option value="Delivered" ${normStatus === "Delivered" ? "selected" : ""}>Delivered</option>
               </select>
             </td>
           `;
@@ -963,7 +1224,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           sel.addEventListener("change", async (e) => {
             const ordId = sel.getAttribute("data-id");
             const newStatus = e.target.value;
-            await sheetsBridge.updateOrderStatus(ordId, newStatus);
+            await updateOrderStatusEverywhere(ordId, newStatus);
             renderQuickDashboard();
             renderOrdersTable();
           });
@@ -2642,7 +2903,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       builder_sides: document.getElementById("formBuilderSides")?.value || "Double Side (Front & Back)",
       builder_finishing: document.getElementById("formBuilderFinishing")?.value || "Thermal Matt Lamination",
       description: (document.getElementById("formProductDesc") || document.getElementById("modalDescription"))?.value || "",
-      image: "assets/images/products/rigid-box.jpg"
+      image: "/assets/images/products/rigid-box.webp"
     };
 
     if (isEdit) {
@@ -2710,7 +2971,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   };
 
-  const refreshAllAdminData = async () => {
+  refreshAllAdminData = async () => {
     updateSyncStatusUI("loading");
     try {
       products = await sheetsBridge.getProducts(true);
@@ -2739,6 +3000,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       updateSyncStatusUI("warning");
     }
   };
+
+  // If session is already authenticated and active on load, perform initial data load
+  if (adminAuth.currentUser) {
+    refreshAllAdminData();
+  }
 
   // Wire Forced Sync Check button
   const btnForcedSyncCheck = document.getElementById("btnForcedSyncCheck");

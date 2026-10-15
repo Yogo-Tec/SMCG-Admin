@@ -1,6 +1,6 @@
 {
   "name": "Sri Mahavishnu Colour Graphicz",
-  "description": "Sri Mahavishnu Colour Graphicz - Premium Branding, Print & Packaging Solutions website featuring 3D showcase, product catalogue, quote calculator, and order management.",
+    "description": "Ecommerce Dashboard & Production Order Management Platform for Sri Mahavishnu Colour Graphicz Sivakasi. Features sales revenue analytics, workflow progression (New → Confirmed → Production → Ready → Shipped → Delivered), mobile-responsive cards, dispatch tracking, and courier consignment receipts.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

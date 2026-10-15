@@ -11,11 +11,20 @@
     "total_orders": 14,
     "total_sales": 184500,
     "commission_earned": 14760,
-    "settled_amount": 10000,
-    "balance_due": 4760,
+    "settled_amount": 10050,
+    "balance_due": 4710,
     "status": "ACTIVE",
     "created_at": "2026-01-10",
     "settlement_history": [
+      {
+        "id": "SET-1883",
+        "date": "2026-10-12",
+        "timestamp": 1791835071883,
+        "amount": 50,
+        "payment_mode": "Cash",
+        "reference": "DUP-TEST-REF",
+        "notes": "Settlement processed"
+      },
       {
         "id": "SET-001",
         "date": "2026-02-15",

@@ -20,6 +20,7 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
   <link rel="stylesheet" href="css/main.css">
   <link rel="stylesheet" href="css/responsive.css">
+  <link rel="stylesheet" href="/css/navbar.css">
 </head>
 
 <body>
@@ -27,11 +28,13 @@
   <canvas id="globalDotGridCanvas"></canvas>
 
   <!-- Site Navigation Header -->
+    <!-- Site Navigation Header -->
+    <!-- Site Navigation Header -->
   <header class="site-header" id="top">
     <div class="site-container header-row">
-      <a class="brand" href="index.html" aria-label="Sri Mahavishnu Colour Graphicz home">
+      <a class="brand" href="/index.html" aria-label="Sri Mahavishnu Colour Graphicz home">
         <span class="brand-mark">
-          <img src="assets/images/logo/colour-graphicz.png" alt="Sri Mahavishnu Colour Graphicz logo">
+          <img src="/assets/images/logo/colour-graphicz.webp" alt="Sri Mahavishnu Colour Graphicz logo">
         </span>
         <span class="brand-copy">
           <span>Sri Mahavishnu</span>
@@ -41,27 +44,30 @@
 
       <div class="navbar-capsule navbar navbar-expand-lg" aria-label="Primary navigation">
         <div class="collapse navbar-collapse" id="siteNavigation">
-          <ul class="navbar-nav nav-links mx-auto">
-            <li class="nav-item"><a class="nav-link active" aria-current="page" href="index.html">Home</a></li>
-            <li class="nav-item"><a class="nav-link" href="pages/about.html">About</a></li>
-            <li class="nav-item"><a class="nav-link" href="pages/services.html">Services</a></li>
-            <li class="nav-item"><a class="nav-link" href="pages/all-categories.html">All Categories</a></li>
-            <li class="nav-item"><a class="nav-link" href="pages/portfolio.html">Portfolio</a></li>
-            <li class="nav-item"><a class="nav-link" href="pages/gallery.html">Gallery</a></li>
-            <li class="nav-item"><a class="nav-link" href="pages/contact.html">Contact Us</a></li>
+          <ul class="navbar-nav nav-links">
+
+            <li class="nav-item"><a class="nav-link active" aria-current="page" href="/index.html">Home</a></li>
+            <li class="nav-item"><a class="nav-link "  href="/pages/about.html">About</a></li>
+            <li class="nav-item"><a class="nav-link "  href="/pages/services.html">Services</a></li>
+            <li class="nav-item"><a class="nav-link "  href="/pages/all-categories.html">All Categories</a></li>
+            <li class="nav-item"><a class="nav-link "  href="/pages/portfolio.html">Portfolio</a></li>
+            <li class="nav-item"><a class="nav-link "  href="/pages/gallery.html">Gallery</a></li>
+            <li class="nav-item"><a class="nav-link "  href="/pages/contact.html">Contact Us</a></li>
           </ul>
-          <div class="d-flex align-items-center gap-2">
-            <a class="quote-button" href="pages/quotation.html">Get a Free Quotation <i class="bi bi-arrow-up-right"></i></a>
-            <button type="button" class="nav-cart-btn" data-bs-toggle="offcanvas" data-bs-target="#smcgCartOffcanvas" aria-label="View Cart">
-              <i class="bi bi-bag-check-fill"></i>
-              <span>Cart</span>
-              <span class="nav-cart-badge" id="navCartBadge">0</span>
-            </button>
-          </div>
+          <a class="quote-button " href="/pages/quotation.html">Get a Free Quotation <i class="bi bi-arrow-up-right"></i></a>
         </div>
       </div>
 
       <div class="utility-tray header-actions" aria-label="Controls">
+
+        <!-- Cart Button (Outside Nav Bar) -->
+        <button type="button" class="header-cart-btn nav-cart-btn" data-bs-toggle="offcanvas"
+          data-bs-target="#smcgCartOffcanvas" aria-label="View Cart" title="View Cart">
+          <i class="bi bi-bag-check-fill"></i>
+          <span class="cart-label">Cart</span>
+          <span class="nav-cart-badge" id="navCartBadge">0</span>
+        </button>
+
         <button class="mobile-menu-btn nav-toggle" type="button" data-bs-toggle="collapse"
           data-bs-target="#siteNavigation" aria-controls="siteNavigation" aria-expanded="false"
           aria-label="Toggle navigation">
@@ -72,14 +78,6 @@
         <button class="theme-toggle" type="button" id="themeToggleBtn" aria-label="Toggle dark mode"
           title="Toggle dark mode">
           <i class="bi bi-moon-stars-fill"></i>
-        </button>
-
-        <!-- Mobile Header Quick Cart Button -->
-        <button type="button" class="mobile-header-cart-btn nav-cart-btn d-lg-none" data-bs-toggle="offcanvas"
-          data-bs-target="#smcgCartOffcanvas" aria-label="View Cart" title="View Cart">
-          <i class="bi bi-bag-check-fill"></i>
-          <span class="d-none d-sm-inline">Cart</span>
-          <span class="nav-cart-badge">0</span>
         </button>
 
         <div class="flip-clock" aria-label="Current India time">
@@ -147,7 +145,7 @@
         <div class="who-grid">
           <!-- Left Main Featured Image Card -->
           <div class="who-main-card">
-            <img src="assets/images/agency_main.png" alt="Sri Mahavishnu Colour Graphicz Studio & Creative Workspace">
+            <img src="/assets/images/agency_main.webp" alt="Sri Mahavishnu Colour Graphicz Studio & Creative Workspace">
 
             <!-- Rotating Badge in Bottom Left -->
             <div class="who-badge-rotating" aria-hidden="true">
@@ -177,7 +175,7 @@
 
             <!-- Bottom Secondary Image Card -->
             <div class="who-sec-card">
-              <img src="assets/images/agency_desk.png" alt="Creative Workstation Setup">
+              <img src="/assets/images/agency_desk.webp" alt="Creative Workstation Setup">
             </div>
           </div>
         </div>
@@ -219,53 +217,53 @@
       <div class="marquee-wrapper">
         <div class="marquee-track">
           <!-- Set 1: 11 Client Logos from assets/images/Clients LOGO -->
-          <div class="client-logo-card"><img src="assets/images/Clients LOGO/GoogleLogoSept12015.png" alt="Google Logo"
+          <div class="client-logo-card"><img src="/assets/images/Clients LOGO/GoogleLogoSept12015.webp" alt="Google Logo"
               class="client-logo-img"></div>
-          <div class="client-logo-card"><img src="assets/images/Clients LOGO/Amazon_logo.svg.webp" alt="Amazon Logo"
+          <div class="client-logo-card"><img src="/assets/images/Clients LOGO/Amazon_logo.svg.webp" alt="Amazon Logo"
               class="client-logo-img"></div>
-          <div class="client-logo-card"><img src="assets/images/Clients LOGO/Meta-Logo.png" alt="Meta Logo"
+          <div class="client-logo-card"><img src="/assets/images/Clients LOGO/Meta-Logo.webp" alt="Meta Logo"
               class="client-logo-img"></div>
-          <div class="client-logo-card"><img src="assets/images/Clients LOGO/YouTube-Logo-2015.png" alt="YouTube Logo"
+          <div class="client-logo-card"><img src="/assets/images/Clients LOGO/YouTube-Logo-2015.webp" alt="YouTube Logo"
               class="client-logo-img"></div>
-          <div class="client-logo-card"><img src="assets/images/Clients LOGO/Instagram emblema.png" alt="Instagram Logo"
+          <div class="client-logo-card"><img src="/assets/images/Clients LOGO/Instagram emblema.webp" alt="Instagram Logo"
               class="client-logo-img"></div>
-          <div class="client-logo-card"><img src="assets/images/Clients LOGO/Zomato-Logo.png" alt="Zomato Logo"
+          <div class="client-logo-card"><img src="/assets/images/Clients LOGO/Zomato-Logo.webp" alt="Zomato Logo"
               class="client-logo-img"></div>
-          <div class="client-logo-card"><img src="assets/images/Clients LOGO/Flipkart-Logo.png" alt="Flipkart Logo"
+          <div class="client-logo-card"><img src="/assets/images/Clients LOGO/Flipkart-Logo.webp" alt="Flipkart Logo"
               class="client-logo-img"></div>
-          <div class="client-logo-card"><img src="assets/images/Clients LOGO/Dominos-logo.png" alt="Dominos Logo"
+          <div class="client-logo-card"><img src="/assets/images/Clients LOGO/Dominos-logo.webp" alt="Dominos Logo"
               class="client-logo-img"></div>
-          <div class="client-logo-card"><img src="assets/images/Clients LOGO/kfc_PNG53.png" alt="KFC Logo"
+          <div class="client-logo-card"><img src="/assets/images/Clients LOGO/kfc_PNG53.webp" alt="KFC Logo"
               class="client-logo-img"></div>
-          <div class="client-logo-card"><img src="assets/images/Clients LOGO/29404-4-colours-image.png"
+          <div class="client-logo-card"><img src="/assets/images/Clients LOGO/29404-4-colours-image.webp"
               alt="4 Colours Graphic Logo" class="client-logo-img"></div>
-          <div class="client-logo-card"><img src="assets/images/Clients LOGO/pngwing.com (2).png" alt="Yahoo Logo"
+          <div class="client-logo-card"><img src="/assets/images/Clients LOGO/pngwing.com (2).webp" alt="Yahoo Logo"
               class="client-logo-img"></div>
         </div>
 
         <div class="marquee-track" aria-hidden="true">
           <!-- Set 2: Duplicate for Seamless Infinite Auto Loop Animation -->
-          <div class="client-logo-card"><img src="assets/images/Clients LOGO/GoogleLogoSept12015.png" alt="Google Logo"
+          <div class="client-logo-card"><img src="/assets/images/Clients LOGO/GoogleLogoSept12015.webp" alt="Google Logo"
               class="client-logo-img"></div>
-          <div class="client-logo-card"><img src="assets/images/Clients LOGO/Amazon_logo.svg.webp" alt="Amazon Logo"
+          <div class="client-logo-card"><img src="/assets/images/Clients LOGO/Amazon_logo.svg.webp" alt="Amazon Logo"
               class="client-logo-img"></div>
-          <div class="client-logo-card"><img src="assets/images/Clients LOGO/Meta-Logo.png" alt="Meta Logo"
+          <div class="client-logo-card"><img src="/assets/images/Clients LOGO/Meta-Logo.webp" alt="Meta Logo"
               class="client-logo-img"></div>
-          <div class="client-logo-card"><img src="assets/images/Clients LOGO/YouTube-Logo-2015.png" alt="YouTube Logo"
+          <div class="client-logo-card"><img src="/assets/images/Clients LOGO/YouTube-Logo-2015.webp" alt="YouTube Logo"
               class="client-logo-img"></div>
-          <div class="client-logo-card"><img src="assets/images/Clients LOGO/Instagram emblema.png" alt="Instagram Logo"
+          <div class="client-logo-card"><img src="/assets/images/Clients LOGO/Instagram emblema.webp" alt="Instagram Logo"
               class="client-logo-img"></div>
-          <div class="client-logo-card"><img src="assets/images/Clients LOGO/Zomato-Logo.png" alt="Zomato Logo"
+          <div class="client-logo-card"><img src="/assets/images/Clients LOGO/Zomato-Logo.webp" alt="Zomato Logo"
               class="client-logo-img"></div>
-          <div class="client-logo-card"><img src="assets/images/Clients LOGO/Flipkart-Logo.png" alt="Flipkart Logo"
+          <div class="client-logo-card"><img src="/assets/images/Clients LOGO/Flipkart-Logo.webp" alt="Flipkart Logo"
               class="client-logo-img"></div>
-          <div class="client-logo-card"><img src="assets/images/Clients LOGO/Dominos-logo.png" alt="Dominos Logo"
+          <div class="client-logo-card"><img src="/assets/images/Clients LOGO/Dominos-logo.webp" alt="Dominos Logo"
               class="client-logo-img"></div>
-          <div class="client-logo-card"><img src="assets/images/Clients LOGO/kfc_PNG53.png" alt="KFC Logo"
+          <div class="client-logo-card"><img src="/assets/images/Clients LOGO/kfc_PNG53.webp" alt="KFC Logo"
               class="client-logo-img"></div>
-          <div class="client-logo-card"><img src="assets/images/Clients LOGO/29404-4-colours-image.png"
+          <div class="client-logo-card"><img src="/assets/images/Clients LOGO/29404-4-colours-image.webp"
               alt="4 Colours Graphic Logo" class="client-logo-img"></div>
-          <div class="client-logo-card"><img src="assets/images/Clients LOGO/pngwing.com (2).png" alt="Yahoo Logo"
+          <div class="client-logo-card"><img src="/assets/images/Clients LOGO/pngwing.com (2).webp" alt="Yahoo Logo"
               class="client-logo-img"></div>
         </div>
       </div>
@@ -292,7 +290,7 @@
 
           <!-- Card 1: Marketing / VELOCITY -->
           <div class="stack-card">
-            <img src="assets/images/services/packaging.png" alt="Velocity Packaging Design" class="stack-card-bg">
+            <img src="/assets/images/services/packaging.webp" alt="Velocity Packaging Design" class="stack-card-bg">
             <div class="stack-card-overlay"></div>
             <div class="stack-card-header">
               <span class="stack-card-tag">Marketing</span>
@@ -305,7 +303,7 @@
 
           <!-- Card 2: Branding / AURA BOTANICALS -->
           <div class="stack-card">
-            <img src="assets/images/services/branding.png" alt="Aura Botanicals Luxury Cosmetics" class="stack-card-bg">
+            <img src="/assets/images/services/branding.webp" alt="Aura Botanicals Luxury Cosmetics" class="stack-card-bg">
             <div class="stack-card-overlay"></div>
             <div class="stack-card-header">
               <span class="stack-card-tag">Branding</span>
@@ -318,7 +316,7 @@
 
           <!-- Card 3: Commercial Print / SPECTRUM EDITORIAL -->
           <div class="stack-card">
-            <img src="assets/images/agency_main.png" alt="Spectrum Editorial Hardcover Catalogue" class="stack-card-bg">
+            <img src="/assets/images/agency_main.webp" alt="Spectrum Editorial Hardcover Catalogue" class="stack-card-bg">
             <div class="stack-card-overlay"></div>
             <div class="stack-card-header">
               <span class="stack-card-tag">Commercial Print</span>
@@ -331,7 +329,7 @@
 
           <!-- Card 4: Packaging / PRISM CARTONS -->
           <div class="stack-card">
-            <img src="assets/images/agency_desk.png" alt="Prism Cartons Retail Boxes" class="stack-card-bg">
+            <img src="/assets/images/agency_desk.webp" alt="Prism Cartons Retail Boxes" class="stack-card-bg">
             <div class="stack-card-overlay"></div>
             <div class="stack-card-header">
               <span class="stack-card-tag">Packaging</span>
@@ -347,7 +345,7 @@
     <section class="services-interactive-section" id="services">
       <!-- Floating Cursor Follower Image -->
       <div class="service-mouse-preview" id="serviceMousePreview">
-        <img src="assets/images/hero cards/UI- Card.png" alt="Service Preview" id="servicePreviewImg">
+        <img src="/assets/images/hero-cards/ui-card.webp" alt="Service Preview" id="servicePreviewImg">
       </div>
 
       <div class="site-container">
@@ -357,7 +355,7 @@
         </div>
 
         <div class="services-list" id="servicesList">
-          <div class="service-row" data-image="assets/images/services/branding.png">
+          <div class="service-row" data-image="/assets/images/services/branding.webp">
             <div class="service-left">
               <span class="service-num">01</span>
               <h3 class="service-name">BRAND IDENTITY</h3>
@@ -366,7 +364,7 @@
             <div class="service-btn-plus"><i class="bi bi-plus-lg"></i></div>
           </div>
 
-          <div class="service-row" data-image="assets/images/agency_main.png">
+          <div class="service-row" data-image="/assets/images/agency_main.webp">
             <div class="service-left">
               <span class="service-num">02</span>
               <h3 class="service-name">COMMERCIAL PRINTING</h3>
@@ -375,7 +373,7 @@
             <div class="service-btn-plus"><i class="bi bi-plus-lg"></i></div>
           </div>
 
-          <div class="service-row" data-image="assets/images/services/packaging.png">
+          <div class="service-row" data-image="/assets/images/services/packaging.webp">
             <div class="service-left">
               <span class="service-num">03</span>
               <h3 class="service-name">PRODUCT PACKAGING</h3>
@@ -384,7 +382,7 @@
             <div class="service-btn-plus"><i class="bi bi-plus-lg"></i></div>
           </div>
 
-          <div class="service-row" data-image="assets/images/hero cards/UI- Card.png">
+          <div class="service-row" data-image="/assets/images/hero-cards/ui-card.webp">
             <div class="service-left">
               <span class="service-num">04</span>
               <h3 class="service-name">LABELS & STICKERS</h3>
@@ -393,7 +391,7 @@
             <div class="service-btn-plus"><i class="bi bi-plus-lg"></i></div>
           </div>
 
-          <div class="service-row" data-image="assets/images/agency_desk.png">
+          <div class="service-row" data-image="/assets/images/agency_desk.webp">
             <div class="service-left">
               <span class="service-num">05</span>
               <h3 class="service-name">CATALOGUES & BROCHURES</h3>
@@ -402,7 +400,7 @@
             <div class="service-btn-plus"><i class="bi bi-plus-lg"></i></div>
           </div>
 
-          <div class="service-row" data-image="assets/images/services/branding.png">
+          <div class="service-row" data-image="/assets/images/services/branding.webp">
             <div class="service-left">
               <span class="service-num">06</span>
               <h3 class="service-name">BOOKS & PUBLISHING</h3>
@@ -411,7 +409,7 @@
             <div class="service-btn-plus"><i class="bi bi-plus-lg"></i></div>
           </div>
 
-          <div class="service-row" data-image="assets/images/agency_main.png">
+          <div class="service-row" data-image="/assets/images/agency_main.webp">
             <div class="service-left">
               <span class="service-num">07</span>
               <h3 class="service-name">LARGE FORMAT PRINT</h3>
@@ -420,7 +418,7 @@
             <div class="service-btn-plus"><i class="bi bi-plus-lg"></i></div>
           </div>
 
-          <div class="service-row" data-image="assets/images/services/packaging.png">
+          <div class="service-row" data-image="/assets/images/services/packaging.webp">
             <div class="service-left">
               <span class="service-num">08</span>
               <h3 class="service-name">PROMO & MERCHANDISE</h3>
@@ -429,7 +427,7 @@
             <div class="service-btn-plus"><i class="bi bi-plus-lg"></i></div>
           </div>
 
-          <div class="service-row" data-image="assets/images/hero cards/UI- Card.png">
+          <div class="service-row" data-image="/assets/images/hero-cards/ui-card.webp">
             <div class="service-left">
               <span class="service-num">09</span>
               <h3 class="service-name">UI/UX & WEB DESIGN</h3>
@@ -439,7 +437,7 @@
           </div>
 
           <!-- View All Services Row -->
-          <a href="#services-all" class="service-row service-view-more-row" data-image="assets/images/agency_main.png">
+          <a href="#services-all" class="service-row service-view-more-row" data-image="/assets/images/agency_main.webp">
             <div class="service-left">
               <span class="service-num">10</span>
               <h3 class="service-name">VIEW ALL SERVICES</h3>
@@ -598,7 +596,7 @@
         <div class="footer-col footer-col-brand">
           <a class="brand footer-brand" href="index.html">
             <span class="brand-mark">
-              <img src="assets/images/logo/colour-graphicz.png" alt="Sri Mahavishnu Colour Graphicz logo">
+              <img src="/assets/images/logo/colour-graphicz.webp" alt="Sri Mahavishnu Colour Graphicz logo">
             </span>
             <span class="brand-copy">
               <span>Sri Mahavishnu</span>
@@ -630,11 +628,13 @@
 
         <!-- Col 3: Quick Links -->
         <div class="footer-col">
-          <h4 class="footer-heading">Quick Links</h4>
+          <h4 class="footer-heading">Quick Links &amp; Policies</h4>
           <ul class="footer-links">
             <li><a href="pages/gallery.html">Gallery</a></li>
             <li><a href="pages/quotation.html">Get Quote</a></li>
             <li><a href="pages/contact.html">Contact Us</a></li>
+            <li><a href="pages/custom-page.html?slug=shipping-policy">Shipping &amp; LR Policy</a></li>
+            <li><a href="pages/custom-page.html?slug=faq">Printing &amp; GSM FAQs</a></li>
           </ul>
         </div>
 
@@ -670,13 +670,14 @@
     crossorigin="anonymous"></script>
 
   <!-- Modular Scripts -->
-  <script src="js/theme.js"></script>
-  <script src="js/clock.js"></script>
-  <script src="js/canvas.js"></script>
-  <script src="js/navbar.js"></script>
-  <script type="module" src="js/sheets-bridge.js"></script>
-  <script src="js/cart.js"></script>
-  <script src="js/home-interactions.js"></script>
+  <script type="module" src="/js/theme.js"></script>
+  <script type="module" src="/js/clock.js"></script>
+  <script type="module" src="/js/canvas.js"></script>
+  <script type="module" src="/js/navbar.js"></script>
+  <script type="module" src="/js/sheets-bridge.js"></script>
+  <script type="module" src="/js/cart.js"></script>
+  <script type="module" src="/js/home-interactions.js"></script>
+  <script type="module" src="/js/cms-bridge.js"></script>
 </body>
 
 </html>

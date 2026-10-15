@@ -1,5 +1,23 @@
 [
   {
+    "supplier_name": "ITC Paperboards Ltd",
+    "amount": 15400,
+    "bill_number": "BILL-TEST-0005",
+    "category": "Paper Board 350 GSM",
+    "purchase_id": "PUR-2026-005",
+    "date": "2026-10-12",
+    "payment_status": "PAID"
+  },
+  {
+    "supplier_name": "ITC Paperboards Ltd",
+    "amount": 15400,
+    "bill_number": "BILL-TEST-9032",
+    "category": "Paper Board 350 GSM",
+    "purchase_id": "PUR-2026-004",
+    "date": "2026-10-11",
+    "payment_status": "PAID"
+  },
+  {
     "purchase_id": "PUR-2026-001",
     "date": "2026-03-01",
     "supplier_id": "SUP001",

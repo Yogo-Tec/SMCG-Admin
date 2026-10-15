@@ -480,6 +480,28 @@ function doPost(e) {
       });
     }
 
+    // 4.5 DELETE ORDER FROM GOOGLE SHEET
+    if (action === "delete_order" || action === "remove_order") {
+      var ordersSheet = ss.getSheetByName("Orders") || initOrdersSheet(ss);
+      var orderId = payload.order_id || payload.id;
+      var data = ordersSheet.getDataRange().getValues();
+      var deleted = false;
+
+      for (var r = data.length - 1; r >= 1; r--) {
+        if (String(data[r][0]).trim().toUpperCase() === String(orderId).trim().toUpperCase()) {
+          ordersSheet.deleteRow(r + 1);
+          deleted = true;
+          break;
+        }
+      }
+
+      return createJsonResponse({
+        status: deleted ? "success" : "not_found",
+        message: deleted ? ("Order " + orderId + " deleted from Google Sheet.") : ("Order " + orderId + " not found in Sheet."),
+        order_id: orderId
+      });
+    }
+
     // 5. UPDATE PRODUCT / INVENTORY STOCK
     if (action === "update_stock") {
       var prodId = payload.product_id;
@@ -1425,11 +1447,6 @@ function saveBillToGoogleDrive(orderId, date, customer, phone, address, itemsSum
     return existingPdf.next().getUrl();
   }
 
-  var existingHtml = folder.getFilesByName(htmlName);
-  if (existingHtml.hasNext()) {
-    return existingHtml.next().getUrl();
-  }
-
   // Build Invoice HTML
   var htmlContent = "<!DOCTYPE html><html><head><meta charset='utf-8'>"
     + "<title>Tax Invoice " + orderId + "</title>"
@@ -1476,8 +1493,12 @@ function saveBillToGoogleDrive(orderId, date, customer, phone, address, itemsSum
     + "<p>Computer generated tax invoice from Sri Mahavishnu Colour Graphicz, Sivakasi. Subject to Sivakasi Jurisdiction.</p>"
     + "</div></div></body></html>";
 
-  var htmlFile = folder.createFile(htmlName, htmlContent, MimeType.HTML);
-  htmlFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  // Check if PDF bill file already exists in folder to avoid duplicate creation
+  var existingPdfs = folder.getFilesByName(pdfName);
+  if (existingPdfs.hasNext()) {
+    var existingPdf = existingPdfs.next();
+    return existingPdf.getUrl();
+  }
 
   try {
     var blob = Utilities.newBlob(htmlContent, "text/html", "invoice.html");
@@ -1486,6 +1507,8 @@ function saveBillToGoogleDrive(orderId, date, customer, phone, address, itemsSum
     pdfFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
     return pdfFile.getUrl();
   } catch (pdfErr) {
+    var htmlFile = folder.createFile(htmlName, htmlContent, MimeType.HTML);
+    htmlFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
     return htmlFile.getUrl();
   }
 }

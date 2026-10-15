@@ -10,7 +10,8 @@
 document.addEventListener("DOMContentLoaded", () => {
   // ─── 1. INTERACTIVE 3-SECTION BIG CARD DECK SYSTEM ──────────────────────
   (function initHeroCardDeck() {
-    const HERO_IMAGE_PATH = "assets/images/hero cards/UI- Card.png";
+    const HERO_IMAGE_PATH = "/assets/images/hero-cards/ui-card.webp";
+    const HERO_IMAGE_FALLBACK = "/assets/images/hero%20cards/UI-%20Card.webp";
 
     const SECTIONS = [
       {
@@ -104,7 +105,7 @@ document.addEventListener("DOMContentLoaded", () => {
         card.setAttribute("tabindex", "0");
         card.innerHTML = `
           <div class="card-img-frame">
-            <img src="${HERO_IMAGE_PATH}" alt="Hero Card UI" class="card-hero-img">
+            <img src="${HERO_IMAGE_PATH}" alt="Hero Card UI" class="card-hero-img" onerror="if(this.src!=='${HERO_IMAGE_FALLBACK}'){this.src='${HERO_IMAGE_FALLBACK}';}">
           </div>
         `;
         deckStage.appendChild(card);

@@ -1,0 +1,756 @@
+[
+  {
+    "id": "ver-autobackup-1792074916698",
+    "timestamp": "2026-10-15T14:35:16.698Z",
+    "formatted_time": "15 Oct 2026, 8:05 pm",
+    "label": "Auto-Backup before restoring \"Test Automated Snapshot\"",
+    "author": "System Safety Guard",
+    "counts": {
+      "banners": 3,
+      "sections": 3,
+      "media": 3,
+      "pages": 2
+    },
+    "snapshot": {
+      "banners": [
+        {
+          "id": "banner-1",
+          "title": "Premium Rigid Box & Monocarton Packaging",
+          "headline": "Sivakasi High-Speed Offset & Packaging Press",
+          "subtitle": "Custom folding box cartons, sweet boxes, and corrugated mailers with gold foil stamping & thermal lamination.",
+          "desktop_img": "https://drive.google.com/file/d/1ZHJA3dHaNrW1UlOLi6ce9Ka6om-AsrxM/view?usp=sharing",
+          "desktop_img_direct": "https://drive.google.com/thumbnail?id=1ZHJA3dHaNrW1UlOLi6ce9Ka6om-AsrxM&sz=w1920",
+          "mobile_img": "",
+          "btn_text": "Explore Custom Cartons",
+          "btn_link": "/pages/all-categories.html",
+          "bg_color": "#0f172a",
+          "bg_style": "gradient-dark",
+          "click_action": "banner",
+          "badge_text": "Sivakasi Factory Direct",
+          "order": 1,
+          "status": "published",
+          "active": true
+        },
+        {
+          "id": "banner-2",
+          "title": "Festive Sweet Boxes & Rigid Clasp Hampers",
+          "headline": "Die-Cut Rigid Cartons & Food Grade Packaging",
+          "subtitle": "Food grade duplex, metallic board, spot UV & embossing. Direct factory wholesale pricing.",
+          "desktop_img": "https://drive.google.com/file/d/1pgTQS6qQtfCs3VhRguHOjlDBTu2OQm8Z/view?usp=sharing",
+          "desktop_img_direct": "https://drive.google.com/thumbnail?id=1pgTQS6qQtfCs3VhRguHOjlDBTu2OQm8Z&sz=w1920",
+          "mobile_img": "",
+          "btn_text": "Get Instant Factory Quote",
+          "btn_link": "/pages/quotation.html",
+          "bg_color": "#1b1c1f",
+          "bg_style": "accent-coral",
+          "click_action": "button",
+          "badge_text": "Festive Offer 15% Off",
+          "order": 2,
+          "status": "published",
+          "active": true
+        },
+        {
+          "id": "banner-3",
+          "title": "Commercial Offset & Marketing Collaterals",
+          "headline": "Heidelberg 4-Color High Precision Press",
+          "subtitle": "Catalogs, product tags, calendar pads, multi-color packaging inserts, and pharma catch covers.",
+          "desktop_img": "https://drive.google.com/file/d/1ZHJA3dHaNrW1UlOLi6ce9Ka6om-AsrxM/view?usp=sharing",
+          "desktop_img_direct": "https://drive.google.com/thumbnail?id=1ZHJA3dHaNrW1UlOLi6ce9Ka6om-AsrxM&sz=w1920",
+          "mobile_img": "",
+          "btn_text": "Inquire Commercial Print",
+          "btn_link": "/pages/contact.html",
+          "bg_color": "#092540",
+          "bg_style": "teal",
+          "click_action": "banner",
+          "badge_text": "Speedmaster 74 Active",
+          "order": 3,
+          "status": "published",
+          "active": true
+        }
+      ],
+      "sections": [
+        {
+          "id": "sec-hero",
+          "type": "hero",
+          "title": "Main Hero Brand Showcase",
+          "subtitle": "Interactive brand showcase on landing page",
+          "headline": "Crafting Exceptional Print & Packaging in Sivakasi",
+          "description": "State-of-the-art multi-color offset and packaging manufacturing hub serving clients nationwide.",
+          "bg_style": "gradient-dark",
+          "cta_text": "Order Custom Print",
+          "cta_link": "/pages/quotation.html",
+          "order": 1,
+          "active": true
+        },
+        {
+          "id": "sec-promo-strip",
+          "type": "promo_strip",
+          "title": "Festive Bulk Discount Strip",
+          "subtitle": "Special Sivakasi Factory Direct Rates",
+          "headline": "Flat 15% Off on Bulk Offset Printing Orders Above ₹25,000",
+          "description": "Use coupon code FESTIVE15 at checkout or contact our sales desk for instant estimation.",
+          "bg_style": "accent-coral",
+          "cta_text": "Inquire Now",
+          "cta_link": "/pages/contact.html",
+          "order": 2,
+          "active": true
+        },
+        {
+          "id": "sec-featured-cats",
+          "type": "featured_categories",
+          "title": "Popular Packaging Divisions",
+          "subtitle": "Discover our core specialty lines",
+          "headline": "Explore Specialized Manufacturing Divisions",
+          "description": "Rigid boxes, corrugated shipping cartons, food packaging, and commercial brochures.",
+          "bg_style": "neutral",
+          "cta_text": "View All Divisions",
+          "cta_link": "/pages/all-categories.html",
+          "order": 3,
+          "active": true
+        }
+      ],
+      "media": [
+        {
+          "id": "media-1",
+          "title": "Premium Packaging Sample Box",
+          "drive_url": "https://drive.google.com/file/d/1ZHJA3dHaNrW1UlOLi6ce9Ka6om-AsrxM/view?usp=sharing",
+          "direct_url": "https://lh3.googleusercontent.com/d/1ZHJA3dHaNrW1UlOLi6ce9Ka6om-AsrxM",
+          "alt_text": "Custom printed corrugated box sample",
+          "category": "Packaging",
+          "date_added": "2026-10-13"
+        },
+        {
+          "id": "media-2",
+          "title": "Die-cut Sweet Box Golden Foil",
+          "drive_url": "https://drive.google.com/file/d/1pgTQS6qQtfCs3VhRguHOjlDBTu2OQm8Z/view?usp=sharing",
+          "direct_url": "https://lh3.googleusercontent.com/d/1pgTQS6qQtfCs3VhRguHOjlDBTu2OQm8Z",
+          "alt_text": "Die-cut packaging sweet box with golden foil",
+          "category": "Sweet Boxes",
+          "date_added": "2026-10-13"
+        },
+        {
+          "id": "media-3",
+          "title": "Multicolor Offset Brochures",
+          "drive_url": "https://drive.google.com/file/d/1rjkqrFsk6iGS604e4WS5tzv6FAPHTP5r/view?usp=sharing",
+          "direct_url": "https://lh3.googleusercontent.com/d/1rjkqrFsk6iGS604e4WS5tzv6FAPHTP5r",
+          "alt_text": "Tri-fold product brochures offset printed",
+          "category": "Commercial Print",
+          "date_added": "2026-10-13"
+        }
+      ],
+      "pages": [
+        {
+          "id": "page-shipping",
+          "title": "Shipping & Transporter Policy",
+          "slug": "shipping-policy",
+          "meta_title": "Shipping & Delivery Policy | Sri Mahavishnu Colour Graphicz",
+          "meta_description": "Information on Sivakasi lorry dispatch, parcel services, and doorstep freight delivery across India.",
+          "status": "published",
+          "content": "All commercial print consignments are dispatched from our Sivakasi industrial facility via approved lorry transporters, parcel services, or express courier. Lorry Receipt (LR) tracking numbers are updated directly in your customer order invoice.",
+          "updated_at": "2026-10-13"
+        },
+        {
+          "id": "page-faq",
+          "title": "Frequently Asked Questions",
+          "slug": "faq",
+          "meta_title": "Printing & Packaging FAQ | Sri Mahavishnu Colour Graphicz",
+          "meta_description": "Frequently asked questions regarding minimum order quantities, GSM paper varieties, die-making, and plate charges.",
+          "status": "published",
+          "content": "Q: What is the minimum quantity for custom carton boxes?\nA: For offset printed carton packaging, our standard production batch starts at 500 pieces.\n\nQ: Can you handle urgent deliveries?\nA: Yes, our 24/7 automated press floor supports expedited 48-hour turnarounds for approved digital and offset press sheets.",
+          "updated_at": "2026-10-13"
+        }
+      ],
+      "settings": {
+        "announcement_bar": {
+          "enabled": true,
+          "text": "🎉 Festive Sivakasi Factory Direct Rates! Flat 15% OFF on Custom Cartons & Rigid Boxes — Code: FESTIVE15",
+          "link": "/pages/quotation.html?coupon=FESTIVE15",
+          "bg_color": "#1b1c1f",
+          "text_color": "#A0ED32"
+        },
+        "contact": {
+          "phone": "+91 87784 83441",
+          "whatsapp": "8778483441",
+          "email": "colourgraphiczdesigner@gmail.com",
+          "address": "381/E Amman Match Back Side TTL, Sivakasi"
+        },
+        "promo_popup": {
+          "enabled": true,
+          "title": "🔥 Ongoing Sivakasi Factory Direct Mega Offer!",
+          "subtitle": "Save Big on Custom Cartons, Rigid Sweet Boxes, Multi-Color Offset Printing & Corrugated Packaging.",
+          "message": "Save Big on Custom Cartons, Rigid Sweet Boxes, Multi-Color Offset Printing & Corrugated Packaging.",
+          "coupon_code": "FESTIVE15",
+          "discount_badge": "15% OFF",
+          "image_url": "/assets/images/hero-card1.webp",
+          "cta_text": "Claim Offer & Get Quote",
+          "cta_link": "/pages/quotation.html?coupon=FESTIVE15",
+          "whatsapp_link": "https://wa.me/918778483441?text=Hello%20Sri%20Mahavishnu%20Print%20Hub%2C%20I%20want%20to%20avail%20the%2015%25%20discount%20offer%20code%20FESTIVE15"
+        }
+      }
+    }
+  },
+  {
+    "id": "ver-autobackup-1792074916688",
+    "timestamp": "2026-10-15T14:35:16.688Z",
+    "formatted_time": "15 Oct 2026, 8:05 pm",
+    "label": "Auto-Backup before Factory Reset (2:35:16 pm)",
+    "author": "System Safety Guard",
+    "counts": {
+      "banners": 3,
+      "sections": 4,
+      "media": 3,
+      "pages": 2
+    },
+    "snapshot": {
+      "banners": [
+        {
+          "id": "banner-1",
+          "title": "Corrugated Cartons & Shipping Boxes",
+          "headline": "Direct Sivakasi Mill Sourcing — 3, 5 & 7-Ply Cartons",
+          "subtitle": "High-durability kraft corrugated shipping boxes, mailers & heavy-duty industrial master cartons with custom flexo branding.",
+          "desktop_img": "https://drive.google.com/file/d/1ZHJA3dHaNrW1UlOLi6ce9Ka6om-AsrxM/view?usp=sharing",
+          "mobile_img": "",
+          "btn_text": "Explore Packaging Cartons",
+          "btn_link": "/pages/all-categories.html?category=packaging",
+          "bg_color": "#0f172a",
+          "bg_style": "gradient-dark",
+          "click_action": "banner",
+          "badge_text": "Direct Mill Sourcing",
+          "order": 1,
+          "status": "published",
+          "active": true,
+          "start_date": "",
+          "end_date": "",
+          "updated_at": "2026-10-15T14:35:09.027Z"
+        },
+        {
+          "id": "banner-2",
+          "title": "Festive Sweet Box & Rigid Gift Packaging",
+          "headline": "Embossed Gold Foil Luxury Sweet Boxes & Clasp Hampers",
+          "subtitle": "Food-grade certified Cyber XL duplex board, spot gloss UV & precision laser die-cut lock bottoms for bakeries & gift houses.",
+          "desktop_img": "https://drive.google.com/file/d/1pgTQS6qQtfCs3VhRguHOjlDBTu2OQm8Z/view?usp=sharing",
+          "mobile_img": "",
+          "btn_text": "Get Instant Factory Quote",
+          "btn_link": "/pages/quotation.html?coupon=FESTIVE15",
+          "bg_color": "#1c1917",
+          "bg_style": "accent-coral",
+          "click_action": "button",
+          "badge_text": "Festive Offer 15% Off",
+          "order": 2,
+          "status": "published",
+          "active": true,
+          "start_date": "",
+          "end_date": ""
+        },
+        {
+          "id": "banner-3",
+          "title": "Industrial BOPP Tapes & Protective Roll Solutions",
+          "headline": "High-Tack Brown/Clear BOPP Tape & Bubble Wrap Rolls",
+          "subtitle": "40 to 55 Micron industrial sealing tapes with custom company logo printing & heavy transit shock-absorbent cushioning.",
+          "desktop_img": "https://drive.google.com/file/d/1rjkqrFsk6iGS604e4WS5tzv6FAPHTP5r/view?usp=sharing",
+          "mobile_img": "",
+          "btn_text": "View Industrial Tapes",
+          "btn_link": "/pages/all-categories.html",
+          "bg_color": "#064e3b",
+          "bg_style": "teal",
+          "click_action": "banner",
+          "badge_text": "48-Hour Dispatch",
+          "order": 3,
+          "status": "published",
+          "active": true,
+          "start_date": "",
+          "end_date": ""
+        }
+      ],
+      "sections": [
+        {
+          "id": "sec-hero",
+          "type": "hero",
+          "title": "Main Hero Banner Showcase",
+          "subtitle": "Interactive brand showcase on landing page",
+          "headline": "Crafting Exceptional Print & Packaging",
+          "description": "State-of-the-art multi-color offset and digital printing press based in Sivakasi.",
+          "bg_style": "gradient-dark",
+          "cta_text": "Order Custom Print",
+          "cta_link": "/pages/quotation.html",
+          "order": 1,
+          "active": true,
+          "updated_at": "2026-10-15T14:35:09.029Z"
+        },
+        {
+          "id": "sec-promo-strip",
+          "type": "promo_strip",
+          "title": "Festive Bulk Discount Strip",
+          "subtitle": "Special Sivakasi Factory Direct Rates",
+          "headline": "Flat 10% Off on Bulk Offset Printing Orders Above ₹25,000",
+          "description": "Use coupon code FESTIVEPRINT at checkout or contact our sales desk.",
+          "bg_style": "accent-coral",
+          "cta_text": "Inquire Now",
+          "cta_link": "/pages/contact.html",
+          "order": 2,
+          "active": true
+        },
+        {
+          "id": "sec-featured-cats",
+          "type": "featured_categories",
+          "title": "Popular Packaging Divisions",
+          "subtitle": "Discover our core specialty lines",
+          "headline": "Explore Specialized Divisions",
+          "description": "Rigid boxes, corrugated shipping cartons, food packaging, and commercial brochures.",
+          "bg_style": "neutral",
+          "cta_text": "View All Divisions",
+          "cta_link": "/pages/all-categories.html",
+          "order": 3,
+          "active": true
+        },
+        {
+          "id": "sec-1792073221133",
+          "type": "hero",
+          "title": "Bulk",
+          "subtitle": "",
+          "headline": "free 5000",
+          "description": "Best offer",
+          "bg_style": "gradient-dark",
+          "cta_text": "Inquire Now",
+          "cta_link": "/pages/contact.html",
+          "order": 1,
+          "active": true,
+          "updated_at": "2026-10-15T14:07:01.133Z"
+        }
+      ],
+      "media": [
+        {
+          "id": "media-1",
+          "title": "Premium Packaging Sample Box",
+          "drive_url": "https://drive.google.com/file/d/1ZHJA3dHaNrW1UlOLi6ce9Ka6om-AsrxM/view?usp=sharing",
+          "direct_url": "https://lh3.googleusercontent.com/d/1ZHJA3dHaNrW1UlOLi6ce9Ka6om-AsrxM",
+          "alt_text": "Custom printed corrugated box sample",
+          "category": "Packaging",
+          "date_added": "2026-10-13"
+        },
+        {
+          "id": "media-2",
+          "title": "Die-cut Sweet Box Golden Foil",
+          "drive_url": "https://drive.google.com/file/d/1pgTQS6qQtfCs3VhRguHOjlDBTu2OQm8Z/view?usp=sharing",
+          "direct_url": "https://lh3.googleusercontent.com/d/1pgTQS6qQtfCs3VhRguHOjlDBTu2OQm8Z",
+          "alt_text": "Die-cut packaging sweet box with golden foil",
+          "category": "Sweet Boxes",
+          "date_added": "2026-10-13"
+        },
+        {
+          "id": "media-3",
+          "title": "Multicolor Offset Brochures",
+          "drive_url": "https://drive.google.com/file/d/1rjkqrFsk6iGS604e4WS5tzv6FAPHTP5r/view?usp=sharing",
+          "direct_url": "https://lh3.googleusercontent.com/d/1rjkqrFsk6iGS604e4WS5tzv6FAPHTP5r",
+          "alt_text": "Tri-fold product brochures offset printed",
+          "category": "Commercial Print",
+          "date_added": "2026-10-13"
+        }
+      ],
+      "pages": [
+        {
+          "id": "page-shipping",
+          "title": "Shipping & Transporter Policy",
+          "slug": "shipping-policy",
+          "meta_title": "Shipping & Delivery Policy | Sri Mahavishnu Colour Graphicz",
+          "meta_description": "Information on Sivakasi lorry dispatch, parcel services, and doorstep freight delivery across India.",
+          "status": "published",
+          "content": "All commercial print consignments are dispatched from our Sivakasi industrial facility via approved lorry transporters, parcel services, or express courier. Lorry Receipt (LR) tracking numbers are updated directly in your customer order invoice.",
+          "updated_at": "2026-10-13"
+        },
+        {
+          "id": "page-faq",
+          "title": "Frequently Asked Questions",
+          "slug": "faq",
+          "meta_title": "Printing & Packaging FAQ | Sri Mahavishnu Colour Graphicz",
+          "meta_description": "Frequently asked questions regarding minimum order quantities, GSM paper varieties, die-making, and plate charges.",
+          "status": "published",
+          "content": "Q: What is the minimum quantity for custom carton boxes?\nA: For offset printed carton packaging, our standard production batch starts at 500 pieces.\n\nQ: Can you handle urgent deliveries?\nA: Yes, our 24/7 automated press floor supports expedited 48-hour turnarounds for approved digital and offset press sheets.",
+          "updated_at": "2026-10-13"
+        }
+      ],
+      "settings": {
+        "announcement_bar": {
+          "enabled": true,
+          "text": "🎉 Special Sivakasi Factory Direct Rates on Festive Cartons & Sweet Boxes! Free Delivery on orders over ₹35,000.",
+          "link": "/pages/quotation.html",
+          "bg_color": "#1b1c1f",
+          "text_color": "#A0ED32"
+        },
+        "contact": {
+          "phone": "+91 87784 83441",
+          "email": "colourgraphiczdesigner@gmail.com",
+          "address": "381/E Amman Match Back Side TTL, Sivakasi, Tamil Nadu - 626123",
+          "whatsapp": "8778483441"
+        },
+        "branding": {
+          "site_title": "Sri Mahavishnu Colour Graphicz",
+          "tagline": "Premium Commercial Print & Packaging Press",
+          "logo_url": "/assets/images/logo/colour-graphicz.webp",
+          "favicon_url": "/assets/images/logo/colour-graphicz.webp"
+        },
+        "promo_popup": {
+          "enabled": true,
+          "title": "🔥 Ongoing Sivakasi Factory Offer!",
+          "subtitle": "Flat 15% OFF on Custom Cartons, Rigid Sweet Boxes & Commercial Offset Printing.",
+          "coupon_code": "FESTIVE15",
+          "discount_badge": "15% OFF",
+          "image_url": "/assets/images/hero-card1.webp",
+          "timer_hours": 6,
+          "cta_text": "Claim Offer & Get Quote",
+          "cta_link": "/pages/quotation.html?coupon=FESTIVE15",
+          "whatsapp_link": "https://wa.me/918778483441?text=Hello%20Sri%20Mahavishnu%2C%20I%20want%20to%20claim%20the%20FESTIVE15%20offer%20for%20packaging."
+        }
+      }
+    }
+  },
+  {
+    "id": "ver-1792074909004",
+    "timestamp": "2026-10-15T14:35:09.004Z",
+    "formatted_time": "15 Oct 2026, 8:05 pm",
+    "label": "Test Automated Snapshot",
+    "author": "Super Admin",
+    "counts": {
+      "banners": 3,
+      "sections": 4,
+      "media": 3,
+      "pages": 2
+    },
+    "snapshot": {
+      "banners": [
+        {
+          "id": "banner-1",
+          "title": "Corrugated Cartons & Shipping Boxes",
+          "headline": "Direct Sivakasi Mill Sourcing — 3, 5 & 7-Ply Cartons",
+          "subtitle": "High-durability kraft corrugated shipping boxes, mailers & heavy-duty industrial master cartons with custom flexo branding.",
+          "desktop_img": "https://drive.google.com/file/d/1ZHJA3dHaNrW1UlOLi6ce9Ka6om-AsrxM/view?usp=sharing",
+          "mobile_img": "",
+          "btn_text": "Explore Packaging Cartons",
+          "btn_link": "/pages/all-categories.html?category=packaging",
+          "bg_color": "#0f172a",
+          "bg_style": "gradient-dark",
+          "click_action": "banner",
+          "badge_text": "Direct Mill Sourcing",
+          "order": 1,
+          "status": "draft",
+          "active": false,
+          "start_date": "",
+          "end_date": "",
+          "updated_at": "2026-10-15T14:35:08.996Z"
+        },
+        {
+          "id": "banner-2",
+          "title": "Festive Sweet Box & Rigid Gift Packaging",
+          "headline": "Embossed Gold Foil Luxury Sweet Boxes & Clasp Hampers",
+          "subtitle": "Food-grade certified Cyber XL duplex board, spot gloss UV & precision laser die-cut lock bottoms for bakeries & gift houses.",
+          "desktop_img": "https://drive.google.com/file/d/1pgTQS6qQtfCs3VhRguHOjlDBTu2OQm8Z/view?usp=sharing",
+          "mobile_img": "",
+          "btn_text": "Get Instant Factory Quote",
+          "btn_link": "/pages/quotation.html?coupon=FESTIVE15",
+          "bg_color": "#1c1917",
+          "bg_style": "accent-coral",
+          "click_action": "button",
+          "badge_text": "Festive Offer 15% Off",
+          "order": 2,
+          "status": "published",
+          "active": true,
+          "start_date": "",
+          "end_date": ""
+        },
+        {
+          "id": "banner-3",
+          "title": "Industrial BOPP Tapes & Protective Roll Solutions",
+          "headline": "High-Tack Brown/Clear BOPP Tape & Bubble Wrap Rolls",
+          "subtitle": "40 to 55 Micron industrial sealing tapes with custom company logo printing & heavy transit shock-absorbent cushioning.",
+          "desktop_img": "https://drive.google.com/file/d/1rjkqrFsk6iGS604e4WS5tzv6FAPHTP5r/view?usp=sharing",
+          "mobile_img": "",
+          "btn_text": "View Industrial Tapes",
+          "btn_link": "/pages/all-categories.html",
+          "bg_color": "#064e3b",
+          "bg_style": "teal",
+          "click_action": "banner",
+          "badge_text": "48-Hour Dispatch",
+          "order": 3,
+          "status": "published",
+          "active": true,
+          "start_date": "",
+          "end_date": ""
+        }
+      ],
+      "sections": [
+        {
+          "id": "sec-hero",
+          "type": "hero",
+          "title": "Main Hero Banner Showcase",
+          "subtitle": "Interactive brand showcase on landing page",
+          "headline": "Crafting Exceptional Print & Packaging",
+          "description": "State-of-the-art multi-color offset and digital printing press based in Sivakasi.",
+          "bg_style": "gradient-dark",
+          "cta_text": "Order Custom Print",
+          "cta_link": "/pages/quotation.html",
+          "order": 1,
+          "active": true
+        },
+        {
+          "id": "sec-promo-strip",
+          "type": "promo_strip",
+          "title": "Festive Bulk Discount Strip",
+          "subtitle": "Special Sivakasi Factory Direct Rates",
+          "headline": "Flat 10% Off on Bulk Offset Printing Orders Above ₹25,000",
+          "description": "Use coupon code FESTIVEPRINT at checkout or contact our sales desk.",
+          "bg_style": "accent-coral",
+          "cta_text": "Inquire Now",
+          "cta_link": "/pages/contact.html",
+          "order": 2,
+          "active": true
+        },
+        {
+          "id": "sec-featured-cats",
+          "type": "featured_categories",
+          "title": "Popular Packaging Divisions",
+          "subtitle": "Discover our core specialty lines",
+          "headline": "Explore Specialized Divisions",
+          "description": "Rigid boxes, corrugated shipping cartons, food packaging, and commercial brochures.",
+          "bg_style": "neutral",
+          "cta_text": "View All Divisions",
+          "cta_link": "/pages/all-categories.html",
+          "order": 3,
+          "active": true
+        },
+        {
+          "id": "sec-1792073221133",
+          "type": "hero",
+          "title": "Bulk",
+          "subtitle": "",
+          "headline": "free 5000",
+          "description": "Best offer",
+          "bg_style": "gradient-dark",
+          "cta_text": "Inquire Now",
+          "cta_link": "/pages/contact.html",
+          "order": 1,
+          "active": true,
+          "updated_at": "2026-10-15T14:07:01.133Z"
+        }
+      ],
+      "media": [
+        {
+          "id": "media-1",
+          "title": "Premium Packaging Sample Box",
+          "drive_url": "https://drive.google.com/file/d/1ZHJA3dHaNrW1UlOLi6ce9Ka6om-AsrxM/view?usp=sharing",
+          "direct_url": "https://lh3.googleusercontent.com/d/1ZHJA3dHaNrW1UlOLi6ce9Ka6om-AsrxM",
+          "alt_text": "Custom printed corrugated box sample",
+          "category": "Packaging",
+          "date_added": "2026-10-13"
+        },
+        {
+          "id": "media-2",
+          "title": "Die-cut Sweet Box Golden Foil",
+          "drive_url": "https://drive.google.com/file/d/1pgTQS6qQtfCs3VhRguHOjlDBTu2OQm8Z/view?usp=sharing",
+          "direct_url": "https://lh3.googleusercontent.com/d/1pgTQS6qQtfCs3VhRguHOjlDBTu2OQm8Z",
+          "alt_text": "Die-cut packaging sweet box with golden foil",
+          "category": "Sweet Boxes",
+          "date_added": "2026-10-13"
+        },
+        {
+          "id": "media-3",
+          "title": "Multicolor Offset Brochures",
+          "drive_url": "https://drive.google.com/file/d/1rjkqrFsk6iGS604e4WS5tzv6FAPHTP5r/view?usp=sharing",
+          "direct_url": "https://lh3.googleusercontent.com/d/1rjkqrFsk6iGS604e4WS5tzv6FAPHTP5r",
+          "alt_text": "Tri-fold product brochures offset printed",
+          "category": "Commercial Print",
+          "date_added": "2026-10-13"
+        }
+      ],
+      "pages": [
+        {
+          "id": "page-shipping",
+          "title": "Shipping & Transporter Policy",
+          "slug": "shipping-policy",
+          "meta_title": "Shipping & Delivery Policy | Sri Mahavishnu Colour Graphicz",
+          "meta_description": "Information on Sivakasi lorry dispatch, parcel services, and doorstep freight delivery across India.",
+          "status": "published",
+          "content": "All commercial print consignments are dispatched from our Sivakasi industrial facility via approved lorry transporters, parcel services, or express courier. Lorry Receipt (LR) tracking numbers are updated directly in your customer order invoice.",
+          "updated_at": "2026-10-13"
+        },
+        {
+          "id": "page-faq",
+          "title": "Frequently Asked Questions",
+          "slug": "faq",
+          "meta_title": "Printing & Packaging FAQ | Sri Mahavishnu Colour Graphicz",
+          "meta_description": "Frequently asked questions regarding minimum order quantities, GSM paper varieties, die-making, and plate charges.",
+          "status": "published",
+          "content": "Q: What is the minimum quantity for custom carton boxes?\nA: For offset printed carton packaging, our standard production batch starts at 500 pieces.\n\nQ: Can you handle urgent deliveries?\nA: Yes, our 24/7 automated press floor supports expedited 48-hour turnarounds for approved digital and offset press sheets.",
+          "updated_at": "2026-10-13"
+        }
+      ],
+      "settings": {
+        "announcement_bar": {
+          "enabled": true,
+          "text": "🎉 Special Sivakasi Factory Direct Rates on Festive Cartons & Sweet Boxes! Free Delivery on orders over ₹35,000.",
+          "link": "/pages/quotation.html",
+          "bg_color": "#1b1c1f",
+          "text_color": "#A0ED32"
+        },
+        "contact": {
+          "phone": "+91 87784 83441",
+          "email": "colourgraphiczdesigner@gmail.com",
+          "address": "381/E Amman Match Back Side TTL, Sivakasi, Tamil Nadu - 626123",
+          "whatsapp": "8778483441"
+        },
+        "branding": {
+          "site_title": "Sri Mahavishnu Colour Graphicz",
+          "tagline": "Premium Commercial Print & Packaging Press",
+          "logo_url": "/assets/images/logo/colour-graphicz.webp",
+          "favicon_url": "/assets/images/logo/colour-graphicz.webp"
+        },
+        "promo_popup": {
+          "enabled": true,
+          "title": "🔥 Ongoing Sivakasi Factory Offer!",
+          "subtitle": "Flat 15% OFF on Custom Cartons, Rigid Sweet Boxes & Commercial Offset Printing.",
+          "coupon_code": "FESTIVE15",
+          "discount_badge": "15% OFF",
+          "image_url": "/assets/images/hero-card1.webp",
+          "timer_hours": 6,
+          "cta_text": "Claim Offer & Get Quote",
+          "cta_link": "/pages/quotation.html?coupon=FESTIVE15",
+          "whatsapp_link": "https://wa.me/918778483441?text=Hello%20Sri%20Mahavishnu%2C%20I%20want%20to%20claim%20the%20FESTIVE15%20offer%20for%20packaging."
+        }
+      }
+    }
+  },
+  {
+    "id": "ver-initial-v1",
+    "timestamp": "2026-10-15T14:00:00.000Z",
+    "formatted_time": "15 Oct 2026, 02:00 PM",
+    "label": "Sri Mahavishnu Factory Baseline v1.0",
+    "author": "Super Admin",
+    "counts": {
+      "banners": 3,
+      "sections": 4,
+      "media": 3,
+      "pages": 2
+    },
+    "snapshot": {
+      "banners": [
+        {
+          "id": "banner-1",
+          "title": "Corrugated Cartons & Shipping Boxes",
+          "headline": "Direct Sivakasi Mill Sourcing — 3, 5 & 7-Ply Cartons",
+          "subtitle": "High-durability kraft corrugated shipping boxes, mailers & heavy-duty industrial master cartons with custom flexo branding.",
+          "desktop_img": "https://drive.google.com/file/d/1ZHJA3dHaNrW1UlOLi6ce9Ka6om-AsrxM/view?usp=sharing",
+          "mobile_img": "",
+          "btn_text": "Explore Packaging Cartons",
+          "btn_link": "/pages/all-categories.html?category=packaging",
+          "bg_color": "#0f172a",
+          "bg_style": "gradient-dark",
+          "click_action": "banner",
+          "badge_text": "Direct Mill Sourcing",
+          "order": 1,
+          "status": "published",
+          "active": true
+        },
+        {
+          "id": "banner-2",
+          "title": "Festive Sweet Box & Rigid Gift Packaging",
+          "headline": "Embossed Gold Foil Luxury Sweet Boxes & Clasp Hampers",
+          "subtitle": "Food-grade certified Cyber XL duplex board, spot gloss UV & precision laser die-cut lock bottoms for bakeries & gift houses.",
+          "desktop_img": "https://drive.google.com/file/d/1pgTQS6qQtfCs3VhRguHOjlDBTu2OQm8Z/view?usp=sharing",
+          "mobile_img": "",
+          "btn_text": "Get Instant Factory Quote",
+          "btn_link": "/pages/quotation.html?coupon=FESTIVE15",
+          "bg_color": "#1c1917",
+          "bg_style": "accent-coral",
+          "click_action": "button",
+          "badge_text": "Festive Offer 15% Off",
+          "order": 2,
+          "status": "published",
+          "active": true
+        },
+        {
+          "id": "banner-3",
+          "title": "Industrial BOPP Tapes & Protective Roll Solutions",
+          "headline": "High-Tack Brown/Clear BOPP Tape & Bubble Wrap Rolls",
+          "subtitle": "40 to 55 Micron industrial sealing tapes with custom company logo printing & heavy transit shock-absorbent cushioning.",
+          "desktop_img": "https://drive.google.com/file/d/1rjkqrFsk6iGS604e4WS5tzv6FAPHTP5r/view?usp=sharing",
+          "mobile_img": "",
+          "btn_text": "View Industrial Tapes",
+          "btn_link": "/pages/all-categories.html",
+          "bg_color": "#064e3b",
+          "bg_style": "teal",
+          "click_action": "banner",
+          "badge_text": "48-Hour Dispatch",
+          "order": 3,
+          "status": "published",
+          "active": true
+        }
+      ],
+      "sections": [
+        {
+          "id": "sec-hero",
+          "type": "hero",
+          "title": "Main Packaging & Print Showcase",
+          "subtitle": "Interactive packaging mill showcase on storefront",
+          "headline": "Direct Sivakasi Mill Sourcing — Packaging & Offset Press",
+          "description": "High-speed multi-color offset and automated corrugation plant based in Sivakasi.",
+          "bg_style": "gradient-dark",
+          "cta_text": "Get Packaging Quote",
+          "cta_link": "/pages/quotation.html",
+          "order": 1,
+          "active": true
+        },
+        {
+          "id": "sec-promo-strip",
+          "type": "promo_strip",
+          "title": "Festive Bulk Discount Strip",
+          "subtitle": "Special Sivakasi Factory Direct Rates",
+          "headline": "Flat 15% Off on Bulk Corrugated Cartons & Custom Rigid Boxes Above ₹25,000",
+          "description": "Use coupon code FESTIVE15 at quotation or connect with our Sivakasi sales desk.",
+          "bg_style": "accent-coral",
+          "cta_text": "Inquire Now",
+          "cta_link": "/pages/contact.html",
+          "order": 2,
+          "active": true
+        },
+        {
+          "id": "sec-featured-cats",
+          "type": "featured_categories",
+          "title": "Core Packaging & Printing Divisions",
+          "subtitle": "Explore our production lines",
+          "headline": "Explore Sivakasi Manufacturing Divisions",
+          "description": "Corrugated shipping cartons, rigid luxury gift boxes, BOPP adhesive tapes, and offset printed mono cartons.",
+          "bg_style": "neutral",
+          "cta_text": "View All Divisions",
+          "cta_link": "/pages/all-categories.html",
+          "order": 3,
+          "active": true
+        }
+      ],
+      "settings": {
+        "announcement_bar": {
+          "enabled": true,
+          "text": "🎉 Special Sivakasi Factory Direct Rates on Festive Cartons & Sweet Boxes! Free Delivery on orders over ₹35,000.",
+          "link": "/pages/quotation.html",
+          "bg_color": "#1b1c1f",
+          "text_color": "#A0ED32"
+        },
+        "contact": {
+          "phone": "+91 87784 83441",
+          "email": "colourgraphiczdesigner@gmail.com",
+          "address": "381/E Amman Match Back Side TTL, Sivakasi, Tamil Nadu - 626123",
+          "whatsapp": "8778483441"
+        },
+        "promo_popup": {
+          "enabled": true,
+          "title": "🔥 Ongoing Sivakasi Factory Offer!",
+          "subtitle": "Flat 15% OFF on Custom Cartons, Rigid Sweet Boxes & Commercial Offset Printing.",
+          "coupon_code": "FESTIVE15",
+          "discount_badge": "15% OFF",
+          "image_url": "/assets/images/hero-card1.webp",
+          "cta_text": "Claim Offer & Get Quote",
+          "cta_link": "/pages/quotation.html?coupon=FESTIVE15",
+          "whatsapp_link": "https://wa.me/918778483441?text=Hello%20Sri%20Mahavishnu%2C%20I%20want%20to%20claim%20the%20FESTIVE15%20offer%20for%20packaging."
+        }
+      }
+    }
+  }
+]

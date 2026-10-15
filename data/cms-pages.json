@@ -1,0 +1,22 @@
+[
+  {
+    "id": "page-shipping",
+    "title": "Shipping & Transporter Policy",
+    "slug": "shipping-policy",
+    "meta_title": "Shipping & Delivery Policy | Sri Mahavishnu Colour Graphicz",
+    "meta_description": "Information on Sivakasi lorry dispatch, parcel services, and doorstep freight delivery across India.",
+    "status": "published",
+    "content": "All commercial print consignments are dispatched from our Sivakasi industrial facility via approved lorry transporters, parcel services, or express courier. Lorry Receipt (LR) tracking numbers are updated directly in your customer order invoice.",
+    "updated_at": "2026-10-13"
+  },
+  {
+    "id": "page-faq",
+    "title": "Frequently Asked Questions",
+    "slug": "faq",
+    "meta_title": "Printing & Packaging FAQ | Sri Mahavishnu Colour Graphicz",
+    "meta_description": "Frequently asked questions regarding minimum order quantities, GSM paper varieties, die-making, and plate charges.",
+    "status": "published",
+    "content": "Q: What is the minimum quantity for custom carton boxes?\nA: For offset printed carton packaging, our standard production batch starts at 500 pieces.\n\nQ: Can you handle urgent deliveries?\nA: Yes, our 24/7 automated press floor supports expedited 48-hour turnarounds for approved digital and offset press sheets.",
+    "updated_at": "2026-10-13"
+  }
+]

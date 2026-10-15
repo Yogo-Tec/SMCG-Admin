@@ -1,0 +1,33 @@
+{
+  "announcement_bar": {
+    "enabled": true,
+    "text": "🎉 Special Sivakasi Factory Direct Rates on Festive Cartons & Sweet Boxes! Free Delivery on orders over ₹35,000.",
+    "link": "/pages/quotation.html",
+    "bg_color": "#1b1c1f",
+    "text_color": "#A0ED32"
+  },
+  "contact": {
+    "phone": "+91 87784 83441",
+    "email": "colourgraphiczdesigner@gmail.com",
+    "address": "381/E Amman Match Back Side TTL, Sivakasi, Tamil Nadu - 626123",
+    "whatsapp": "8778483441"
+  },
+  "branding": {
+    "site_title": "Sri Mahavishnu Colour Graphicz",
+    "tagline": "Premium Commercial Print & Packaging Press",
+    "logo_url": "/assets/images/logo/colour-graphicz.webp",
+    "favicon_url": "/assets/images/logo/colour-graphicz.webp"
+  },
+  "promo_popup": {
+    "enabled": true,
+    "title": "🔥 Ongoing Sivakasi Factory Offer!",
+    "subtitle": "Flat 15% OFF on Custom Cartons, Rigid Sweet Boxes & Commercial Offset Printing.",
+    "coupon_code": "FESTIVE15",
+    "discount_badge": "15% OFF",
+    "image_url": "/assets/images/hero-card1.webp",
+    "timer_hours": 6,
+    "cta_text": "Claim Offer & Get Quote",
+    "cta_link": "/pages/quotation.html?coupon=FESTIVE15",
+    "whatsapp_link": "https://wa.me/918778483441?text=Hello%20Sri%20Mahavishnu%2C%20I%20want%20to%20claim%20the%20FESTIVE15%20offer%20for%20packaging."
+  }
+}

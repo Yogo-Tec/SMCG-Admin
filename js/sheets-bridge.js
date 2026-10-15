@@ -363,6 +363,89 @@ class GoogleSheetsBridge {
     return this.cachedCategories;
   }
 
+  async saveCategory(category) {
+    try {
+      const res = await fetch("/api/categories", {
+        method: "POST",
+        headers: this.getAuthHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify(category)
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json && json.data) {
+          this.cachedCategories = json.data;
+          return { success: true, data: this.cachedCategories };
+        }
+      }
+    } catch (e) {
+      console.warn("saveCategory failed:", e);
+    }
+    const idx = this.cachedCategories.findIndex(c => c.category_id === category.category_id);
+    if (idx !== -1) this.cachedCategories[idx] = category;
+    else this.cachedCategories.push(category);
+    return { success: true, data: this.cachedCategories };
+  }
+
+  async deleteCategory(categoryId) {
+    try {
+      const res = await fetch(`/api/categories?id=${encodeURIComponent(categoryId)}`, {
+        method: "DELETE",
+        headers: this.getAuthHeaders()
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json && json.data) {
+          this.cachedCategories = json.data;
+          return { success: true, data: this.cachedCategories };
+        }
+      }
+    } catch (_) {}
+    this.cachedCategories = this.cachedCategories.filter(c => c.category_id !== categoryId);
+    return { success: true, data: this.cachedCategories };
+  }
+
+  getCategoriesTSV(categories = this.cachedCategories) {
+    const headers = ["category_id", "name", "slug", "icon", "description", "sort_order", "status"];
+    const rows = categories.map(c => [
+      c.category_id,
+      c.name,
+      c.slug,
+      c.icon || "bi-box-seam",
+      c.description || "",
+      c.sort_order || 0,
+      c.status || "ACTIVE"
+    ].join("\t"));
+    return [headers.join("\t"), ...rows].join("\n");
+  }
+
+  downloadCategoriesCSV(categories = this.cachedCategories) {
+    const headers = ["category_id", "name", "slug", "icon", "description", "sort_order", "status"];
+    const escapeCSV = (val) => {
+      const str = String(val ?? "");
+      if (str.includes(",") || str.includes('"') || str.includes("\n")) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    };
+    const rows = categories.map(c => [
+      escapeCSV(c.category_id),
+      escapeCSV(c.name),
+      escapeCSV(c.slug),
+      escapeCSV(c.icon || "bi-box-seam"),
+      escapeCSV(c.description || ""),
+      escapeCSV(c.sort_order || 0),
+      escapeCSV(c.status || "ACTIVE")
+    ].join(","));
+    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows].join("\n");
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute("download", `Categories_Export_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+
   getStatus() {
     return {
       connected: this.isUsingLiveSheet,

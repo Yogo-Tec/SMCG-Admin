@@ -17,17 +17,20 @@
   <link rel="stylesheet" href="../css/main.css">
   <link rel="stylesheet" href="../css/pages.css">
   <link rel="stylesheet" href="../css/responsive.css">
+  <link rel="stylesheet" href="/css/navbar.css">
 </head>
 
 <body>
   <!-- Global Interactive Dot-Grid Canvas Background (Covers entire Body / all sections) -->
   <canvas id="globalDotGridCanvas"></canvas>
 
+    <!-- Site Navigation Header -->
+    <!-- Site Navigation Header -->
   <header class="site-header" id="top">
     <div class="site-container header-row">
-      <a class="brand" href="../index.html" aria-label="Sri Mahavishnu Colour Graphicz home">
+      <a class="brand" href="/index.html" aria-label="Sri Mahavishnu Colour Graphicz home">
         <span class="brand-mark">
-          <img src="../assets/images/logo/colour-graphicz.png" alt="Sri Mahavishnu Colour Graphicz logo">
+          <img src="/assets/images/logo/colour-graphicz.webp" alt="Sri Mahavishnu Colour Graphicz logo">
         </span>
         <span class="brand-copy">
           <span>Sri Mahavishnu</span>
@@ -37,33 +40,50 @@
 
       <div class="navbar-capsule navbar navbar-expand-lg" aria-label="Primary navigation">
         <div class="collapse navbar-collapse" id="siteNavigation">
-          <ul class="navbar-nav nav-links mx-auto">
-            <li class="nav-item"><a class="nav-link" href="../index.html">Home</a></li>
-            <li class="nav-item"><a class="nav-link" href="about.html">About</a></li>
-            <li class="nav-item"><a class="nav-link" href="services.html">Services</a></li>
-            <li class="nav-item"><a class="nav-link" href="all-categories.html">All Categories</a></li>
-            <li class="nav-item"><a class="nav-link" href="portfolio.html">Portfolio</a></li>
-            <li class="nav-item"><a class="nav-link" href="gallery.html">Gallery</a></li>
-            <li class="nav-item"><a class="nav-link" href="contact.html">Contact Us</a></li>
+          <ul class="navbar-nav nav-links">
+
+            <li class="nav-item"><a class="nav-link "  href="/index.html">Home</a></li>
+            <li class="nav-item"><a class="nav-link "  href="/pages/about.html">About</a></li>
+            <li class="nav-item"><a class="nav-link "  href="/pages/services.html">Services</a></li>
+            <li class="nav-item"><a class="nav-link "  href="/pages/all-categories.html">All Categories</a></li>
+            <li class="nav-item"><a class="nav-link "  href="/pages/portfolio.html">Portfolio</a></li>
+            <li class="nav-item"><a class="nav-link "  href="/pages/gallery.html">Gallery</a></li>
+            <li class="nav-item"><a class="nav-link "  href="/pages/contact.html">Contact Us</a></li>
           </ul>
-          <a class="quote-button active" href="quotation.html">Get a Free Quotation <i class="bi bi-arrow-up-right"></i></a>
+          <a class="quote-button active" href="/pages/quotation.html">Get a Free Quotation <i class="bi bi-arrow-up-right"></i></a>
         </div>
       </div>
 
       <div class="utility-tray header-actions" aria-label="Controls">
-        <button class="mobile-menu-btn nav-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#siteNavigation" aria-controls="siteNavigation" aria-expanded="false" aria-label="Toggle navigation">
+
+        <!-- Cart Button (Outside Nav Bar) -->
+        <button type="button" class="header-cart-btn nav-cart-btn" data-bs-toggle="offcanvas"
+          data-bs-target="#smcgCartOffcanvas" aria-label="View Cart" title="View Cart">
+          <i class="bi bi-bag-check-fill"></i>
+          <span class="cart-label">Cart</span>
+          <span class="nav-cart-badge" id="navCartBadge">0</span>
+        </button>
+
+        <button class="mobile-menu-btn nav-toggle" type="button" data-bs-toggle="collapse"
+          data-bs-target="#siteNavigation" aria-controls="siteNavigation" aria-expanded="false"
+          aria-label="Toggle navigation">
           <i class="bi bi-list"></i>
           <span class="menu-text">Menu</span>
         </button>
 
-        <button class="theme-toggle" type="button" id="themeToggleBtn" aria-label="Toggle dark mode" title="Toggle dark mode">
+        <button class="theme-toggle" type="button" id="themeToggleBtn" aria-label="Toggle dark mode"
+          title="Toggle dark mode">
           <i class="bi bi-moon-stars-fill"></i>
         </button>
 
         <div class="flip-clock" aria-label="Current India time">
           <span class="clock-zone">IST</span>
-          <div class="clock-digits" id="indiaClock">
-            <span class="clock-digit">0</span><span class="clock-digit">0</span><span class="clock-separator">:</span><span class="clock-digit">0</span><span class="clock-digit">0</span><span class="clock-separator">:</span><span class="clock-digit">0</span><span class="clock-digit">0</span>
+          <div class="clock-digits" id="indiaClock" data-value="095514">
+            <span class="clock-digit">0</span><span class="clock-digit">9</span>
+            <span class="clock-separator">:</span>
+            <span class="clock-digit">5</span><span class="clock-digit">5</span>
+            <span class="clock-separator">:</span>
+            <span class="clock-digit">1</span><span class="clock-digit">4</span>
           </div>
           <span class="clock-meridiem" id="clockMeridiem">AM</span>
         </div>
@@ -256,7 +276,7 @@
         <div class="footer-col footer-col-brand">
           <a class="brand footer-brand" href="../index.html">
             <span class="brand-mark">
-              <img src="../assets/images/logo/colour-graphicz.png" alt="Sri Mahavishnu Colour Graphicz logo">
+              <img src="/assets/images/logo/colour-graphicz.webp" alt="Sri Mahavishnu Colour Graphicz logo">
             </span>
             <span class="brand-copy">
               <span>Sri Mahavishnu</span>
@@ -324,11 +344,11 @@
   <!-- Bootstrap 5 JS Bundle -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <!-- Modular Scripts -->
-  <script src="../js/theme.js"></script>
-  <script src="../js/clock.js"></script>
-  <script src="../js/canvas.js"></script>
-  <script src="../js/navbar.js"></script>
-  <script src="../js/cart.js"></script>
+  <script type="module" src="../js/theme.js"></script>
+  <script type="module" src="../js/clock.js"></script>
+  <script type="module" src="../js/canvas.js"></script>
+  <script type="module" src="../js/navbar.js"></script>
+  <script type="module" src="../js/cart.js"></script>
 
   <!-- Interactive Quotation Engine & Conversion Script -->
   <script type="module">

@@ -1,0 +1,74 @@
+[
+  {
+    "auth_user_id": "54b9644d-691c-4196-a7c9-a6227f568432",
+    "username": "Colour Graphicz",
+    "name": "Colour Graphicz (Super Admin)",
+    "email": "colourgraphiczdesigner@gmail.com",
+    "role": "Super Admin",
+    "pin": "1234",
+    "email_verification_required": true,
+    "provider": "supabase",
+    "created_at": "2026-09-16T18:43:35.000Z",
+    "permissions": ["all"]
+  },
+  {
+    "auth_user_id": "78a123bc-9988-4196-a7c9-b78912345678",
+    "username": "Sri Mahavishnu Traders",
+    "name": "Sri Mahavishnu Traders (Super Admin)",
+    "email": "srimahavishnutraders56@gmail.com",
+    "role": "Super Admin",
+    "pin": "1234",
+    "email_verification_required": true,
+    "provider": "supabase",
+    "created_at": "2026-09-16T18:43:35.000Z",
+    "permissions": ["all"]
+  },
+  {
+    "auth_user_id": "staff-prod-001",
+    "username": "Murugan P.",
+    "name": "Murugan P. (Press Floor Master)",
+    "email": "production@colourgraphicz.com",
+    "role": "Production Manager",
+    "pin": "2026",
+    "email_verification_required": false,
+    "provider": "staff-auth",
+    "created_at": "2026-10-01T08:00:00.000Z",
+    "permissions": ["dashboard", "orders", "production", "products", "inventory", "instock"]
+  },
+  {
+    "auth_user_id": "staff-disp-002",
+    "username": "Karthik Raja",
+    "name": "Karthik Raja (Logistics Officer)",
+    "email": "dispatch@colourgraphicz.com",
+    "role": "Dispatch Officer",
+    "pin": "3030",
+    "email_verification_required": false,
+    "provider": "staff-auth",
+    "created_at": "2026-10-01T08:00:00.000Z",
+    "permissions": ["dashboard", "orders", "dispatch", "order-history"]
+  },
+  {
+    "auth_user_id": "staff-bill-003",
+    "username": "Selvam K.",
+    "name": "Selvam K. (Billing & Accounts)",
+    "email": "accounts@colourgraphicz.com",
+    "role": "Billing Cashier",
+    "pin": "4040",
+    "email_verification_required": false,
+    "provider": "staff-auth",
+    "created_at": "2026-10-01T08:00:00.000Z",
+    "permissions": ["dashboard", "orders", "customers", "sales", "order-history"]
+  },
+  {
+    "auth_user_id": "staff-sales-004",
+    "username": "Anitha M.",
+    "name": "Anitha M. (Sales & Front Desk)",
+    "email": "sales@colourgraphicz.com",
+    "role": "Sales Desk",
+    "pin": "5050",
+    "email_verification_required": false,
+    "provider": "staff-auth",
+    "created_at": "2026-10-01T08:00:00.000Z",
+    "permissions": ["dashboard", "orders", "products", "categories", "instock", "customers", "agents"]
+  }
+]

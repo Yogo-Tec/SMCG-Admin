@@ -1,0 +1,23 @@
+{
+  "company_name": "Sri Mahavishnu Colour Graphicz",
+  "gstin": "33AAYFS8344M1ZV",
+  "tagline": "Designs That Speak; Prints That Impress",
+  "address_line1": "1073/3 P.K.N. Road, Near Bus Stand",
+  "address_line2": "Sivakasi - 626123, Virudhunagar District, Tamil Nadu",
+  "city": "Sivakasi",
+  "state": "Tamil Nadu",
+  "state_code": "33",
+  "pincode": "626123",
+  "contact_phone": "+91 84382 83441",
+  "alt_phone": "+91 94431 22890",
+  "contact_email": "srimahavishnutraders56@gmail.com",
+  "bank_name": "State Bank of India (SBI)",
+  "bank_branch": "Sivakasi Main Branch",
+  "bank_account": "38120098456",
+  "bank_ifsc": "SBIN0000921",
+  "upi_id": "8438283441@sbi",
+  "min_order_value": 300,
+  "free_delivery_threshold": 5000,
+  "default_gst_percent": 18,
+  "last_updated": "2026-09-15T15:00:00.000Z"
+}

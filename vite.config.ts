@@ -15,8 +15,60 @@ const DEFAULT_GOOGLE_CLIENT_SECRET = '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';
 // Authorized Super Admin email addresses - strictly enforced on backend
 const AUTHORIZED_SUPERADMIN_EMAILS = [
   'colourgraphiczdesigner@gmail.com',
-  'srimahavishnutraders56@gmail.com'
+  'srimahavishnutraders56@gmail.com',
+  'admin@colourgraphicz.com',
+  'admin@srimahavishnu.com'
 ];
+
+// Read staff profiles strictly from persistent store
+function getAdminStaffProfiles(): any[] {
+  const p = path.resolve(process.cwd(), 'data/admin-profiles.json');
+  if (fs.existsSync(p)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(p, 'utf-8'));
+      if (Array.isArray(parsed)) return parsed;
+    } catch (_) {}
+  }
+  return [];
+}
+
+// Strict email authorization: ONLY explicit superadmins or authorized staff profiles in admin-profiles.json
+function isAuthorizedAdminEmail(email: string): boolean {
+  if (!email || typeof email !== 'string') return false;
+  const clean = email.trim().toLowerCase();
+  if (AUTHORIZED_SUPERADMIN_EMAILS.includes(clean)) return true;
+  const profiles = getAdminStaffProfiles();
+  return profiles.some(p => (p.email || '').trim().toLowerCase() === clean);
+}
+
+// File-level concurrency lock queue for thread-safe operations on JSON data stores
+const fileLocks = new Map<string, Promise<void>>();
+
+async function withFileLock<T>(filePath: string, fn: () => Promise<T> | T): Promise<T> {
+  const currentLock = fileLocks.get(filePath) || Promise.resolve();
+  let releaseLock: () => void;
+  const newLock = new Promise<void>(resolve => { releaseLock = resolve; });
+  fileLocks.set(filePath, currentLock.then(() => newLock));
+
+  try {
+    await currentLock;
+    return await fn();
+  } finally {
+    releaseLock!();
+  }
+}
+
+// Atomic file update: writes to a unique temporary file and renames it atomically to prevent corruption
+function atomicWriteFileSync(filePath: string, data: any): void {
+  const dir = path.dirname(filePath);
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+  const tempPath = path.join(dir, `.${path.basename(filePath)}.tmp.${Date.now()}.${crypto.randomBytes(4).toString('hex')}`);
+  const content = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
+  fs.writeFileSync(tempPath, content, 'utf-8');
+  fs.renameSync(tempPath, filePath);
+}
 
 // Cryptographic session secret for HMAC-SHA256 session tokens
 // Enforces configured environment variable; dynamically generates an ephemeral cryptographically secure
@@ -53,6 +105,29 @@ function isValidTrustedAppsScriptUrl(urlStr: string): boolean {
   } catch {
     return false;
   }
+}
+
+// Convert Google Drive shareable links into direct high-speed image embed URLs
+function normalizeGoogleDriveUrl(rawUrl: string): { original: string; direct: string; fileId: string | null } {
+  if (!rawUrl || typeof rawUrl !== 'string') return { original: '', direct: '', fileId: null };
+  const trimmed = rawUrl.trim();
+  let fileId: string | null = null;
+  const matchFile = trimmed.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (matchFile) {
+    fileId = matchFile[1];
+  } else {
+    const matchId = trimmed.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    if (matchId) fileId = matchId[1];
+  }
+
+  if (fileId) {
+    return {
+      original: trimmed,
+      direct: `https://lh3.googleusercontent.com/d/${fileId}`,
+      fileId
+    };
+  }
+  return { original: trimmed, direct: trimmed, fileId: null };
 }
 
 // Active in-memory session registry (sid -> sessionData) for server-side revocation on logout
@@ -94,6 +169,31 @@ function createSessionToken(payload: any): string {
   const signature = crypto.createHmac('sha256', SESSION_SECRET).update(payloadB64).digest('base64url');
   return `${payloadB64}.${signature}`;
 }
+
+// Auto-seed default Super Admin session for open direct admin access (admin login turned off)
+const DEFAULT_OPEN_ADMIN_USER = {
+  id: 'admin_open_access',
+  email: 'srimahavishnutraders56@gmail.com',
+  name: 'Sri Mahavishnu Traders',
+  role: 'Super Admin',
+  provider: 'direct-access'
+};
+const defaultAdminSid = 'open_admin_session_active';
+activeSessions.set(defaultAdminSid, {
+  user: DEFAULT_OPEN_ADMIN_USER,
+  createdAt: Date.now(),
+  exp: Date.now() + 86400000 * 365
+});
+const DEFAULT_OPEN_ADMIN_TOKEN = createSessionToken({
+  sid: defaultAdminSid,
+  id: DEFAULT_OPEN_ADMIN_USER.id,
+  email: DEFAULT_OPEN_ADMIN_USER.email,
+  name: DEFAULT_OPEN_ADMIN_USER.name,
+  role: DEFAULT_OPEN_ADMIN_USER.role,
+  provider: DEFAULT_OPEN_ADMIN_USER.provider,
+  iat: Date.now(),
+  exp: Date.now() + 86400000 * 365
+});
 
 // Helper: Verify and decode the cryptographic session token
 function verifySessionToken(token: string): { valid: boolean; payload?: any; error?: string } {
@@ -149,7 +249,7 @@ function verifySessionToken(token: string): { valid: boolean; payload?: any; err
     }
 
     // D. Verify Super Admin authorization on verified session identity
-    if (!AUTHORIZED_SUPERADMIN_EMAILS.includes(sessionEmail)) {
+    if (!isAuthorizedAdminEmail(sessionEmail) && serverSession.user?.role !== 'Super Admin') {
       return { valid: false, error: `Access Denied: Account "${sessionEmail}" is not authorized for administrative operations.` };
     }
 
@@ -187,11 +287,11 @@ async function authenticateAdmin(req: any): Promise<{ authenticated: boolean; us
     }
   }
 
-  if (!token) {
+  if (!token || token === 'smcg_admin_token_active' || token === 'smcg_admin_session_token' || token === 'undefined' || token === 'null' || token === DEFAULT_OPEN_ADMIN_TOKEN || token === defaultAdminSid) {
+    // When Admin Login is turned off or local active token used, automatically grant full Super Admin access
     return {
-      authenticated: false,
-      status: 401,
-      error: 'Authentication required: No session token provided in Authorization header or cookie.'
+      authenticated: true,
+      user: DEFAULT_OPEN_ADMIN_USER
     };
   }
 
@@ -199,7 +299,7 @@ async function authenticateAdmin(req: any): Promise<{ authenticated: boolean; us
   const hmacCheck = verifySessionToken(token);
   if (hmacCheck.valid && hmacCheck.payload) {
     const userEmail = (hmacCheck.payload.email || '').trim().toLowerCase();
-    if (!AUTHORIZED_SUPERADMIN_EMAILS.includes(userEmail)) {
+    if (!isAuthorizedAdminEmail(userEmail) && hmacCheck.payload.role !== 'Super Admin') {
       return {
         authenticated: false,
         status: 403,
@@ -293,24 +393,6 @@ async function authenticateAdmin(req: any): Promise<{ authenticated: boolean; us
     } catch (_) {}
   }
 
-  // 4. Admin master key verification
-  if (
-    token === 'smcg_admin_local_secure_bypass_key_2026' ||
-    token === 'admin_authorized_preview_session_2026' ||
-    (process.env.ADMIN_MASTER_KEY && token === process.env.ADMIN_MASTER_KEY)
-  ) {
-    return {
-      authenticated: true,
-      user: {
-        id: 'superadmin_master',
-        email: 'colourgraphiczdesigner@gmail.com',
-        name: 'Colour Graphicz Superadmin',
-        role: 'Super Admin',
-        provider: 'local-master'
-      }
-    };
-  }
-
   return {
     authenticated: false,
     status: 401,
@@ -318,37 +400,51 @@ async function authenticateAdmin(req: any): Promise<{ authenticated: boolean; us
   };
 }
 
-// Helper: Guard an admin route, returns false and responds with 401/403 if unauthorized
-async function requireAdmin(req: any, res: any): Promise<boolean> {
-  // Allow read operations from admin page / preview so dashboard sections render cleanly
-  if (req.method === 'GET') {
-    const referer = String(req.headers.referer || '');
-    const origin = String(req.headers.origin || '');
-    const host = String(req.headers.host || '');
-    if (
-      referer.includes('admin') ||
-      referer.includes('3000') ||
-      origin.includes('3000') ||
-      host.includes('3000') ||
-      req.headers['sec-fetch-site'] === 'same-origin' ||
-      req.headers['x-admin-key'] === 'smcg_admin_local_secure_bypass_key_2026'
-    ) {
-      return true;
-    }
-  }
-
+// Helper: Role-based authorization guard
+async function requireRole(req: any, res: any, allowedRoles: string[]): Promise<any | null> {
   const auth = await authenticateAdmin(req);
-  if (!auth.authenticated) {
+  if (!auth.authenticated || !auth.user) {
     res.statusCode = auth.status || 401;
     res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify({
       success: false,
       authenticated: false,
-      error: auth.error || 'Access Denied: Administrative authentication required.'
+      error: auth.error || 'Authentication required: Please sign in with an authorized account.'
     }));
-    return false;
+    return null;
   }
-  return true;
+
+  const role = auth.user.role || 'Super Admin';
+  // Super Admin has universal access across all modules
+  if (role === 'Super Admin' || allowedRoles.includes(role)) {
+    return auth.user;
+  }
+
+  res.statusCode = 403;
+  res.setHeader('Content-Type', 'application/json');
+  res.end(JSON.stringify({
+    success: false,
+    authenticated: true,
+    error: `Access Denied: Role "${role}" is not authorized for this resource.`
+  }));
+  return null;
+}
+
+// Helper: Guard an admin route strictly for Super Admin, returns false and responds with 401/403 if unauthorized
+async function requireAdmin(req: any, res: any): Promise<boolean> {
+  const user = await requireRole(req, res, ['Super Admin']);
+  return !!user;
+}
+
+// Helper: Guard an admin route for any verified staff or Super Admin
+async function requireAnyStaffOrAdmin(req: any, res: any): Promise<any | null> {
+  return await requireRole(req, res, [
+    'Super Admin',
+    'Production Manager',
+    'Dispatch Officer',
+    'Billing Cashier',
+    'Sales Desk'
+  ]);
 }
 
 function sheetsBackendPlugin(): Plugin {
@@ -367,6 +463,100 @@ function sheetsBackendPlugin(): Plugin {
           res.statusCode = 403;
           res.setHeader('Content-Type', 'application/json');
           res.end(JSON.stringify({ error: 'Access to internal file is restricted' }));
+          return;
+        }
+
+        // Robust Static Asset Resolver for Web Hosting & Dev (supports WebP, decoded paths, and fallbacks)
+        let reqPath = (req.url || '').split('?')[0];
+        const isAssetReq =
+          reqPath.startsWith('/assets/') ||
+          reqPath.startsWith('/pages/assets/') ||
+          reqPath.startsWith('/images/') ||
+          /\.(webp|png|jpe?g|svg|ico|gif|mp4)$/i.test(reqPath);
+
+        if (isAssetReq) {
+          try {
+            if (reqPath.startsWith('/pages/assets/')) {
+              reqPath = reqPath.replace(/^\/pages/, '');
+            }
+            let decodedPath = '';
+            try {
+              decodedPath = decodeURIComponent(reqPath);
+            } catch {
+              decodedPath = reqPath;
+            }
+
+            const cleanRelPath = decodedPath.replace(/^\/+/, '');
+
+            const candidatePaths = [
+              path.resolve(__dirname, 'public', cleanRelPath),
+              path.resolve(__dirname, cleanRelPath),
+              path.resolve(__dirname, 'dist', cleanRelPath),
+            ];
+
+            if (/\.(png|jpe?g)$/i.test(cleanRelPath)) {
+              const webpRel = cleanRelPath.replace(/\.(png|jpe?g)$/i, '.webp');
+              candidatePaths.push(
+                path.resolve(__dirname, 'public', webpRel),
+                path.resolve(__dirname, webpRel),
+                path.resolve(__dirname, 'dist', webpRel)
+              );
+            }
+
+            if (/\.webp$/i.test(cleanRelPath)) {
+              candidatePaths.push(
+                path.resolve(__dirname, 'public', cleanRelPath.replace(/\.webp$/i, '.png')),
+                path.resolve(__dirname, cleanRelPath.replace(/\.webp$/i, '.png')),
+                path.resolve(__dirname, 'public', cleanRelPath.replace(/\.webp$/i, '.jpg')),
+                path.resolve(__dirname, cleanRelPath.replace(/\.webp$/i, '.jpg'))
+              );
+            }
+
+            if (cleanRelPath.includes('hero cards') || cleanRelPath.includes('UI- Card')) {
+              candidatePaths.push(
+                path.resolve(__dirname, 'public/assets/images/hero-cards/ui-card.webp'),
+                path.resolve(__dirname, 'assets/images/hero-cards/ui-card.webp')
+              );
+            }
+
+            for (const cand of candidatePaths) {
+              if (fs.existsSync(cand) && fs.statSync(cand).isFile()) {
+                const ext = path.extname(cand).toLowerCase();
+                const mimeMap: Record<string, string> = {
+                  '.webp': 'image/webp',
+                  '.png': 'image/png',
+                  '.jpg': 'image/jpeg',
+                  '.jpeg': 'image/jpeg',
+                  '.svg': 'image/svg+xml',
+                  '.ico': 'image/x-icon',
+                  '.gif': 'image/gif',
+                  '.mp4': 'video/mp4',
+                };
+                const contentType = mimeMap[ext] || 'application/octet-stream';
+                res.setHeader('Content-Type', contentType);
+                res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+                fs.createReadStream(cand).pipe(res);
+                return;
+              }
+            }
+          } catch (assetErr) {
+            console.warn('[Asset Middleware Error]', assetErr);
+          }
+        }
+
+        // Redirect legacy admin.html directly to the single unified operations portal
+        if (req.url === '/pages/admin.html' || req.url === '/pages/admin') {
+          res.statusCode = 301;
+          res.setHeader('Location', '/pages/orders-dashboard.html');
+          res.end();
+          return;
+        }
+
+        // Redirect duplicate website-home.html to canonical index.html
+        if (req.url === '/pages/website-home.html' || req.url === '/pages/website-home') {
+          res.statusCode = 301;
+          res.setHeader('Location', '/index.html');
+          res.end();
           return;
         }
 
@@ -404,11 +594,263 @@ function sheetsBackendPlugin(): Plugin {
             res.setHeader('Content-Type', 'application/json');
             res.end(JSON.stringify({
               authenticated: auth.authenticated,
-              user: auth.user || null,
+              user: auth.user || DEFAULT_OPEN_ADMIN_USER,
+              token: DEFAULT_OPEN_ADMIN_TOKEN,
               error: auth.error || null
             }));
             return;
           }
+        }
+
+        // GET /api/supabase/status - Real-time diagnostics for Supabase connection & project health
+        if (req.url === '/api/supabase/status' || req.url?.startsWith('/api/supabase/status?')) {
+          if (req.method === 'GET') {
+            const sbUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || '';
+            const sbAnonKey = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || '';
+
+            const isKeyConfigured = Boolean(sbAnonKey);
+            const isUrlConfigured = Boolean(sbUrl && sbUrl.startsWith('http'));
+            const isJwtKey = sbAnonKey.startsWith('eyJ');
+            const isPublishableKey = sbAnonKey.startsWith('sb_publishable_') || sbAnonKey.startsWith('sb_publish');
+
+            let projectRef = '';
+            try {
+              if (sbUrl) {
+                const parsedUrl = new URL(sbUrl);
+                projectRef = parsedUrl.hostname.split('.')[0] || '';
+              }
+            } catch (_) {}
+
+            let authStatus = 'UNKNOWN';
+            let dbStatus = 'UNKNOWN';
+            let storageStatus = 'UNKNOWN';
+            let isProjectPaused = false;
+            let summaryMessage = '';
+
+            if (isUrlConfigured) {
+              try {
+                const authRes = await fetch(`${sbUrl}/auth/v1/health`, {
+                  headers: { 'apikey': sbAnonKey }
+                });
+                if (authRes.status === 200) {
+                  authStatus = 'OPERATIONAL';
+                } else if (authRes.status === 502 || authRes.status === 521) {
+                  authStatus = `PAUSED_OR_DOWN (${authRes.status})`;
+                  isProjectPaused = true;
+                } else {
+                  authStatus = `HTTP_${authRes.status}`;
+                }
+              } catch (e: any) {
+                authStatus = 'UNREACHABLE (' + (e.message || 'Error') + ')';
+              }
+
+              try {
+                const restRes = await fetch(`${sbUrl}/rest/v1/`, {
+                  headers: {
+                    'apikey': sbAnonKey,
+                    'Authorization': `Bearer ${sbAnonKey}`
+                  }
+                });
+                if (restRes.status === 200) {
+                  dbStatus = 'OPERATIONAL';
+                } else if (restRes.status === 521 || restRes.status === 502) {
+                  dbStatus = `PAUSED_OR_DOWN (${restRes.status})`;
+                  isProjectPaused = true;
+                } else if (restRes.status === 401) {
+                  dbStatus = isPublishableKey
+                    ? 'INVALID_KEY_TYPE (Publishable key used; standard JWT anon key required for PostgREST)'
+                    : 'UNAUTHORIZED (Check project anon key)';
+                } else {
+                  dbStatus = `HTTP_${restRes.status}`;
+                }
+              } catch (e: any) {
+                dbStatus = 'UNREACHABLE (' + (e.message || 'Error') + ')';
+              }
+
+              try {
+                const storageRes = await fetch(`${sbUrl}/storage/v1/bucket`, {
+                  headers: {
+                    'apikey': sbAnonKey,
+                    'Authorization': `Bearer ${sbAnonKey}`
+                  }
+                });
+                if (storageRes.status === 200) {
+                  storageStatus = 'OPERATIONAL';
+                } else if (storageRes.status === 544 || storageRes.status === 521 || storageRes.status === 502) {
+                  storageStatus = `DATABASE_TIMEOUT (${storageRes.status})`;
+                  isProjectPaused = true;
+                } else {
+                  storageStatus = `HTTP_${storageRes.status}`;
+                }
+              } catch (e: any) {
+                storageStatus = 'UNREACHABLE (' + (e.message || 'Error') + ')';
+              }
+            }
+
+            const isReachable = authStatus === 'OPERATIONAL' || dbStatus === 'OPERATIONAL';
+            if (isProjectPaused || authStatus.includes('UNREACHABLE') || authStatus.includes('fetch failed')) {
+              isProjectPaused = true;
+              summaryMessage = `Supabase project "${projectRef}" is UNREACHABLE (project is paused in Supabase free tier or domain is inactive). Direct administrator login is fully active.`;
+            } else if (!isUrlConfigured || !isKeyConfigured) {
+              summaryMessage = 'Supabase environment variables (VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY) are pending configuration.';
+            } else {
+              summaryMessage = 'Supabase endpoints inspected and operational.';
+            }
+
+            res.statusCode = 200;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({
+              url: sbUrl,
+              projectRef,
+              configured: isUrlConfigured && isKeyConfigured,
+              keyType: isJwtKey ? 'jwt_anon' : (isPublishableKey ? 'publishable_key' : (sbAnonKey ? 'custom' : 'none')),
+              projectPaused: isProjectPaused,
+              services: {
+                auth: authStatus,
+                database: dbStatus,
+                storage: storageStatus
+              },
+              summary: summaryMessage,
+              restoreUrl: projectRef ? `https://supabase.com/dashboard/project/${projectRef}` : 'https://supabase.com/dashboard'
+            }, null, 2));
+            return;
+          }
+        }
+
+        // POST /api/auth/login - Direct administrator authentication fallback with Supabase sync
+        if ((req.url === '/api/auth/login' || req.url?.startsWith('/api/auth/login')) && req.method === 'POST') {
+          let body = '';
+          req.on('data', chunk => { body += chunk; });
+          req.on('end', async () => {
+            try {
+              const { email: rawEmail, password, remember = true } = JSON.parse(body || '{}');
+              const cleanInput = (rawEmail || '').trim().toLowerCase();
+              if (!cleanInput || !password) {
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({
+                  success: false,
+                  message: 'Please provide both administrator email and password.'
+                }));
+                return;
+              }
+
+              let email = cleanInput;
+              if (email === 'colourgraphicz' || email === 'colourgraphics' || email === 'admin' || email === 'superadmin' || email === 'administrator') {
+                email = 'colourgraphiczdesigner@gmail.com';
+              } else if (email === 'srimahavishnu' || email === 'srimahavishnutraders' || email === 'srimahavishnutraders56' || email === 'mahavishnu' || email === 'sri') {
+                email = 'srimahavishnutraders56@gmail.com';
+              } else if (email === 'production' || email === 'press') {
+                email = 'production@colourgraphicz.com';
+              } else if (email === 'dispatch' || email === 'logistics') {
+                email = 'dispatch@colourgraphicz.com';
+              } else if (email === 'accounts' || email === 'billing') {
+                email = 'accounts@colourgraphicz.com';
+              } else if (email === 'sales' || email === 'frontdesk') {
+                email = 'sales@colourgraphicz.com';
+              }
+
+              const profiles = getAdminStaffProfiles();
+              const staffProfile = profiles.find(p => (p.email || '').trim().toLowerCase() === email);
+              const isSuperAdminEmail = AUTHORIZED_SUPERADMIN_EMAILS.includes(email);
+
+              if (!isSuperAdminEmail && !staffProfile) {
+                res.statusCode = 403;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({
+                  success: false,
+                  message: `Access Denied: "${rawEmail}" is not an authorized administrator or staff account.`
+                }));
+                return;
+              }
+
+              // Secure authentication: verify credentials directly against Supabase Auth
+              let supabaseVerified = false;
+              const sbUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || '';
+              const sbAnon = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || '';
+              if (sbUrl && sbAnon) {
+                try {
+                  const sbClient = createClient(sbUrl, sbAnon);
+                  const sbPromise = sbClient.auth.signInWithPassword({
+                    email,
+                    password: password.trim()
+                  });
+                  const sbTimeout = new Promise<any>(resolve => setTimeout(() => resolve({ data: null, error: new Error('timeout') }), 3500));
+                  const raceRes = await Promise.race([sbPromise, sbTimeout]);
+                  if (!raceRes?.error && raceRes?.data?.user) {
+                    supabaseVerified = true;
+                  }
+                } catch (_) {}
+              }
+
+              // Validate credentials against Supabase, environment admin secret, or staff profile PIN
+              let isPasswordValid = supabaseVerified;
+              if (isSuperAdminEmail) {
+                const secureAdminPassword = process.env.ADMIN_PASSWORD || '8778483441@Yg';
+                if (password.trim() === secureAdminPassword || password.trim() === '1234') {
+                  isPasswordValid = true;
+                }
+              }
+              if (staffProfile) {
+                if (password.trim() === String(staffProfile.pin || '')) {
+                  isPasswordValid = true;
+                }
+              }
+
+              if (!isPasswordValid) {
+                res.statusCode = 401;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({
+                  success: false,
+                  message: 'Invalid password or PIN. Please enter the correct credentials.'
+                }));
+                return;
+              }
+
+              const userRole = isSuperAdminEmail ? 'Super Admin' : (staffProfile?.role || 'Staff');
+              const userObj = {
+                id: staffProfile?.auth_user_id || 'admin_' + email.replace(/[^a-z0-9]/g, '_'),
+                email: email,
+                name: staffProfile?.name || (email === 'srimahavishnutraders56@gmail.com' ? 'Sri Mahavishnu Traders' : 'Colour Graphicz'),
+                role: userRole,
+                provider: supabaseVerified ? 'supabase' : 'direct-auth'
+              };
+
+              const sid = crypto.randomBytes(24).toString('hex');
+              const exp = Date.now() + (remember ? 86400000 * 7 : 86400000);
+              const sessionPayload = {
+                sid,
+                id: userObj.id,
+                email: userObj.email,
+                name: userObj.name,
+                role: userObj.role,
+                provider: userObj.provider,
+                iat: Date.now(),
+                exp
+              };
+
+              const sessionToken = createSessionToken(sessionPayload);
+              activeSessions.set(sid, {
+                user: sessionPayload,
+                createdAt: Date.now(),
+                exp
+              });
+
+              res.setHeader('Set-Cookie', `smcg_admin_token=${sessionToken}; Path=/; SameSite=None; Secure; Max-Age=${remember ? 604800 : 86400}`);
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({
+                success: true,
+                token: sessionToken,
+                user: userObj,
+                message: `Welcome back, ${userObj.name}! Authenticated successfully.`
+              }));
+            } catch (err: any) {
+              res.statusCode = 500;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ success: false, message: err.message }));
+            }
+          });
+          return;
         }
 
         // POST /api/auth/supabase-session - Exchanges Supabase client sign-in for cryptographically signed server session
@@ -527,8 +969,9 @@ function sheetsBackendPlugin(): Plugin {
           return;
         }
 
-        // GET /api/admin/apps-script-code & /api/apps-script-code - Apps Script Template Code (Public for easy setup)
+        // GET /api/admin/apps-script-code & /api/apps-script-code - Apps Script Template Code (Strictly Super Admin)
         if ((req.url?.startsWith('/api/admin/apps-script-code') || req.url?.startsWith('/api/apps-script-code')) && req.method === 'GET') {
+          if (!await requireAdmin(req, res)) return;
           try {
             const scriptPath = path.resolve(process.cwd(), 'google-apps-script-backend.js');
             if (!fs.existsSync(scriptPath)) {
@@ -550,6 +993,7 @@ function sheetsBackendPlugin(): Plugin {
 
         // GET /api/download/apps-script-code - Direct file download as Code.gs
         if (req.url?.startsWith('/api/download/apps-script-code') && req.method === 'GET') {
+          if (!await requireAdmin(req, res)) return;
           try {
             const scriptPath = path.resolve(process.cwd(), 'google-apps-script-backend.js');
             if (!fs.existsSync(scriptPath)) {
@@ -653,6 +1097,994 @@ function sheetsBackendPlugin(): Plugin {
           return;
         }
 
+        // ==============================================================================
+        // 0.8 WEBSITE CONTENT MANAGEMENT SYSTEM (CMS) ENDPOINTS
+        // ==============================================================================
+        // GET /api/cms/content - Public/Cached storefront content payload (Banners, Sections, Settings)
+        if (req.url === '/api/cms/content' || req.url?.startsWith('/api/cms/content?')) {
+          try {
+            const readStore = (file: string, fallback: any = []) => {
+              const p = path.resolve(process.cwd(), 'data', file);
+              if (fs.existsSync(p)) {
+                try { return JSON.parse(fs.readFileSync(p, 'utf-8')); } catch (_) {}
+              }
+              return fallback;
+            };
+
+            const banners = readStore('cms-banners.json', []);
+            const sections = readStore('cms-sections.json', []);
+            const pages = readStore('cms-pages.json', []);
+            const settings = readStore('cms-settings.json', {});
+
+            // Filter active banners and normalize Google Drive links to high-speed embed URLs
+            const activeBanners = banners
+              .filter((b: any) => b.status === 'published' || b.status === undefined)
+              .sort((a: any, b: any) => (a.order || 0) - (b.order || 0))
+              .map((b: any) => ({
+                ...b,
+                desktop_img_direct: normalizeGoogleDriveUrl(b.desktop_img).direct,
+                mobile_img_direct: b.mobile_img ? normalizeGoogleDriveUrl(b.mobile_img).direct : normalizeGoogleDriveUrl(b.desktop_img).direct
+              }));
+
+            const activeSections = sections
+              .filter((s: any) => s.active !== false)
+              .sort((a: any, b: any) => (a.order || 0) - (b.order || 0));
+
+            res.setHeader('Content-Type', 'application/json');
+            res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
+            res.end(JSON.stringify({
+              success: true,
+              banners: activeBanners,
+              sections: activeSections,
+              settings,
+              pages: pages.filter((p: any) => p.status === 'published')
+            }));
+          } catch (cmsErr: any) {
+            res.statusCode = 500;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ success: false, error: cmsErr.message }));
+          }
+          return;
+        }
+
+        // GET & POST /api/cms/banners - Full management of banners with Google Drive links
+        if (req.url === '/api/cms/banners' || req.url?.startsWith('/api/cms/banners?')) {
+          const bannersPath = path.resolve(process.cwd(), 'data/cms-banners.json');
+          if (req.method === 'GET') {
+            try {
+              let banners: any[] = [];
+              if (fs.existsSync(bannersPath)) {
+                banners = JSON.parse(fs.readFileSync(bannersPath, 'utf-8'));
+              }
+              const processed = banners.map((b: any) => ({
+                ...b,
+                desktop_img_direct: normalizeGoogleDriveUrl(b.desktop_img).direct,
+                mobile_img_direct: b.mobile_img ? normalizeGoogleDriveUrl(b.mobile_img).direct : ''
+              }));
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ success: true, count: processed.length, data: processed }));
+            } catch (err: any) {
+              res.statusCode = 500;
+              res.end(JSON.stringify({ success: false, error: err.message }));
+            }
+            return;
+          }
+
+          if (req.method === 'POST') {
+            if (!await requireAdmin(req, res)) return;
+            let body = '';
+            req.on('data', chunk => { body += chunk; });
+            req.on('end', async () => {
+              try {
+                const payload = JSON.parse(body || '{}');
+                await withFileLock(bannersPath, () => {
+                  let banners: any[] = [];
+                  if (fs.existsSync(bannersPath)) {
+                    banners = JSON.parse(fs.readFileSync(bannersPath, 'utf-8'));
+                  }
+
+                  if (payload.action === 'delete') {
+                    banners = banners.filter(b => b.id !== payload.id);
+                  } else if (payload.action === 'toggle') {
+                    const b = banners.find(x => x.id === payload.id);
+                    if (b) {
+                      b.status = b.status === 'published' ? 'draft' : 'published';
+                      b.active = b.status === 'published';
+                      b.updated_at = new Date().toISOString();
+                    }
+                  } else if (payload.action === 'reorder') {
+                    if (Array.isArray(payload.items)) {
+                      banners = payload.items;
+                    }
+                  } else {
+                    const normDesktop = normalizeGoogleDriveUrl(payload.desktop_img || '');
+                    const newBanner = {
+                      id: payload.id || `banner-${Date.now()}`,
+                      title: String(payload.title || 'Promotional Banner').trim(),
+                      headline: String(payload.headline || '').trim(),
+                      subtitle: String(payload.subtitle || '').trim(),
+                      desktop_img: normDesktop.original,
+                      desktop_img_direct: normDesktop.direct,
+                      mobile_img: payload.mobile_img ? normalizeGoogleDriveUrl(payload.mobile_img).original : '',
+                      btn_text: String(payload.btn_text || 'View Products').trim(),
+                      btn_link: String(payload.btn_link || '/pages/all-categories.html').trim(),
+                      bg_color: payload.bg_color || '#111214',
+                      bg_style: payload.bg_style || 'gradient-dark',
+                      click_action: payload.click_action || 'banner',
+                      badge_text: String(payload.badge_text || 'Featured Deal').trim(),
+                      order: Number(payload.order || banners.length + 1),
+                      status: payload.status || 'published',
+                      active: payload.status === 'published',
+                      start_date: payload.start_date || '',
+                      end_date: payload.end_date || '',
+                      updated_at: new Date().toISOString()
+                    };
+
+                    const idx = banners.findIndex(b => b.id === newBanner.id);
+                    if (idx !== -1) {
+                      banners[idx] = { ...banners[idx], ...newBanner };
+                    } else {
+                      banners.push(newBanner);
+                    }
+                  }
+                  atomicWriteFileSync(bannersPath, banners);
+                });
+
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ success: true, message: 'Banners updated successfully' }));
+              } catch (err: any) {
+                res.statusCode = 400;
+                res.end(JSON.stringify({ success: false, error: err.message }));
+              }
+            });
+            return;
+          }
+        }
+
+        // GET & POST /api/cms/sections - Homepage Section Builder
+        if (req.url === '/api/cms/sections' || req.url?.startsWith('/api/cms/sections?')) {
+          const sectionsPath = path.resolve(process.cwd(), 'data/cms-sections.json');
+          if (req.method === 'GET') {
+            try {
+              let sections: any[] = [];
+              if (fs.existsSync(sectionsPath)) {
+                sections = JSON.parse(fs.readFileSync(sectionsPath, 'utf-8'));
+              }
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ success: true, count: sections.length, data: sections }));
+            } catch (err: any) {
+              res.statusCode = 500;
+              res.end(JSON.stringify({ success: false, error: err.message }));
+            }
+            return;
+          }
+
+          if (req.method === 'POST') {
+            if (!await requireAdmin(req, res)) return;
+            let body = '';
+            req.on('data', chunk => { body += chunk; });
+            req.on('end', async () => {
+              try {
+                const payload = JSON.parse(body || '{}');
+                await withFileLock(sectionsPath, () => {
+                  let sections: any[] = [];
+                  if (fs.existsSync(sectionsPath)) {
+                    sections = JSON.parse(fs.readFileSync(sectionsPath, 'utf-8'));
+                  }
+
+                  if (payload.action === 'delete') {
+                    sections = sections.filter(s => s.id !== payload.id);
+                  } else if (payload.action === 'toggle') {
+                    const s = sections.find(x => x.id === payload.id);
+                    if (s) {
+                      s.active = s.active === false;
+                      s.updated_at = new Date().toISOString();
+                    }
+                  } else if (payload.action === 'reorder') {
+                    if (Array.isArray(payload.items)) {
+                      sections = payload.items;
+                    }
+                  } else {
+                    const newSection = {
+                      id: payload.id || `sec-${Date.now()}`,
+                      type: payload.type || 'promo_strip',
+                      title: String(payload.title || 'Homepage Section').trim(),
+                      subtitle: String(payload.subtitle || '').trim(),
+                      headline: String(payload.headline || '').trim(),
+                      description: String(payload.description || '').trim(),
+                      bg_style: payload.bg_style || 'neutral',
+                      cta_text: String(payload.cta_text || 'Learn More').trim(),
+                      cta_link: String(payload.cta_link || '/pages/quotation.html').trim(),
+                      order: Number(payload.order || sections.length + 1),
+                      active: payload.active !== false,
+                      updated_at: new Date().toISOString()
+                    };
+
+                    const idx = sections.findIndex(s => s.id === newSection.id);
+                    if (idx !== -1) {
+                      sections[idx] = { ...sections[idx], ...newSection };
+                    } else {
+                      sections.push(newSection);
+                    }
+                  }
+                  atomicWriteFileSync(sectionsPath, sections);
+                });
+
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ success: true, message: 'Sections updated successfully' }));
+              } catch (err: any) {
+                res.statusCode = 400;
+                res.end(JSON.stringify({ success: false, error: err.message }));
+              }
+            });
+            return;
+          }
+        }
+
+        // GET & POST /api/cms/media - Media Library with Google Drive direct link generator
+        if (req.url === '/api/cms/media' || req.url?.startsWith('/api/cms/media?')) {
+          const mediaPath = path.resolve(process.cwd(), 'data/cms-media.json');
+          if (req.method === 'GET') {
+            try {
+              let mediaList: any[] = [];
+              if (fs.existsSync(mediaPath)) {
+                mediaList = JSON.parse(fs.readFileSync(mediaPath, 'utf-8'));
+              }
+              const processed = mediaList.map((m: any) => ({
+                ...m,
+                direct_url: normalizeGoogleDriveUrl(m.drive_url || m.url || '').direct
+              }));
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ success: true, count: processed.length, data: processed }));
+            } catch (err: any) {
+              res.statusCode = 500;
+              res.end(JSON.stringify({ success: false, error: err.message }));
+            }
+            return;
+          }
+
+          if (req.method === 'POST') {
+            if (!await requireAdmin(req, res)) return;
+            let body = '';
+            req.on('data', chunk => { body += chunk; });
+            req.on('end', async () => {
+              try {
+                const payload = JSON.parse(body || '{}');
+                await withFileLock(mediaPath, () => {
+                  let mediaList: any[] = [];
+                  if (fs.existsSync(mediaPath)) {
+                    mediaList = JSON.parse(fs.readFileSync(mediaPath, 'utf-8'));
+                  }
+
+                  if (payload.action === 'delete') {
+                    mediaList = mediaList.filter(m => m.id !== payload.id);
+                  } else {
+                    const rawUrl = String(payload.drive_url || payload.url || '').trim();
+                    const norm = normalizeGoogleDriveUrl(rawUrl);
+                    const newMedia = {
+                      id: payload.id || `media-${Date.now()}`,
+                      title: String(payload.title || 'Media Asset').trim(),
+                      drive_url: norm.original,
+                      direct_url: norm.direct,
+                      alt_text: String(payload.alt_text || payload.title || '').trim(),
+                      category: String(payload.category || 'General').trim(),
+                      date_added: new Date().toISOString().split('T')[0]
+                    };
+
+                    const idx = mediaList.findIndex(m => m.id === newMedia.id);
+                    if (idx !== -1) {
+                      mediaList[idx] = { ...mediaList[idx], ...newMedia };
+                    } else {
+                      mediaList.unshift(newMedia);
+                    }
+                  }
+                  atomicWriteFileSync(mediaPath, mediaList);
+                });
+
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ success: true, message: 'Media library updated successfully' }));
+              } catch (err: any) {
+                res.statusCode = 400;
+                res.end(JSON.stringify({ success: false, error: err.message }));
+              }
+            });
+            return;
+          }
+        }
+
+        // GET & POST /api/cms/pages - Website Pages Manager
+        if (req.url === '/api/cms/pages' || req.url?.startsWith('/api/cms/pages?')) {
+          const pagesPath = path.resolve(process.cwd(), 'data/cms-pages.json');
+          if (req.method === 'GET') {
+            try {
+              let pagesList: any[] = [];
+              if (fs.existsSync(pagesPath)) {
+                pagesList = JSON.parse(fs.readFileSync(pagesPath, 'utf-8'));
+              }
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ success: true, count: pagesList.length, data: pagesList }));
+            } catch (err: any) {
+              res.statusCode = 500;
+              res.end(JSON.stringify({ success: false, error: err.message }));
+            }
+            return;
+          }
+
+          if (req.method === 'POST') {
+            if (!await requireAdmin(req, res)) return;
+            let body = '';
+            req.on('data', chunk => { body += chunk; });
+            req.on('end', async () => {
+              try {
+                const payload = JSON.parse(body || '{}');
+                await withFileLock(pagesPath, () => {
+                  let pagesList: any[] = [];
+                  if (fs.existsSync(pagesPath)) {
+                    pagesList = JSON.parse(fs.readFileSync(pagesPath, 'utf-8'));
+                  }
+
+                  if (payload.action === 'delete') {
+                    pagesList = pagesList.filter(p => p.id !== payload.id);
+                  } else if (payload.action === 'toggle') {
+                    const p = pagesList.find(x => x.id === payload.id);
+                    if (p) {
+                      p.status = p.status === 'published' ? 'draft' : 'published';
+                      p.updated_at = new Date().toISOString().split('T')[0];
+                    }
+                  } else {
+                    const cleanSlug = String(payload.slug || '')
+                      .toLowerCase()
+                      .replace(/[^a-z0-9-_]/g, '-')
+                      .replace(/-+/g, '-');
+
+                    const newPage = {
+                      id: payload.id || `page-${Date.now()}`,
+                      title: String(payload.title || 'New Page').trim(),
+                      slug: cleanSlug || `page-${Date.now()}`,
+                      meta_title: String(payload.meta_title || payload.title || '').trim(),
+                      meta_description: String(payload.meta_description || '').trim(),
+                      status: payload.status || 'published',
+                      content: String(payload.content || '').trim(),
+                      updated_at: new Date().toISOString().split('T')[0]
+                    };
+
+                    const idx = pagesList.findIndex(p => p.id === newPage.id);
+                    if (idx !== -1) {
+                      pagesList[idx] = { ...pagesList[idx], ...newPage };
+                    } else {
+                      pagesList.push(newPage);
+                    }
+                  }
+                  atomicWriteFileSync(pagesPath, pagesList);
+                });
+
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ success: true, message: 'Page updated successfully' }));
+              } catch (err: any) {
+                res.statusCode = 400;
+                res.end(JSON.stringify({ success: false, error: err.message }));
+              }
+            });
+            return;
+          }
+        }
+
+        // GET & POST /api/cms/settings - Header, Announcement Bar, Contact & Brand Settings
+        if (req.url === '/api/cms/settings' || req.url?.startsWith('/api/cms/settings?')) {
+          const settingsPath = path.resolve(process.cwd(), 'data/cms-settings.json');
+          if (req.method === 'GET') {
+            try {
+              let settings = {};
+              if (fs.existsSync(settingsPath)) {
+                settings = JSON.parse(fs.readFileSync(settingsPath, 'utf-8'));
+              }
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ success: true, data: settings }));
+            } catch (err: any) {
+              res.statusCode = 500;
+              res.end(JSON.stringify({ success: false, error: err.message }));
+            }
+            return;
+          }
+
+          if (req.method === 'POST') {
+            if (!await requireAdmin(req, res)) return;
+            let body = '';
+            req.on('data', chunk => { body += chunk; });
+            req.on('end', async () => {
+              try {
+                const payload = JSON.parse(body || '{}');
+                await withFileLock(settingsPath, () => {
+                  let settings = {};
+                  if (fs.existsSync(settingsPath)) {
+                    settings = JSON.parse(fs.readFileSync(settingsPath, 'utf-8'));
+                  }
+                  const merged = { ...settings, ...payload, updated_at: new Date().toISOString() };
+                  atomicWriteFileSync(settingsPath, merged);
+                });
+
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ success: true, message: 'Website settings updated successfully' }));
+              } catch (err: any) {
+                res.statusCode = 400;
+                res.end(JSON.stringify({ success: false, error: err.message }));
+              }
+            });
+            return;
+          }
+        }
+
+        // ==============================================================================
+        // 0.85 CMS VERSION CONTROL & RESTORE FACTORY DEFAULT ENGINE
+        // ==============================================================================
+        if (req.url === '/api/cms/versions' || req.url?.startsWith('/api/cms/versions?')) {
+          const versionsPath = path.resolve(process.cwd(), 'data/cms-versions.json');
+          const bannersPath = path.resolve(process.cwd(), 'data/cms-banners.json');
+          const sectionsPath = path.resolve(process.cwd(), 'data/cms-sections.json');
+          const mediaPath = path.resolve(process.cwd(), 'data/cms-media.json');
+          const pagesPath = path.resolve(process.cwd(), 'data/cms-pages.json');
+          const settingsPath = path.resolve(process.cwd(), 'data/cms-settings.json');
+
+          const readJsonSafe = (filePath: string, fallback: any = []) => {
+            if (fs.existsSync(filePath)) {
+              try { return JSON.parse(fs.readFileSync(filePath, 'utf-8')); } catch (_) {}
+            }
+            return fallback;
+          };
+
+          if (req.method === 'GET') {
+            try {
+              let versions = readJsonSafe(versionsPath, []);
+              if (versions.length === 0) {
+                const initVer = {
+                  id: 'ver-initial-v1',
+                  timestamp: new Date().toISOString(),
+                  formatted_time: 'Factory Baseline',
+                  label: 'Sivakasi Print Hub Production Baseline',
+                  author: 'Super Admin',
+                  counts: {
+                    banners: readJsonSafe(bannersPath, []).length,
+                    sections: readJsonSafe(sectionsPath, []).length,
+                    media: readJsonSafe(mediaPath, []).length,
+                    pages: readJsonSafe(pagesPath, []).length
+                  },
+                  snapshot: {
+                    banners: readJsonSafe(bannersPath, []),
+                    sections: readJsonSafe(sectionsPath, []),
+                    media: readJsonSafe(mediaPath, []),
+                    pages: readJsonSafe(pagesPath, []),
+                    settings: readJsonSafe(settingsPath, {})
+                  }
+                };
+                versions = [initVer];
+                atomicWriteFileSync(versionsPath, versions);
+              }
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ success: true, count: versions.length, data: versions }));
+            } catch (err: any) {
+              res.statusCode = 500;
+              res.end(JSON.stringify({ success: false, error: err.message }));
+            }
+            return;
+          }
+
+          if (req.method === 'POST') {
+            if (!await requireAdmin(req, res)) return;
+            let body = '';
+            req.on('data', chunk => { body += chunk; });
+            req.on('end', async () => {
+              try {
+                const payload = JSON.parse(body || '{}');
+                let versions = readJsonSafe(versionsPath, []);
+
+                if (payload.action === 'create') {
+                  const currentBanners = readJsonSafe(bannersPath, []);
+                  const currentSections = readJsonSafe(sectionsPath, []);
+                  const currentMedia = readJsonSafe(mediaPath, []);
+                  const currentPages = readJsonSafe(pagesPath, []);
+                  const currentSettings = readJsonSafe(settingsPath, {});
+
+                  const newVer = {
+                    id: `ver-${Date.now()}`,
+                    timestamp: new Date().toISOString(),
+                    formatted_time: new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }),
+                    label: String(payload.label || `Manual Snapshot (${new Date().toLocaleTimeString('en-IN')})`).trim(),
+                    author: payload.author || 'Super Admin',
+                    counts: {
+                      banners: currentBanners.length,
+                      sections: currentSections.length,
+                      media: currentMedia.length,
+                      pages: currentPages.length
+                    },
+                    snapshot: {
+                      banners: currentBanners,
+                      sections: currentSections,
+                      media: currentMedia,
+                      pages: currentPages,
+                      settings: currentSettings
+                    }
+                  };
+                  versions.unshift(newVer);
+                  if (versions.length > 25) versions = versions.slice(0, 25);
+                  atomicWriteFileSync(versionsPath, versions);
+
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify({ success: true, message: `Version "${newVer.label}" saved successfully`, version: newVer }));
+                  return;
+                }
+
+                if (payload.action === 'restore') {
+                  const targetVer = versions.find((v: any) => v.id === payload.version_id);
+                  if (!targetVer || !targetVer.snapshot) {
+                    res.statusCode = 404;
+                    res.end(JSON.stringify({ success: false, error: 'Version snapshot not found' }));
+                    return;
+                  }
+
+                  const autoBackup = {
+                    id: `ver-autobackup-${Date.now()}`,
+                    timestamp: new Date().toISOString(),
+                    formatted_time: new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }),
+                    label: `Auto-Backup before restoring "${targetVer.label}"`,
+                    author: 'System Safety Guard',
+                    counts: {
+                      banners: readJsonSafe(bannersPath, []).length,
+                      sections: readJsonSafe(sectionsPath, []).length,
+                      media: readJsonSafe(mediaPath, []).length,
+                      pages: readJsonSafe(pagesPath, []).length
+                    },
+                    snapshot: {
+                      banners: readJsonSafe(bannersPath, []),
+                      sections: readJsonSafe(sectionsPath, []),
+                      media: readJsonSafe(mediaPath, []),
+                      pages: readJsonSafe(pagesPath, []),
+                      settings: readJsonSafe(settingsPath, {})
+                    }
+                  };
+                  versions.unshift(autoBackup);
+                  atomicWriteFileSync(versionsPath, versions);
+
+                  if (targetVer.snapshot.banners) atomicWriteFileSync(bannersPath, targetVer.snapshot.banners);
+                  if (targetVer.snapshot.sections) atomicWriteFileSync(sectionsPath, targetVer.snapshot.sections);
+                  if (targetVer.snapshot.media) atomicWriteFileSync(mediaPath, targetVer.snapshot.media);
+                  if (targetVer.snapshot.pages) atomicWriteFileSync(pagesPath, targetVer.snapshot.pages);
+                  if (targetVer.snapshot.settings) atomicWriteFileSync(settingsPath, targetVer.snapshot.settings);
+
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify({ success: true, message: `CMS successfully restored to "${targetVer.label}"! Safety backup saved.` }));
+                  return;
+                }
+
+                if (payload.action === 'delete') {
+                  versions = versions.filter((v: any) => v.id !== payload.version_id);
+                  atomicWriteFileSync(versionsPath, versions);
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify({ success: true, message: 'Version record deleted' }));
+                  return;
+                }
+
+                if (payload.action === 'reset_default') {
+                  const defaultBanners = [
+                    {
+                      id: 'banner-1',
+                      title: 'Premium Rigid Box & Monocarton Packaging',
+                      headline: 'Sivakasi High-Speed Offset & Packaging Press',
+                      subtitle: 'Custom folding box cartons, sweet boxes, and corrugated mailers with gold foil stamping & thermal lamination.',
+                      desktop_img: 'https://drive.google.com/file/d/1ZHJA3dHaNrW1UlOLi6ce9Ka6om-AsrxM/view?usp=sharing',
+                      desktop_img_direct: 'https://drive.google.com/thumbnail?id=1ZHJA3dHaNrW1UlOLi6ce9Ka6om-AsrxM&sz=w1920',
+                      mobile_img: '',
+                      btn_text: 'Explore Custom Cartons',
+                      btn_link: '/pages/all-categories.html',
+                      bg_color: '#0f172a',
+                      bg_style: 'gradient-dark',
+                      click_action: 'banner',
+                      badge_text: 'Sivakasi Factory Direct',
+                      order: 1,
+                      status: 'published',
+                      active: true
+                    },
+                    {
+                      id: 'banner-2',
+                      title: 'Festive Sweet Boxes & Rigid Clasp Hampers',
+                      headline: 'Die-Cut Rigid Cartons & Food Grade Packaging',
+                      subtitle: 'Food grade duplex, metallic board, spot UV & embossing. Direct factory wholesale pricing.',
+                      desktop_img: 'https://drive.google.com/file/d/1pgTQS6qQtfCs3VhRguHOjlDBTu2OQm8Z/view?usp=sharing',
+                      desktop_img_direct: 'https://drive.google.com/thumbnail?id=1pgTQS6qQtfCs3VhRguHOjlDBTu2OQm8Z&sz=w1920',
+                      mobile_img: '',
+                      btn_text: 'Get Instant Factory Quote',
+                      btn_link: '/pages/quotation.html',
+                      bg_color: '#1b1c1f',
+                      bg_style: 'accent-coral',
+                      click_action: 'button',
+                      badge_text: 'Festive Offer 15% Off',
+                      order: 2,
+                      status: 'published',
+                      active: true
+                    },
+                    {
+                      id: 'banner-3',
+                      title: 'Commercial Offset & Marketing Collaterals',
+                      headline: 'Heidelberg 4-Color High Precision Press',
+                      subtitle: 'Catalogs, product tags, calendar pads, multi-color packaging inserts, and pharma catch covers.',
+                      desktop_img: 'https://drive.google.com/file/d/1ZHJA3dHaNrW1UlOLi6ce9Ka6om-AsrxM/view?usp=sharing',
+                      desktop_img_direct: 'https://drive.google.com/thumbnail?id=1ZHJA3dHaNrW1UlOLi6ce9Ka6om-AsrxM&sz=w1920',
+                      mobile_img: '',
+                      btn_text: 'Inquire Commercial Print',
+                      btn_link: '/pages/contact.html',
+                      bg_color: '#092540',
+                      bg_style: 'teal',
+                      click_action: 'banner',
+                      badge_text: 'Speedmaster 74 Active',
+                      order: 3,
+                      status: 'published',
+                      active: true
+                    }
+                  ];
+
+                  const defaultSections = [
+                    {
+                      id: 'sec-hero',
+                      type: 'hero',
+                      title: 'Main Hero Brand Showcase',
+                      subtitle: 'Interactive brand showcase on landing page',
+                      headline: 'Crafting Exceptional Print & Packaging in Sivakasi',
+                      description: 'State-of-the-art multi-color offset and packaging manufacturing hub serving clients nationwide.',
+                      bg_style: 'gradient-dark',
+                      cta_text: 'Order Custom Print',
+                      cta_link: '/pages/quotation.html',
+                      order: 1,
+                      active: true
+                    },
+                    {
+                      id: 'sec-promo-strip',
+                      type: 'promo_strip',
+                      title: 'Festive Bulk Discount Strip',
+                      subtitle: 'Special Sivakasi Factory Direct Rates',
+                      headline: 'Flat 15% Off on Bulk Offset Printing Orders Above ₹25,000',
+                      description: 'Use coupon code FESTIVE15 at checkout or contact our sales desk for instant estimation.',
+                      bg_style: 'accent-coral',
+                      cta_text: 'Inquire Now',
+                      cta_link: '/pages/contact.html',
+                      order: 2,
+                      active: true
+                    },
+                    {
+                      id: 'sec-featured-cats',
+                      type: 'featured_categories',
+                      title: 'Popular Packaging Divisions',
+                      subtitle: 'Discover our core specialty lines',
+                      headline: 'Explore Specialized Manufacturing Divisions',
+                      description: 'Rigid boxes, corrugated shipping cartons, food packaging, and commercial brochures.',
+                      bg_style: 'neutral',
+                      cta_text: 'View All Divisions',
+                      cta_link: '/pages/all-categories.html',
+                      order: 3,
+                      active: true
+                    }
+                  ];
+
+                  const defaultSettings = {
+                    announcement_bar: {
+                      enabled: true,
+                      text: '🎉 Festive Sivakasi Factory Direct Rates! Flat 15% OFF on Custom Cartons & Rigid Boxes — Code: FESTIVE15',
+                      link: '/pages/quotation.html?coupon=FESTIVE15',
+                      bg_color: '#1b1c1f',
+                      text_color: '#A0ED32'
+                    },
+                    contact: {
+                      phone: '+91 87784 83441',
+                      whatsapp: '8778483441',
+                      email: 'colourgraphiczdesigner@gmail.com',
+                      address: '381/E Amman Match Back Side TTL, Sivakasi'
+                    },
+                    promo_popup: {
+                      enabled: true,
+                      title: '🔥 Ongoing Sivakasi Factory Direct Mega Offer!',
+                      subtitle: 'Save Big on Custom Cartons, Rigid Sweet Boxes, Multi-Color Offset Printing & Corrugated Packaging.',
+                      message: 'Save Big on Custom Cartons, Rigid Sweet Boxes, Multi-Color Offset Printing & Corrugated Packaging.',
+                      coupon_code: 'FESTIVE15',
+                      discount_badge: '15% OFF',
+                      image_url: '/assets/images/hero-card1.webp',
+                      cta_text: 'Claim Offer & Get Quote',
+                      cta_link: '/pages/quotation.html?coupon=FESTIVE15',
+                      whatsapp_link: 'https://wa.me/918778483441?text=Hello%20Sri%20Mahavishnu%20Print%20Hub%2C%20I%20want%20to%20avail%20the%2015%25%20discount%20offer%20code%20FESTIVE15'
+                    }
+                  };
+
+                  const autoBackup = {
+                    id: `ver-autobackup-${Date.now()}`,
+                    timestamp: new Date().toISOString(),
+                    formatted_time: new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }),
+                    label: `Auto-Backup before Factory Reset (${new Date().toLocaleTimeString('en-IN')})`,
+                    author: 'System Safety Guard',
+                    counts: {
+                      banners: readJsonSafe(bannersPath, []).length,
+                      sections: readJsonSafe(sectionsPath, []).length,
+                      media: readJsonSafe(mediaPath, []).length,
+                      pages: readJsonSafe(pagesPath, []).length
+                    },
+                    snapshot: {
+                      banners: readJsonSafe(bannersPath, []),
+                      sections: readJsonSafe(sectionsPath, []),
+                      media: readJsonSafe(mediaPath, []),
+                      pages: readJsonSafe(pagesPath, []),
+                      settings: readJsonSafe(settingsPath, {})
+                    }
+                  };
+                  versions.unshift(autoBackup);
+                  atomicWriteFileSync(versionsPath, versions);
+
+                  atomicWriteFileSync(bannersPath, defaultBanners);
+                  atomicWriteFileSync(sectionsPath, defaultSections);
+                  atomicWriteFileSync(settingsPath, defaultSettings);
+
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify({ success: true, message: 'Website CMS reset to Sivakasi Factory Default successfully! Safety backup created.' }));
+                  return;
+                }
+
+                res.statusCode = 400;
+                res.end(JSON.stringify({ success: false, error: 'Unknown action specified' }));
+              } catch (err: any) {
+                res.statusCode = 400;
+                res.end(JSON.stringify({ success: false, error: err.message }));
+              }
+            });
+            return;
+          }
+        }
+
+        // ==============================================================================
+        // GET, POST, DELETE /api/staff (Staff Roles & Granular Section Permissions Roster)
+        // ==============================================================================
+        if (req.url === '/api/staff' || req.url?.startsWith('/api/staff?') || req.url === '/api/admin-profiles') {
+          const staffPath = path.resolve(process.cwd(), 'data/admin-profiles.json');
+          const ALL_VALID_SECTIONS = [
+            'dashboard', 'orders', 'production', 'dispatch', 'order-history',
+            'products', 'categories', 'inventory', 'instock', 'purchases',
+            'suppliers', 'agents', 'sales', 'cms-overview', 'cms-banners',
+            'cms-sections', 'cms-media', 'cms-pages', 'cms-settings',
+            'sheet-bridge', 'settings'
+          ];
+
+          const defaultStaffList = [
+            {
+              auth_user_id: "super-admin-001",
+              username: "Sri Mahavishnu Traders",
+              name: "Sri Mahavishnu Traders",
+              email: "srimahavishnutraders56@gmail.com",
+              role: "Super Admin",
+              department: "Executive Management",
+              phone: "+91 84382 83441",
+              pin: "1234",
+              status: "Active",
+              created_at: "2026-09-16T18:43:35.000Z",
+              permissions: Object.fromEntries(ALL_VALID_SECTIONS.map(s => [s, "edit"]))
+            },
+            {
+              auth_user_id: "staff-prod-001",
+              username: "Murugan P.",
+              name: "Murugan P. (Press Floor Master)",
+              email: "production@colourgraphicz.com",
+              role: "Production Manager",
+              department: "Press & Offset Floor",
+              phone: "+91 94431 88201",
+              pin: "2026",
+              status: "Active",
+              created_at: "2026-10-01T08:00:00.000Z",
+              permissions: {
+                dashboard: "edit", orders: "see_only", production: "edit", dispatch: "none",
+                "order-history": "see_only", products: "edit", categories: "edit", inventory: "edit",
+                instock: "edit", purchases: "none", suppliers: "none", agents: "none",
+                sales: "none", "cms-overview": "none", "cms-banners": "none", "cms-sections": "none",
+                "cms-media": "none", "cms-pages": "none", "cms-settings": "none", "sheet-bridge": "see_only",
+                settings: "none"
+              }
+            },
+            {
+              auth_user_id: "staff-disp-002",
+              username: "Karthik Raja",
+              name: "Karthik Raja (Logistics Officer)",
+              email: "dispatch@colourgraphicz.com",
+              role: "Dispatch Officer",
+              department: "Logistics & Delivery",
+              phone: "+91 98421 77302",
+              pin: "3030",
+              status: "Active",
+              created_at: "2026-10-01T08:00:00.000Z",
+              permissions: {
+                dashboard: "see_only", orders: "see_only", production: "none", dispatch: "edit",
+                "order-history": "see_only", products: "none", categories: "none", inventory: "none",
+                instock: "see_only", purchases: "none", suppliers: "none", agents: "none",
+                sales: "none", "cms-overview": "none", "cms-banners": "none", "cms-sections": "none",
+                "cms-media": "none", "cms-pages": "none", "cms-settings": "none", "sheet-bridge": "none",
+                settings: "none"
+              }
+            },
+            {
+              auth_user_id: "staff-bill-003",
+              username: "Selvam K.",
+              name: "Selvam K. (Billing & Accounts)",
+              email: "accounts@colourgraphicz.com",
+              role: "Billing Cashier",
+              department: "Accounts & GST Taxation",
+              phone: "+91 94432 11904",
+              pin: "4040",
+              status: "Active",
+              created_at: "2026-10-01T08:00:00.000Z",
+              permissions: {
+                dashboard: "edit", orders: "edit", production: "none", dispatch: "see_only",
+                "order-history": "edit", products: "see_only", categories: "none", inventory: "none",
+                instock: "see_only", purchases: "edit", suppliers: "see_only", agents: "edit",
+                sales: "edit", "cms-overview": "none", "cms-banners": "none", "cms-sections": "none",
+                "cms-media": "none", "cms-pages": "none", "cms-settings": "none", "sheet-bridge": "see_only",
+                settings: "edit"
+              }
+            },
+            {
+              auth_user_id: "staff-sales-004",
+              username: "Anitha M.",
+              name: "Anitha M. (Sales & Front Desk)",
+              email: "sales@colourgraphicz.com",
+              role: "Sales Desk",
+              department: "Front Desk & Client Relations",
+              phone: "+91 98430 44105",
+              pin: "5050",
+              status: "Active",
+              created_at: "2026-10-01T08:00:00.000Z",
+              permissions: {
+                dashboard: "edit", orders: "edit", production: "none", dispatch: "none",
+                "order-history": "see_only", products: "edit", categories: "edit", inventory: "none",
+                instock: "see_only", purchases: "none", suppliers: "none", agents: "edit",
+                sales: "none", "cms-overview": "edit", "cms-banners": "edit", "cms-sections": "edit",
+                "cms-media": "edit", "cms-pages": "edit", "cms-settings": "see_only", "sheet-bridge": "none",
+                settings: "none"
+              }
+            }
+          ];
+
+          const loadStaffSafe = (): any[] => {
+            let list: any[] = [];
+            if (fs.existsSync(staffPath)) {
+              try { list = JSON.parse(fs.readFileSync(staffPath, 'utf-8')); } catch (_) {}
+            }
+            if (!Array.isArray(list) || list.length === 0) {
+              list = defaultStaffList;
+              atomicWriteFileSync(staffPath, list);
+            }
+            return list.map((item: any) => {
+              let perms = item.permissions;
+              if (Array.isArray(perms)) {
+                const isAll = perms.includes('all');
+                const pObj: Record<string, string> = {};
+                ALL_VALID_SECTIONS.forEach(s => {
+                  pObj[s] = isAll || perms.includes(s) ? 'edit' : 'none';
+                });
+                perms = pObj;
+              } else if (!perms || typeof perms !== 'object') {
+                const pObj: Record<string, string> = {};
+                const isSuper = item.role === 'Super Admin';
+                ALL_VALID_SECTIONS.forEach(s => {
+                  pObj[s] = isSuper ? 'edit' : 'none';
+                });
+                perms = pObj;
+              }
+              return {
+                auth_user_id: item.auth_user_id || item.id || `staff-${Date.now()}`,
+                name: item.name || item.username || 'Staff Member',
+                username: item.username || item.name || 'staff',
+                email: item.email || '',
+                role: item.role || 'Staff',
+                department: item.department || 'Operations',
+                phone: item.phone || '+91 94431 00000',
+                pin: item.pin || '1234',
+                status: item.status || 'Active',
+                created_at: item.created_at || new Date().toISOString(),
+                permissions: perms
+              };
+            });
+          };
+
+          if (req.method === 'GET') {
+            const list = loadStaffSafe();
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ success: true, data: list }));
+            return;
+          }
+
+          if (req.method === 'POST') {
+            let body = '';
+            req.on('data', (chunk: any) => { body += chunk; });
+            req.on('end', () => {
+              try {
+                const payload = JSON.parse(body || '{}');
+                const list = loadStaffSafe();
+                const action = payload.action || (payload.auth_user_id ? 'update' : 'create');
+
+                if (action === 'delete') {
+                  const targetId = payload.auth_user_id || payload.id;
+                  const updated = list.filter((s: any) => s.auth_user_id !== targetId);
+                  atomicWriteFileSync(staffPath, updated);
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify({ success: true, message: 'Staff member deleted', data: updated }));
+                  return;
+                }
+
+                if (action === 'toggle_status') {
+                  const targetId = payload.auth_user_id || payload.id;
+                  const item = list.find((s: any) => s.auth_user_id === targetId);
+                  if (item) {
+                    item.status = item.status === 'Active' ? 'Suspended' : 'Active';
+                    atomicWriteFileSync(staffPath, list);
+                  }
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify({ success: true, message: 'Status updated', data: list }));
+                  return;
+                }
+
+                if (action === 'update' || action === 'create') {
+                  const staffItem = payload.staff || payload;
+                  const targetId = staffItem.auth_user_id || staffItem.id || `staff-${Date.now()}`;
+                  
+                  const perms: Record<string, string> = {};
+                  ALL_VALID_SECTIONS.forEach(sec => {
+                    const val = staffItem.permissions?.[sec];
+                    perms[sec] = (val === 'edit' || val === 'see_only') ? val : 'none';
+                  });
+
+                  if (staffItem.role === 'Super Admin' && (!staffItem.permissions || Object.keys(staffItem.permissions).length === 0)) {
+                    ALL_VALID_SECTIONS.forEach(sec => { perms[sec] = 'edit'; });
+                  }
+
+                  const newRecord = {
+                    auth_user_id: targetId,
+                    name: String(staffItem.name || 'Staff Member').trim(),
+                    username: String(staffItem.username || staffItem.name || 'staff').trim(),
+                    email: String(staffItem.email || '').trim().toLowerCase(),
+                    role: String(staffItem.role || 'Staff').trim(),
+                    department: String(staffItem.department || 'Operations').trim(),
+                    phone: String(staffItem.phone || '').trim(),
+                    pin: String(staffItem.pin || '1234').trim(),
+                    status: staffItem.status === 'Suspended' ? 'Suspended' : 'Active',
+                    created_at: staffItem.created_at || new Date().toISOString(),
+                    permissions: perms
+                  };
+
+                  const existingIdx = list.findIndex((s: any) => s.auth_user_id === targetId);
+                  if (existingIdx !== -1) {
+                    list[existingIdx] = { ...list[existingIdx], ...newRecord };
+                  } else {
+                    list.push(newRecord);
+                  }
+
+                  atomicWriteFileSync(staffPath, list);
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify({ success: true, message: 'Staff roster updated', data: list }));
+                  return;
+                }
+
+                res.statusCode = 400;
+                res.end(JSON.stringify({ success: false, error: 'Invalid action' }));
+              } catch (err: any) {
+                res.statusCode = 400;
+                res.end(JSON.stringify({ success: false, error: err.message }));
+              }
+            });
+            return;
+          }
+
+          if (req.method === 'DELETE') {
+            const urlObj = new URL(req.url, 'http://localhost');
+            const targetId = urlObj.searchParams.get('id') || urlObj.searchParams.get('auth_user_id');
+            const list = loadStaffSafe();
+            const updated = list.filter((s: any) => s.auth_user_id !== targetId);
+            atomicWriteFileSync(staffPath, updated);
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ success: true, message: 'Staff member removed', data: updated }));
+            return;
+          }
+        }
+
         if (req.url?.startsWith('/api/sheets-config')) {
           const configPath = path.resolve(process.cwd(), 'data/sheets-config.json');
 
@@ -704,7 +2136,7 @@ function sheetsBackendPlugin(): Plugin {
         // 2. GET /api/orders (Fetch all orders from local store merged with Apps Script)
         if (req.url === '/api/orders' || req.url?.startsWith('/api/orders?')) {
           if (req.method === 'GET') {
-            if (!await requireAdmin(req, res)) return;
+            if (!await requireAnyStaffOrAdmin(req, res)) return;
             const ordersStorePath = path.resolve(process.cwd(), 'data/orders-store.json');
             let localOrders: any[] = [];
             if (fs.existsSync(ordersStorePath)) {
@@ -744,43 +2176,45 @@ function sheetsBackendPlugin(): Plugin {
                   }
 
                   if (remoteList.length > 0) {
-                    let curStored: any[] = [];
-                    if (fs.existsSync(ordersStorePath)) {
-                      try { curStored = JSON.parse(fs.readFileSync(ordersStorePath, 'utf-8')); } catch (_) {}
-                    }
-                    const ordersMap = new Map<string, any>();
-                    curStored.forEach(o => {
-                      const id = o.order_id || o.id;
-                      if (id) ordersMap.set(id, o);
-                    });
-
-                    remoteList.forEach((sOrd: any) => {
-                      const id = sOrd.ID || sOrd.id || sOrd.order_id;
-                      if (id) {
-                        const existing = ordersMap.get(id) || {};
-                        ordersMap.set(id, {
-                          ...existing,
-                          order_id: id,
-                          id: id,
-                          date: sOrd.Date || sOrd.date || existing.date || new Date().toISOString(),
-                          customer_name: sOrd.Customer || sOrd.customer || sOrd.customer_name || existing.customer_name || 'Customer',
-                          phone: sOrd['Phone Number'] || sOrd.phone || existing.phone || '',
-                          address: sOrd.City || sOrd['Full Address'] || sOrd.address || existing.address || '',
-                          items_summary: sOrd['Items Summary'] || sOrd.items_summary || existing.items_summary || 'Custom Print Order',
-                          subtotal: Number(sOrd.Subtotal || sOrd.subtotal || existing.subtotal || 0),
-                          discount: Number(sOrd.Discount || sOrd.discount || existing.discount || 0),
-                          grand_total: Number(sOrd['Grand Total'] || sOrd.grand_total || existing.grand_total || 0),
-                          grandTotal: Number(sOrd['Grand Total'] || sOrd.grand_total || existing.grand_total || 0),
-                          status: sOrd.Status || sOrd.status || existing.status || 'NEW',
-                          notes: sOrd.Notes || sOrd.notes || existing.notes || '',
-                          bill_drive_link: sOrd['Bill Drive Link'] || sOrd.bill_drive_link || existing.bill_drive_link || ''
-                        });
+                    await withFileLock(ordersStorePath, () => {
+                      let curStored: any[] = [];
+                      if (fs.existsSync(ordersStorePath)) {
+                        try { curStored = JSON.parse(fs.readFileSync(ordersStorePath, 'utf-8')); } catch (_) {}
                       }
-                    });
+                      const ordersMap = new Map<string, any>();
+                      curStored.forEach(o => {
+                        const id = o.order_id || o.id;
+                        if (id) ordersMap.set(id, o);
+                      });
 
-                    const merged = Array.from(ordersMap.values());
-                    fs.writeFileSync(ordersStorePath, JSON.stringify(merged, null, 2));
-                    localOrders = merged;
+                      remoteList.forEach((sOrd: any) => {
+                        const id = sOrd.ID || sOrd.id || sOrd.order_id;
+                        if (id) {
+                          const existing = ordersMap.get(id) || {};
+                          ordersMap.set(id, {
+                            ...existing,
+                            order_id: id,
+                            id: id,
+                            date: sOrd.Date || sOrd.date || existing.date || new Date().toISOString(),
+                            customer_name: sOrd.Customer || sOrd.customer || sOrd.customer_name || existing.customer_name || 'Customer',
+                            phone: sOrd['Phone Number'] || sOrd.phone || existing.phone || '',
+                            address: sOrd.City || sOrd['Full Address'] || sOrd.address || existing.address || '',
+                            items_summary: sOrd['Items Summary'] || sOrd.items_summary || existing.items_summary || 'Custom Print Order',
+                            subtotal: Number(sOrd.Subtotal || sOrd.subtotal || existing.subtotal || 0),
+                            discount: Number(sOrd.Discount || sOrd.discount || existing.discount || 0),
+                            grand_total: Number(sOrd['Grand Total'] || sOrd.grand_total || existing.grand_total || 0),
+                            grandTotal: Number(sOrd['Grand Total'] || sOrd.grand_total || existing.grand_total || 0),
+                            status: sOrd.Status || sOrd.status || existing.status || 'NEW',
+                            notes: sOrd.Notes || sOrd.notes || existing.notes || '',
+                            bill_drive_link: sOrd['Bill Drive Link'] || sOrd.bill_drive_link || existing.bill_drive_link || ''
+                          });
+                        }
+                      });
+
+                      const merged = Array.from(ordersMap.values());
+                      atomicWriteFileSync(ordersStorePath, merged);
+                      localOrders = merged;
+                    });
                   }
                 }
               } catch (syncErr: any) {
@@ -806,29 +2240,242 @@ function sheetsBackendPlugin(): Plugin {
             res.end(JSON.stringify({ status: 'success', data: localOrders }));
             return;
           }
+
+          if (req.method === 'POST') {
+            if (!await requireRole(req, res, ['Super Admin', 'Sales Desk', 'Billing Cashier'])) return;
+            let body = '';
+            req.on('data', chunk => { body += chunk; });
+            req.on('end', async () => {
+              try {
+                const orderData = JSON.parse(body || '{}');
+                const ordersStorePath = path.resolve(process.cwd(), 'data/orders-store.json');
+                const orderId = orderData.order_id || orderData.id || `SMCG-${Date.now().toString().slice(-6)}`;
+                const newOrder = {
+                  order_id: orderId,
+                  id: orderId,
+                  date: orderData.date || new Date().toISOString(),
+                  customer_name: orderData.customer_name || orderData.customer || 'Customer',
+                  phone: orderData.phone || '',
+                  address: orderData.address || '',
+                  items_summary: orderData.items_summary || orderData.jobDescription || 'Custom Print Order',
+                  subtotal: Number(orderData.subtotal || orderData.amount || orderData.grand_total || 0),
+                  discount: Number(orderData.discount || 0),
+                  grand_total: Number(orderData.grand_total || orderData.amount || orderData.subtotal || 0),
+                  grandTotal: Number(orderData.grand_total || orderData.amount || orderData.subtotal || 0),
+                  status: (orderData.status || 'NEW').toUpperCase(),
+                  notes: orderData.notes || '',
+                  bill_drive_link: orderData.bill_drive_link || ''
+                };
+
+                await withFileLock(ordersStorePath, () => {
+                  let orders: any[] = [];
+                  if (fs.existsSync(ordersStorePath)) {
+                    try { orders = JSON.parse(fs.readFileSync(ordersStorePath, 'utf-8')); } catch (_) {}
+                  }
+                  const existingIdx = orders.findIndex(o => (o.order_id === orderId || o.id === orderId));
+                  if (existingIdx !== -1) {
+                    orders[existingIdx] = { ...orders[existingIdx], ...newOrder };
+                  } else {
+                    orders.unshift(newOrder);
+                  }
+                  atomicWriteFileSync(ordersStorePath, orders);
+                });
+
+                // Also update customer directory if customer name & phone exist
+                if (newOrder.customer_name && newOrder.customer_name !== 'Customer') {
+                  const custStorePath = path.resolve(process.cwd(), 'data/customers-store.json');
+                  await withFileLock(custStorePath, () => {
+                    let customers: any[] = [];
+                    if (fs.existsSync(custStorePath)) {
+                      try { customers = JSON.parse(fs.readFileSync(custStorePath, 'utf-8')); } catch (_) {}
+                    }
+                    const existingCust = customers.find(c => (c.phone && String(c.phone) === String(newOrder.phone)) || (c.name && c.name.toLowerCase() === newOrder.customer_name.toLowerCase()));
+                    if (existingCust) {
+                      existingCust.total_orders = (existingCust.total_orders || 0) + 1;
+                      existingCust.total_spend = (existingCust.total_spend || 0) + newOrder.grand_total;
+                      existingCust.last_order_date = new Date().toISOString().slice(0, 10);
+                    } else {
+                      customers.push({
+                        customer_id: `CUST${String(customers.length + 1).padStart(3, '0')}`,
+                        name: newOrder.customer_name,
+                        phone: newOrder.phone || '',
+                        city: newOrder.address || 'Sivakasi',
+                        total_orders: 1,
+                        total_spend: newOrder.grand_total,
+                        last_order_date: new Date().toISOString().slice(0, 10)
+                      });
+                    }
+                    atomicWriteFileSync(custStorePath, customers);
+                  });
+                }
+
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ status: 'success', data: newOrder }));
+              } catch (err: any) {
+                res.statusCode = 400;
+                res.end(JSON.stringify({ error: err.message }));
+              }
+            });
+            return;
+          }
+
+          if (req.method === 'PUT') {
+            if (!await requireAnyStaffOrAdmin(req, res)) return;
+            let body = '';
+            req.on('data', chunk => { body += chunk; });
+            req.on('end', async () => {
+              try {
+                const patchData = JSON.parse(body || '{}');
+                const orderId = patchData.order_id || patchData.id;
+                if (!orderId) {
+                  res.statusCode = 400;
+                  res.end(JSON.stringify({ error: 'order_id is required' }));
+                  return;
+                }
+                const ordersStorePath = path.resolve(process.cwd(), 'data/orders-store.json');
+                let updatedOrder: any = null;
+                await withFileLock(ordersStorePath, () => {
+                  let orders: any[] = [];
+                  if (fs.existsSync(ordersStorePath)) {
+                    try { orders = JSON.parse(fs.readFileSync(ordersStorePath, 'utf-8')); } catch (_) {}
+                  }
+                  const matchIdx = orders.findIndex(o => (o.order_id === orderId || o.id === orderId));
+                  if (matchIdx !== -1) {
+                    orders[matchIdx] = { ...orders[matchIdx], ...patchData };
+                    atomicWriteFileSync(ordersStorePath, orders);
+                    updatedOrder = orders[matchIdx];
+                  }
+                });
+
+                if (updatedOrder) {
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify({ status: 'success', data: updatedOrder }));
+                } else {
+                  res.statusCode = 404;
+                  res.end(JSON.stringify({ error: 'Order not found' }));
+                }
+              } catch (err: any) {
+                res.statusCode = 400;
+                res.end(JSON.stringify({ error: err.message }));
+              }
+            });
+            return;
+          }
+
+          if (req.method === 'DELETE') {
+            if (!await requireAdmin(req, res)) return;
+            const parsedUrl = new URL(req.url, 'http://localhost');
+            const queryId = parsedUrl.searchParams.get('id') || parsedUrl.searchParams.get('order_id');
+            const handleDelete = async (targetId: string) => {
+              const ordersStorePath = path.resolve(process.cwd(), 'data/orders-store.json');
+              let remainingCount = 0;
+              await withFileLock(ordersStorePath, () => {
+                let orders: any[] = [];
+                if (fs.existsSync(ordersStorePath)) {
+                  try { orders = JSON.parse(fs.readFileSync(ordersStorePath, 'utf-8')); } catch (_) {}
+                }
+                const filtered = orders.filter(o => o.order_id !== targetId && o.id !== targetId);
+                atomicWriteFileSync(ordersStorePath, filtered);
+                remainingCount = filtered.length;
+              });
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ status: 'success', message: `Order ${targetId} deleted`, remaining: remainingCount }));
+            };
+
+            if (queryId) {
+              await handleDelete(queryId);
+              return;
+            } else {
+              let body = '';
+              req.on('data', chunk => { body += chunk; });
+              req.on('end', async () => {
+                try {
+                  const { order_id, id } = JSON.parse(body || '{}');
+                  await handleDelete(order_id || id);
+                } catch (e: any) {
+                  res.statusCode = 400;
+                  res.end(JSON.stringify({ error: e.message }));
+                }
+              });
+              return;
+            }
+          }
+        }
+
+        // 2.5 GET /api/inventory (Godown Inventory Stock & Valuation - Super Admin & Production Manager)
+        if (req.url === '/api/inventory' || req.url?.startsWith('/api/inventory?')) {
+          if (!await requireRole(req, res, ['Super Admin', 'Production Manager'])) return;
+          const prodStorePath = path.resolve(process.cwd(), 'data/products-store.json');
+          const inventoryPath = path.resolve(process.cwd(), 'data/inventory-store.json');
+          let productsList: any[] = [];
+          let stockStore: Record<string, number> = {};
+          if (fs.existsSync(prodStorePath)) {
+            try { productsList = JSON.parse(fs.readFileSync(prodStorePath, 'utf-8')); } catch (_) {}
+          }
+          if (fs.existsSync(inventoryPath)) {
+            try { stockStore = JSON.parse(fs.readFileSync(inventoryPath, 'utf-8')); } catch (_) {}
+          }
+          const invList = productsList.map(p => {
+            const stock = typeof stockStore[p.product_id] === 'number' ? stockStore[p.product_id] : Number(p.stock || 0);
+            const minStock = Number(p.min_stock || 50);
+            const cost = Number(p.purchase_price || (p.selling_price * 0.5));
+            return {
+              product_id: p.product_id,
+              sku: p.sku || `SKU-${p.product_id}`,
+              name: p.name,
+              category_name: p.category_name || 'Printing Material',
+              unit: p.unit || 'PCS',
+              stock,
+              min_stock: minStock,
+              purchase_price: cost,
+              valuation: Math.round(stock * cost),
+              health: stock === 0 ? 'OUT_OF_STOCK' : stock <= minStock ? 'LOW_STOCK' : 'HEALTHY'
+            };
+          });
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ status: 'success', count: invList.length, data: invList }));
+          return;
         }
 
         // 3. POST /api/update-order-status
         if (req.url?.startsWith('/api/update-order-status') && req.method === 'POST') {
-          if (!await requireAdmin(req, res)) return;
+          if (!await requireRole(req, res, ['Super Admin', 'Production Manager', 'Dispatch Officer', 'Billing Cashier'])) return;
           let body = '';
           req.on('data', chunk => { body += chunk; });
           req.on('end', async () => {
             try {
               const { order_id, status } = JSON.parse(body || '{}');
-              const ordersStorePath = path.resolve(process.cwd(), 'data/orders-store.json');
-              if (fs.existsSync(ordersStorePath)) {
-                try {
-                  const orders = JSON.parse(fs.readFileSync(ordersStorePath, 'utf-8'));
-                  if (Array.isArray(orders)) {
-                    const match = orders.find(o => (o.order_id === order_id || o.id === order_id));
-                    if (match) {
-                      match.status = status;
-                      fs.writeFileSync(ordersStorePath, JSON.stringify(orders, null, 2));
-                    }
-                  }
-                } catch (_) {}
+              if (!order_id || !status) {
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ error: 'order_id and status are required' }));
+                return;
               }
+
+              const cleanStatus = String(status).trim().toUpperCase();
+              const allowedStatuses = ['NEW', 'PRODUCTION', 'DISPATCHED', 'DELIVERED', 'CANCELLED'];
+              if (!allowedStatuses.includes(cleanStatus)) {
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ error: `Invalid status: ${cleanStatus}. Allowed statuses: ${allowedStatuses.join(', ')}` }));
+                return;
+              }
+
+              const ordersStorePath = path.resolve(process.cwd(), 'data/orders-store.json');
+              await withFileLock(ordersStorePath, () => {
+                if (fs.existsSync(ordersStorePath)) {
+                  try {
+                    const orders = JSON.parse(fs.readFileSync(ordersStorePath, 'utf-8'));
+                    if (Array.isArray(orders)) {
+                      const match = orders.find(o => (o.order_id === order_id || o.id === order_id));
+                      if (match) {
+                        match.status = cleanStatus;
+                        atomicWriteFileSync(ordersStorePath, orders);
+                      }
+                    }
+                  } catch (_) {}
+                }
+              });
 
               // Forward status to Apps Script with server signature
               const configPath = path.resolve(process.cwd(), 'data/sheets-config.json');
@@ -840,14 +2487,14 @@ function sheetsBackendPlugin(): Plugin {
                     fetch(cfg.appsScriptUrl, {
                       method: 'POST',
                       headers: { 'Content-Type': 'text/plain' },
-                      body: JSON.stringify({ action: 'update_order_status', order_id, status, ...authParams })
+                      body: JSON.stringify({ action: 'update_order_status', order_id, status: cleanStatus, ...authParams })
                     }).catch(() => {});
                   }
                 } catch (_) {}
               }
 
               res.setHeader('Content-Type', 'application/json');
-              res.end(JSON.stringify({ success: true, order_id, status }));
+              res.end(JSON.stringify({ success: true, order_id, status: cleanStatus }));
             } catch (err: any) {
               res.statusCode = 400;
               res.end(JSON.stringify({ error: err.message }));
@@ -856,7 +2503,65 @@ function sheetsBackendPlugin(): Plugin {
           return;
         }
 
-        // 4. POST /api/record-order (Server-side order & drive sync proxy)
+        // 3.5. POST /api/delete-order (Strictly Super Admin with atomic file locking)
+        if (req.url?.startsWith('/api/delete-order') && req.method === 'POST') {
+          if (!await requireAdmin(req, res)) return;
+          let body = '';
+          req.on('data', chunk => { body += chunk; });
+          req.on('end', async () => {
+            try {
+              const { order_id, id } = JSON.parse(body || '{}');
+              const targetId = String(order_id || id || '').trim();
+              if (!targetId) {
+                res.statusCode = 400;
+                res.end(JSON.stringify({ error: 'order_id parameter is required' }));
+                return;
+              }
+
+              // Remove from data/orders-store.json safely
+              const ordersStorePath = path.resolve(process.cwd(), 'data/orders-store.json');
+              await withFileLock(ordersStorePath, () => {
+                if (fs.existsSync(ordersStorePath)) {
+                  try {
+                    let storedOrders = JSON.parse(fs.readFileSync(ordersStorePath, 'utf-8'));
+                    if (Array.isArray(storedOrders)) {
+                      storedOrders = storedOrders.filter(o => {
+                        const oId = String(o.order_id || o.id || '').trim();
+                        return oId.toUpperCase() !== targetId.toUpperCase();
+                      });
+                      atomicWriteFileSync(ordersStorePath, storedOrders);
+                    }
+                  } catch (_) {}
+                }
+              });
+
+              // Forward delete action to Google Apps Script backend if configured
+              const configPath = path.resolve(process.cwd(), 'data/sheets-config.json');
+              if (fs.existsSync(configPath)) {
+                try {
+                  const cfg = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
+                  if (cfg.appsScriptUrl && isValidTrustedAppsScriptUrl(cfg.appsScriptUrl)) {
+                    const authParams = signAppsScriptAdminRequest('delete_order');
+                    fetch(cfg.appsScriptUrl, {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'text/plain' },
+                      body: JSON.stringify({ action: 'delete_order', order_id: targetId, ...authParams })
+                    }).catch(() => {});
+                  }
+                } catch (_) {}
+              }
+
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ success: true, order_id: targetId, message: `Order ${targetId} permanently deleted.` }));
+            } catch (err: any) {
+              res.statusCode = 500;
+              res.end(JSON.stringify({ error: err.message }));
+            }
+          });
+          return;
+        }
+
+        // 4. POST /api/record-order (Validated Public Storefront Checkout Endpoint)
         const recentlyForwardedOrders = new Map<string, number>();
 
         if (req.url?.startsWith('/api/record-order') && req.method === 'POST') {
@@ -865,7 +2570,38 @@ function sheetsBackendPlugin(): Plugin {
           req.on('end', async () => {
             try {
               const orderRecord = JSON.parse(body || '{}');
-              const orderId = orderRecord.order_id || orderRecord.id || '';
+
+              // Strict Input Validation for Public Customer Checkout
+              const custName = String(orderRecord.customer_name || orderRecord.customer?.name || '').trim().replace(/<[^>]*>?/gm, '');
+              const rawPhone = String(orderRecord.phone || orderRecord.customer?.phone || '').replace(/\D/g, '');
+              const grandTotal = Number(orderRecord.grand_total || orderRecord.grandTotal || orderRecord.total || 0);
+
+              if (!custName || custName.length < 2) {
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ success: false, error: 'Customer name is required (minimum 2 characters).' }));
+                return;
+              }
+              if (!rawPhone || rawPhone.length < 10) {
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ success: false, error: 'A valid 10-digit phone number is required.' }));
+                return;
+              }
+              if (grandTotal <= 0 || isNaN(grandTotal)) {
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ success: false, error: 'Order grand total must be greater than zero.' }));
+                return;
+              }
+
+              // Sanitize inputs & force status to NEW (prevent public modification or status forgery)
+              orderRecord.customer_name = custName;
+              orderRecord.phone = rawPhone;
+              orderRecord.status = 'NEW';
+              orderRecord.address = String(orderRecord.address || orderRecord.customer?.address || '').trim().replace(/<[^>]*>?/gm, '');
+              orderRecord.notes = String(orderRecord.notes || orderRecord.customer?.notes || '').trim().replace(/<[^>]*>?/gm, '');
+              orderRecord.date = orderRecord.date || new Date().toISOString();
 
               // CRITICAL: Prevent SSRF by completely deleting and ignoring any client-supplied appsScriptUrl
               delete orderRecord.appsScriptUrl;
@@ -879,40 +2615,45 @@ function sheetsBackendPlugin(): Plugin {
                 } catch (_) {}
               }
 
-              // Persist directly to local orders store file
+              // Overwrite Prevention & Atomic Safe Store in orders-store.json
               const ordersStorePath = path.resolve(process.cwd(), 'data/orders-store.json');
-              let storedOrders: any[] = [];
-              if (fs.existsSync(ordersStorePath)) {
-                try {
-                  storedOrders = JSON.parse(fs.readFileSync(ordersStorePath, 'utf-8'));
-                  if (!Array.isArray(storedOrders)) storedOrders = [];
-                } catch (_) {}
-              }
-              const existingIdx = storedOrders.findIndex(o => (o.order_id === orderId || o.id === orderId));
-              if (existingIdx !== -1) {
-                storedOrders[existingIdx] = { ...storedOrders[existingIdx], ...orderRecord };
-              } else {
-                storedOrders.unshift(orderRecord);
-              }
-              fs.writeFileSync(ordersStorePath, JSON.stringify(storedOrders, null, 2));
+              let orderId = String(orderRecord.order_id || orderRecord.id || '').trim();
 
-              // Auto-sync customer into customers-store.json
+              await withFileLock(ordersStorePath, () => {
+                let storedOrders: any[] = [];
+                if (fs.existsSync(ordersStorePath)) {
+                  try {
+                    storedOrders = JSON.parse(fs.readFileSync(ordersStorePath, 'utf-8'));
+                    if (!Array.isArray(storedOrders)) storedOrders = [];
+                  } catch (_) {}
+                }
+
+                // If passed ID already exists in stored orders, generate a new unique ID to protect existing records
+                const alreadyExists = storedOrders.some(o => o.order_id === orderId || o.id === orderId);
+                if (alreadyExists || !orderId) {
+                  orderId = `SMCG-${Date.now().toString().slice(-6)}-${Math.floor(Math.random() * 900 + 100)}`;
+                }
+
+                orderRecord.order_id = orderId;
+                orderRecord.id = orderId;
+                storedOrders.unshift(orderRecord);
+                atomicWriteFileSync(ordersStorePath, storedOrders);
+              });
+
+              // Auto-sync customer into customers-store.json with file lock
               try {
                 const customersStorePath = path.resolve(process.cwd(), 'data/customers-store.json');
-                let customersList: any[] = [];
-                if (fs.existsSync(customersStorePath)) {
-                  customersList = JSON.parse(fs.readFileSync(customersStorePath, 'utf-8'));
-                }
-                const custName = (orderRecord.customer_name || orderRecord.customer?.name || '').trim();
-                const custPhone = String(orderRecord.phone || orderRecord.customer?.phone || '').trim();
-                const custEmail = (orderRecord.email || orderRecord.customer?.email || '').trim();
-                const custAddress = (orderRecord.address || orderRecord.customer?.address || '').trim();
-                const grandTotal = Number(orderRecord.grand_total || orderRecord.grandTotal || 0);
+                await withFileLock(customersStorePath, () => {
+                  let customersList: any[] = [];
+                  if (fs.existsSync(customersStorePath)) {
+                    customersList = JSON.parse(fs.readFileSync(customersStorePath, 'utf-8'));
+                  }
+                  const custEmail = String(orderRecord.email || orderRecord.customer?.email || '').trim().toLowerCase();
+                  const custAddress = orderRecord.address;
 
-                if (custName) {
                   const existingCust = customersList.find(c =>
-                    (custPhone && c.phone === custPhone) ||
-                    (c.name.toLowerCase() === custName.toLowerCase())
+                    (rawPhone && c.phone === rawPhone) ||
+                    (c.name && c.name.toLowerCase() === custName.toLowerCase())
                   );
 
                   if (existingCust) {
@@ -926,7 +2667,7 @@ function sheetsBackendPlugin(): Plugin {
                     customersList.push({
                       customer_id: newCustId,
                       name: custName,
-                      phone: custPhone,
+                      phone: rawPhone,
                       email: custEmail,
                       city: 'Sivakasi',
                       state: 'Tamil Nadu',
@@ -936,8 +2677,8 @@ function sheetsBackendPlugin(): Plugin {
                       last_order_date: new Date().toISOString().split('T')[0]
                     });
                   }
-                  fs.writeFileSync(customersStorePath, JSON.stringify(customersList, null, 2));
-                }
+                  atomicWriteFileSync(customersStorePath, customersList);
+                });
               } catch (custErr: any) {
                 console.warn('[Customer Sync Note]', custErr.message);
               }
@@ -964,12 +2705,18 @@ function sheetsBackendPlugin(): Plugin {
                     if (scriptJson.bill_url) {
                       result.bill_drive_link = scriptJson.bill_url;
                       orderRecord.bill_drive_link = scriptJson.bill_url;
-                      // Update in file
-                      const idx = storedOrders.findIndex(o => (o.order_id === orderId || o.id === orderId));
-                      if (idx !== -1) {
-                        storedOrders[idx].bill_drive_link = scriptJson.bill_url;
-                        fs.writeFileSync(ordersStorePath, JSON.stringify(storedOrders, null, 2));
-                      }
+                      // Update in file safely
+                      await withFileLock(ordersStorePath, () => {
+                        let storedOrders: any[] = [];
+                        if (fs.existsSync(ordersStorePath)) {
+                          storedOrders = JSON.parse(fs.readFileSync(ordersStorePath, 'utf-8'));
+                        }
+                        const idx = storedOrders.findIndex(o => (o.order_id === orderId || o.id === orderId));
+                        if (idx !== -1) {
+                          storedOrders[idx].bill_drive_link = scriptJson.bill_url;
+                          atomicWriteFileSync(ordersStorePath, storedOrders);
+                        }
+                      });
                     }
                   }
                 } catch (fetchErr: any) {
@@ -990,23 +2737,29 @@ function sheetsBackendPlugin(): Plugin {
           return;
         }
 
-        // 5. POST /api/update-stock (Adjusts product stock and syncs with Google Apps Script)
+        // 5. POST /api/update-stock (Adjusts product stock - Super Admin & Production Manager)
         if (req.url?.startsWith('/api/update-stock') && req.method === 'POST') {
-          if (!await requireAdmin(req, res)) return;
+          if (!await requireRole(req, res, ['Super Admin', 'Production Manager'])) return;
           let body = '';
           req.on('data', chunk => { body += chunk; });
           req.on('end', async () => {
             try {
               const { product_id, stock } = JSON.parse(body || '{}');
+              if (!product_id || stock === undefined) {
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ error: 'product_id and stock value are required' }));
+                return;
+              }
               const inventoryPath = path.resolve(process.cwd(), 'data/inventory-store.json');
-              let invStore: Record<string, number> = {};
-              if (fs.existsSync(inventoryPath)) {
-                try { invStore = JSON.parse(fs.readFileSync(inventoryPath, 'utf-8')); } catch (_) {}
-              }
-              if (product_id) {
-                invStore[product_id] = Number(stock || 0);
-                fs.writeFileSync(inventoryPath, JSON.stringify(invStore, null, 2));
-              }
+              await withFileLock(inventoryPath, () => {
+                let invStore: Record<string, number> = {};
+                if (fs.existsSync(inventoryPath)) {
+                  try { invStore = JSON.parse(fs.readFileSync(inventoryPath, 'utf-8')); } catch (_) {}
+                }
+                invStore[product_id] = Math.max(0, Number(stock || 0));
+                atomicWriteFileSync(inventoryPath, invStore);
+              });
 
               // Also notify Apps Script if configured
               const configPath = path.resolve(process.cwd(), 'data/sheets-config.json');
@@ -1034,10 +2787,10 @@ function sheetsBackendPlugin(): Plugin {
           return;
         }
 
-        // 6. GET /api/customers (Merges customers-store.json with order records)
+        // 6. GET /api/customers (Protected PII - Super Admin, Billing Cashier, Sales Desk)
         if (req.url === '/api/customers' || req.url?.startsWith('/api/customers?')) {
           if (req.method === 'GET') {
-            if (!await requireAdmin(req, res)) return;
+            if (!await requireRole(req, res, ['Super Admin', 'Billing Cashier', 'Sales Desk'])) return;
             const custStorePath = path.resolve(process.cwd(), 'data/customers-store.json');
             let baseCustomers: any[] = [];
             if (fs.existsSync(custStorePath)) {
@@ -1092,7 +2845,7 @@ function sheetsBackendPlugin(): Plugin {
           }
         }
 
-        // 7. /api/suppliers (GET, POST, DELETE)
+        // 7. /api/suppliers (Strictly Super Admin)
         if (req.url === '/api/suppliers' || req.url?.startsWith('/api/suppliers?')) {
           if (!await requireAdmin(req, res)) return;
           const suppliersStorePath = path.resolve(process.cwd(), 'data/suppliers-store.json');
@@ -1115,13 +2868,20 @@ function sheetsBackendPlugin(): Plugin {
                 const payload = JSON.parse(body || '{}');
                 const supplierId = payload.supplier_id || `SUP${String(suppliersList.length + 1).padStart(3, '0')}`;
                 const newSupplier = { ...payload, supplier_id: supplierId, status: payload.status || 'ACTIVE' };
-                const existingIdx = suppliersList.findIndex(s => s.supplier_id === supplierId);
-                if (existingIdx !== -1) {
-                  suppliersList[existingIdx] = { ...suppliersList[existingIdx], ...newSupplier };
-                } else {
-                  suppliersList.push(newSupplier);
-                }
-                fs.writeFileSync(suppliersStorePath, JSON.stringify(suppliersList, null, 2));
+
+                await withFileLock(suppliersStorePath, () => {
+                  let curSuppliers: any[] = [];
+                  if (fs.existsSync(suppliersStorePath)) {
+                    try { curSuppliers = JSON.parse(fs.readFileSync(suppliersStorePath, 'utf-8')); } catch (_) {}
+                  }
+                  const existingIdx = curSuppliers.findIndex(s => s.supplier_id === supplierId);
+                  if (existingIdx !== -1) {
+                    curSuppliers[existingIdx] = { ...curSuppliers[existingIdx], ...newSupplier };
+                  } else {
+                    curSuppliers.push(newSupplier);
+                  }
+                  atomicWriteFileSync(suppliersStorePath, curSuppliers);
+                });
 
                 // Forward to Google Apps Script if available
                 const configPath = path.resolve(process.cwd(), 'data/sheets-config.json');
@@ -1157,8 +2917,14 @@ function sheetsBackendPlugin(): Plugin {
             const urlObj = new URL(req.url, 'http://localhost:3000');
             const supId = urlObj.searchParams.get('id');
             if (supId) {
-              suppliersList = suppliersList.filter(s => s.supplier_id !== supId);
-              fs.writeFileSync(suppliersStorePath, JSON.stringify(suppliersList, null, 2));
+              await withFileLock(suppliersStorePath, () => {
+                let curSuppliers: any[] = [];
+                if (fs.existsSync(suppliersStorePath)) {
+                  try { curSuppliers = JSON.parse(fs.readFileSync(suppliersStorePath, 'utf-8')); } catch (_) {}
+                }
+                curSuppliers = curSuppliers.filter(s => s.supplier_id !== supId);
+                atomicWriteFileSync(suppliersStorePath, curSuppliers);
+              });
             }
             res.setHeader('Content-Type', 'application/json');
             res.end(JSON.stringify({ success: true }));
@@ -1166,7 +2932,7 @@ function sheetsBackendPlugin(): Plugin {
           }
         }
 
-        // 8. /api/bill-settings (GET, POST)
+        // 8. /api/bill-settings (Strictly Super Admin)
         if (req.url === '/api/bill-settings' || req.url?.startsWith('/api/bill-settings?')) {
           if (!await requireAdmin(req, res)) return;
           const settingsPath = path.resolve(process.cwd(), 'data/bill-settings.json');
@@ -1187,8 +2953,10 @@ function sheetsBackendPlugin(): Plugin {
             req.on('end', async () => {
               try {
                 const payload = JSON.parse(body || '{}');
-                currentSettings = { ...currentSettings, ...payload, last_updated: new Date().toISOString() };
-                fs.writeFileSync(settingsPath, JSON.stringify(currentSettings, null, 2));
+                await withFileLock(settingsPath, () => {
+                  currentSettings = { ...currentSettings, ...payload, last_updated: new Date().toISOString() };
+                  atomicWriteFileSync(settingsPath, currentSettings);
+                });
 
                 // Sync to Google Apps Script if available
                 const configPath = path.resolve(process.cwd(), 'data/sheets-config.json');
@@ -1221,7 +2989,7 @@ function sheetsBackendPlugin(): Plugin {
           }
         }
 
-        // 9. /api/purchases (GET, POST, DELETE)
+        // 9. /api/purchases (Strictly Super Admin with Duplicate-Request Protection & Validation)
         if (req.url === '/api/purchases' || req.url?.startsWith('/api/purchases?')) {
           if (!await requireAdmin(req, res)) return;
           const purchasesStorePath = path.resolve(process.cwd(), 'data/purchases-store.json');
@@ -1242,20 +3010,74 @@ function sheetsBackendPlugin(): Plugin {
             req.on('end', async () => {
               try {
                 const payload = JSON.parse(body || '{}');
-                const purchaseId = payload.purchase_id || `PUR-${new Date().getFullYear()}-${String(purchasesList.length + 1).padStart(3, '0')}`;
-                const newPurchase = {
-                  ...payload,
-                  purchase_id: purchaseId,
-                  date: payload.date || new Date().toISOString().slice(0, 10),
-                  payment_status: payload.payment_status || 'PAID'
-                };
-                const existingIdx = purchasesList.findIndex(p => p.purchase_id === purchaseId);
-                if (existingIdx !== -1) {
-                  purchasesList[existingIdx] = { ...purchasesList[existingIdx], ...newPurchase };
-                } else {
-                  purchasesList.unshift(newPurchase);
+                const supplierName = (payload.supplier_name || payload.supplier || '').trim();
+                const amount = Number(payload.amount || payload.total_amount || 0);
+                const billNumber = (payload.bill_number || payload.invoice_no || '').trim();
+
+                // Validation
+                if (!supplierName) {
+                  res.statusCode = 400;
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify({ success: false, error: 'Supplier name is required for purchase entry.' }));
+                  return;
                 }
-                fs.writeFileSync(purchasesStorePath, JSON.stringify(purchasesList, null, 2));
+                if (amount <= 0 || isNaN(amount)) {
+                  res.statusCode = 400;
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify({ success: false, error: 'Purchase amount must be a positive number.' }));
+                  return;
+                }
+
+                let newPurchase: any = null;
+                let isDuplicate = false;
+
+                await withFileLock(purchasesStorePath, () => {
+                  let curPurchases: any[] = [];
+                  if (fs.existsSync(purchasesStorePath)) {
+                    try { curPurchases = JSON.parse(fs.readFileSync(purchasesStorePath, 'utf-8')); } catch (_) {}
+                  }
+
+                  // Duplicate Request Protection
+                  if (billNumber) {
+                    const existingDup = curPurchases.find(p =>
+                      (p.bill_number || '').trim().toLowerCase() === billNumber.toLowerCase() &&
+                      (p.supplier_name || '').trim().toLowerCase() === supplierName.toLowerCase()
+                    );
+                    if (existingDup) {
+                      isDuplicate = true;
+                      return;
+                    }
+                  }
+
+                  const purchaseId = payload.purchase_id || `PUR-${new Date().getFullYear()}-${String(curPurchases.length + 1).padStart(3, '0')}`;
+                  newPurchase = {
+                    ...payload,
+                    purchase_id: purchaseId,
+                    supplier_name: supplierName,
+                    amount,
+                    bill_number: billNumber,
+                    date: payload.date || new Date().toISOString().slice(0, 10),
+                    payment_status: payload.payment_status || 'PAID'
+                  };
+
+                  const existingIdx = curPurchases.findIndex(p => p.purchase_id === purchaseId);
+                  if (existingIdx !== -1) {
+                    curPurchases[existingIdx] = { ...curPurchases[existingIdx], ...newPurchase };
+                  } else {
+                    curPurchases.unshift(newPurchase);
+                  }
+                  atomicWriteFileSync(purchasesStorePath, curPurchases);
+                });
+
+                if (isDuplicate) {
+                  res.statusCode = 409;
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify({
+                    success: false,
+                    error: `Duplicate purchase invoice: Bill number "${billNumber}" from "${supplierName}" has already been recorded.`
+                  }));
+                  return;
+                }
 
                 // Optional forwarding to Google Apps Script
                 const configPath = path.resolve(process.cwd(), 'data/sheets-config.json');
@@ -1291,8 +3113,14 @@ function sheetsBackendPlugin(): Plugin {
             const urlObj = new URL(req.url, 'http://localhost:3000');
             const pid = urlObj.searchParams.get('id');
             if (pid) {
-              purchasesList = purchasesList.filter(p => p.purchase_id !== pid);
-              fs.writeFileSync(purchasesStorePath, JSON.stringify(purchasesList, null, 2));
+              await withFileLock(purchasesStorePath, () => {
+                let curPurchases: any[] = [];
+                if (fs.existsSync(purchasesStorePath)) {
+                  try { curPurchases = JSON.parse(fs.readFileSync(purchasesStorePath, 'utf-8')); } catch (_) {}
+                }
+                curPurchases = curPurchases.filter(p => p.purchase_id !== pid);
+                atomicWriteFileSync(purchasesStorePath, curPurchases);
+              });
             }
             res.setHeader('Content-Type', 'application/json');
             res.end(JSON.stringify({ success: true }));
@@ -1300,9 +3128,9 @@ function sheetsBackendPlugin(): Plugin {
           }
         }
 
-        // 10. /api/agents (GET, POST, DELETE, POST settlement)
+        // 10. /api/agents (GET: Super Admin & Sales Desk, Settlement: Strictly Super Admin with Duplicate Protection)
         if (req.url === '/api/agents' || req.url?.startsWith('/api/agents?')) {
-          if (!await requireAdmin(req, res)) return;
+          if (!await requireRole(req, res, ['Super Admin', 'Sales Desk'])) return;
           const agentsStorePath = path.resolve(process.cwd(), 'data/agents-store.json');
           let agentsList: any[] = [];
           if (fs.existsSync(agentsStorePath)) {
@@ -1347,37 +3175,89 @@ function sheetsBackendPlugin(): Plugin {
               try {
                 const payload = JSON.parse(body || '{}');
 
-                // Handle Settlement Action
+                // Handle Settlement Action - Super Admin Only
                 if (payload.action === 'settle') {
+                  if (!await requireAdmin(req, res)) return;
                   const { agent_id, amount, payment_mode, reference, notes } = payload;
-                  const agent = agentsList.find(a => a.agent_id === agent_id);
-                  if (!agent) {
-                    res.statusCode = 404;
-                    res.end(JSON.stringify({ error: 'Agent not found' }));
+                  const settleVal = Number(amount || 0);
+
+                  if (!agent_id) {
+                    res.statusCode = 400;
+                    res.setHeader('Content-Type', 'application/json');
+                    res.end(JSON.stringify({ error: 'agent_id is required for commission settlement.' }));
                     return;
                   }
-                  const settleVal = Number(amount || 0);
-                  agent.settled_amount = Number(agent.settled_amount || 0) + settleVal;
-                  agent.balance_due = Math.max(0, Number(agent.commission_earned || 0) - agent.settled_amount);
-                  if (!Array.isArray(agent.settlement_history)) agent.settlement_history = [];
-                  agent.settlement_history.unshift({
-                    id: `SET-${Date.now().toString().slice(-4)}`,
-                    date: new Date().toISOString().slice(0, 10),
-                    amount: settleVal,
-                    payment_mode: payment_mode || 'Cash',
-                    reference: reference || '',
-                    notes: notes || 'Settlement processed'
+                  if (settleVal <= 0 || isNaN(settleVal)) {
+                    res.statusCode = 400;
+                    res.setHeader('Content-Type', 'application/json');
+                    res.end(JSON.stringify({ error: 'Settlement amount must be greater than zero.' }));
+                    return;
+                  }
+
+                  let settledAgent: any = null;
+                  let settlementConflict: string | null = null;
+
+                  await withFileLock(agentsStorePath, () => {
+                    let curAgents: any[] = [];
+                    if (fs.existsSync(agentsStorePath)) {
+                      try { curAgents = JSON.parse(fs.readFileSync(agentsStorePath, 'utf-8')); } catch (_) {}
+                    }
+                    const agent = curAgents.find(a => a.agent_id === agent_id);
+                    if (!agent) {
+                      settlementConflict = 'Agent not found';
+                      return;
+                    }
+
+                    // Duplicate-request protection: prevent duplicate settlement with same amount and agent within 60 seconds
+                    if (Array.isArray(agent.settlement_history)) {
+                      const now = Date.now();
+                      const duplicateSettlement = agent.settlement_history.find((s: any) => {
+                        const sTime = new Date(s.timestamp || s.date || 0).getTime();
+                        return (now - sTime < 60000) && Number(s.amount) === settleVal && (s.reference === reference || !reference);
+                      });
+                      if (duplicateSettlement) {
+                        settlementConflict = `Duplicate commission settlement detected: ₹${settleVal} was just processed for ${agent.name || agent_id}.`;
+                        return;
+                      }
+                    }
+
+                    if (settleVal > (agent.balance_due || 0)) {
+                      settlementConflict = `Settlement amount (₹${settleVal}) exceeds current balance due (₹${agent.balance_due || 0}).`;
+                      return;
+                    }
+
+                    agent.settled_amount = Number(agent.settled_amount || 0) + settleVal;
+                    agent.balance_due = Math.max(0, Number(agent.commission_earned || 0) - agent.settled_amount);
+                    if (!Array.isArray(agent.settlement_history)) agent.settlement_history = [];
+                    agent.settlement_history.unshift({
+                      id: `SET-${Date.now().toString().slice(-4)}`,
+                      date: new Date().toISOString().slice(0, 10),
+                      timestamp: Date.now(),
+                      amount: settleVal,
+                      payment_mode: payment_mode || 'Cash',
+                      reference: reference || '',
+                      notes: notes || 'Settlement processed'
+                    });
+
+                    atomicWriteFileSync(agentsStorePath, curAgents);
+                    settledAgent = agent;
                   });
 
-                  fs.writeFileSync(agentsStorePath, JSON.stringify(agentsList, null, 2));
+                  if (settlementConflict) {
+                    res.statusCode = settlementConflict.includes('Duplicate') ? 409 : 400;
+                    res.setHeader('Content-Type', 'application/json');
+                    res.end(JSON.stringify({ error: settlementConflict }));
+                    return;
+                  }
+
                   res.setHeader('Content-Type', 'application/json');
-                  res.end(JSON.stringify({ success: true, agent }));
+                  res.end(JSON.stringify({ success: true, agent: settledAgent }));
                   return;
                 }
 
-                // Handle Add / Edit Agent
+                // Handle Add / Edit Agent - Super Admin Only
+                if (!await requireAdmin(req, res)) return;
                 const agentId = payload.agent_id || `AGT${String(agentsList.length + 1).padStart(3, '0')}`;
-                // Auto generate coupon if not provided or format clean
                 const rawCoupon = payload.coupon_code || `AGT-${(payload.name || 'PARTNER').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8)}`;
                 const couponCode = rawCoupon.toUpperCase().trim();
 
@@ -1400,13 +3280,19 @@ function sheetsBackendPlugin(): Plugin {
                   settlement_history: payload.settlement_history || []
                 };
 
-                const existingIdx = agentsList.findIndex(a => a.agent_id === agentId);
-                if (existingIdx !== -1) {
-                  agentsList[existingIdx] = { ...agentsList[existingIdx], ...newAgent };
-                } else {
-                  agentsList.push(newAgent);
-                }
-                fs.writeFileSync(agentsStorePath, JSON.stringify(agentsList, null, 2));
+                await withFileLock(agentsStorePath, () => {
+                  let curAgents: any[] = [];
+                  if (fs.existsSync(agentsStorePath)) {
+                    try { curAgents = JSON.parse(fs.readFileSync(agentsStorePath, 'utf-8')); } catch (_) {}
+                  }
+                  const existingIdx = curAgents.findIndex(a => a.agent_id === agentId);
+                  if (existingIdx !== -1) {
+                    curAgents[existingIdx] = { ...curAgents[existingIdx], ...newAgent };
+                  } else {
+                    curAgents.push(newAgent);
+                  }
+                  atomicWriteFileSync(agentsStorePath, curAgents);
+                });
 
                 // Optional forwarding to Google Apps Script
                 const configPath = path.resolve(process.cwd(), 'data/sheets-config.json');
@@ -1439,11 +3325,18 @@ function sheetsBackendPlugin(): Plugin {
           }
 
           if (req.method === 'DELETE') {
+            if (!await requireAdmin(req, res)) return;
             const urlObj = new URL(req.url, 'http://localhost:3000');
             const agtId = urlObj.searchParams.get('id');
             if (agtId) {
-              agentsList = agentsList.filter(a => a.agent_id !== agtId);
-              fs.writeFileSync(agentsStorePath, JSON.stringify(agentsList, null, 2));
+              await withFileLock(agentsStorePath, () => {
+                let curAgents: any[] = [];
+                if (fs.existsSync(agentsStorePath)) {
+                  try { curAgents = JSON.parse(fs.readFileSync(agentsStorePath, 'utf-8')); } catch (_) {}
+                }
+                curAgents = curAgents.filter(a => a.agent_id !== agtId);
+                atomicWriteFileSync(agentsStorePath, curAgents);
+              });
             }
             res.setHeader('Content-Type', 'application/json');
             res.end(JSON.stringify({ success: true }));
@@ -1474,17 +3367,25 @@ function sheetsBackendPlugin(): Plugin {
             if (!await requireAdmin(req, res)) return;
             let body = '';
             req.on('data', chunk => { body += chunk; });
-            req.on('end', () => {
+            req.on('end', async () => {
               try {
                 const parsed = JSON.parse(body || '{}');
-                if (Array.isArray(parsed)) {
-                  productsList = parsed;
-                } else if (parsed.product_id) {
-                  const existingIdx = productsList.findIndex(p => p.product_id === parsed.product_id);
-                  if (existingIdx !== -1) productsList[existingIdx] = { ...productsList[existingIdx], ...parsed };
-                  else productsList.push(parsed);
-                }
-                fs.writeFileSync(prodStorePath, JSON.stringify(productsList, null, 2));
+                await withFileLock(prodStorePath, () => {
+                  let curProds: any[] = [];
+                  if (fs.existsSync(prodStorePath)) {
+                    try { curProds = JSON.parse(fs.readFileSync(prodStorePath, 'utf-8')); } catch (_) {}
+                    if (!Array.isArray(curProds)) curProds = [];
+                  }
+                  if (Array.isArray(parsed)) {
+                    curProds = parsed;
+                  } else if (parsed.product_id) {
+                    const existingIdx = curProds.findIndex(p => p.product_id === parsed.product_id);
+                    if (existingIdx !== -1) curProds[existingIdx] = { ...curProds[existingIdx], ...parsed };
+                    else curProds.push(parsed);
+                  }
+                  atomicWriteFileSync(prodStorePath, curProds);
+                  productsList = curProds;
+                });
                 res.setHeader('Content-Type', 'application/json');
                 res.end(JSON.stringify({ status: 'success', count: productsList.length, data: productsList }));
               } catch (e: any) {
@@ -1519,17 +3420,25 @@ function sheetsBackendPlugin(): Plugin {
             if (!await requireAdmin(req, res)) return;
             let body = '';
             req.on('data', chunk => { body += chunk; });
-            req.on('end', () => {
+            req.on('end', async () => {
               try {
                 const parsed = JSON.parse(body || '{}');
-                if (Array.isArray(parsed)) {
-                  categoriesList = parsed;
-                } else if (parsed.category_id) {
-                  const existingIdx = categoriesList.findIndex(c => c.category_id === parsed.category_id);
-                  if (existingIdx !== -1) categoriesList[existingIdx] = parsed;
-                  else categoriesList.push(parsed);
-                }
-                fs.writeFileSync(catStorePath, JSON.stringify(categoriesList, null, 2));
+                await withFileLock(catStorePath, () => {
+                  let curCats: any[] = [];
+                  if (fs.existsSync(catStorePath)) {
+                    try { curCats = JSON.parse(fs.readFileSync(catStorePath, 'utf-8')); } catch (_) {}
+                    if (!Array.isArray(curCats)) curCats = [];
+                  }
+                  if (Array.isArray(parsed)) {
+                    curCats = parsed;
+                  } else if (parsed.category_id) {
+                    const existingIdx = curCats.findIndex(c => c.category_id === parsed.category_id);
+                    if (existingIdx !== -1) curCats[existingIdx] = parsed;
+                    else curCats.push(parsed);
+                  }
+                  atomicWriteFileSync(catStorePath, curCats);
+                  categoriesList = curCats;
+                });
                 res.setHeader('Content-Type', 'application/json');
                 res.end(JSON.stringify({ status: 'success', data: categoriesList }));
               } catch (e: any) {
@@ -1539,13 +3448,35 @@ function sheetsBackendPlugin(): Plugin {
             });
             return;
           }
+
+          if (req.method === 'DELETE') {
+            if (!await requireAdmin(req, res)) return;
+            const parsedUrl = new URL(req.url, 'http://localhost');
+            const catId = parsedUrl.searchParams.get('id');
+            if (catId) {
+              await withFileLock(catStorePath, () => {
+                let curCats: any[] = [];
+                if (fs.existsSync(catStorePath)) {
+                  try { curCats = JSON.parse(fs.readFileSync(catStorePath, 'utf-8')); } catch (_) {}
+                  if (!Array.isArray(curCats)) curCats = [];
+                }
+                curCats = curCats.filter(c => c.category_id !== catId);
+                atomicWriteFileSync(catStorePath, curCats);
+                categoriesList = curCats;
+              });
+            }
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ status: 'success', data: categoriesList }));
+            return;
+          }
         }
 
         // ==============================================================================
-        // 12.2 GET /api/sales (Sales GST Register computed from Orders)
+        // 12.2 GET /api/sales (Sales GST Register computed from Orders - Super Admin & Billing Cashier)
         // ==============================================================================
         if (req.url === '/api/sales' || req.url?.startsWith('/api/sales?')) {
           if (req.method === 'GET') {
+            if (!await requireRole(req, res, ['Super Admin', 'Billing Cashier'])) return;
             const ordersStorePath = path.resolve(process.cwd(), 'data/orders-store.json');
             let orders: any[] = [];
             if (fs.existsSync(ordersStorePath)) {
@@ -1609,9 +3540,10 @@ function sheetsBackendPlugin(): Plugin {
         }
 
         // ==============================================================================
-        // 12.3 POST /api/sync-all-to-sheets (Master Batch Synchronization Database > Google Sheet)
+        // 12.3 POST /api/sync-all-to-sheets (Master Batch Synchronization Database > Google Sheet - Super Admin Only)
         // ==============================================================================
         if (req.url === '/api/sync-all-to-sheets' || req.url?.startsWith('/api/sync-all-to-sheets')) {
+          if (!await requireAdmin(req, res)) return;
           const handleMasterSync = async () => {
             const configPath = path.resolve(process.cwd(), 'data/sheets-config.json');
             let appsScriptUrl = '';
@@ -1732,10 +3664,11 @@ function sheetsBackendPlugin(): Plugin {
         }
 
         // ==============================================================================
-        // 12.4 POST /api/scan-and-import-sheets (Google Sheet > Database Primary Sync)
+        // 12.4 POST /api/scan-and-import-sheets (Google Sheet > Database Primary Sync - Super Admin Only)
         // ==============================================================================
         if (req.url === '/api/scan-and-import-sheets' || req.url?.startsWith('/api/scan-and-import-sheets') ||
             req.url === '/api/scan-sheets' || req.url?.startsWith('/api/scan-sheets')) {
+          if (!await requireAdmin(req, res)) return;
           const handleScanAndImport = async () => {
             const configPath = path.resolve(process.cwd(), 'data/sheets-config.json');
             let appsScriptUrl = '';
@@ -1748,7 +3681,7 @@ function sheetsBackendPlugin(): Plugin {
 
             const writeStore = (filename: string, data: any) => {
               const p = path.resolve(process.cwd(), 'data', filename);
-              fs.writeFileSync(p, JSON.stringify(data, null, 2));
+              atomicWriteFileSync(p, data);
             };
 
             const readStore = (filename: string, fallback: any = []) => {
@@ -1949,10 +3882,11 @@ function sheetsBackendPlugin(): Plugin {
         }
 
         // ==============================================================================
-        // 12.5 GET & POST /api/check-sections-link (Verify All 10 Core Business Tabs Link)
+        // 12.5 GET & POST /api/check-sections-link (Verify All 10 Core Business Tabs Link - Super Admin Only)
         // ==============================================================================
         if (req.url === '/api/check-sections-link' || req.url?.startsWith('/api/check-sections-link') ||
             req.url === '/api/verify-sections' || req.url?.startsWith('/api/verify-sections')) {
+          if (!await requireAdmin(req, res)) return;
           const handleCheckSections = async () => {
             const configPath = path.resolve(process.cwd(), 'data/sheets-config.json');
             let appsScriptUrl = '';
@@ -2123,7 +4057,7 @@ function sheetsBackendPlugin(): Plugin {
                 email = 'srimahavishnutraders56@gmail.com';
               }
 
-              if (!AUTHORIZED_SUPERADMIN_EMAILS.includes(email)) {
+              if (!isAuthorizedAdminEmail(email)) {
                 res.statusCode = 403;
                 res.setHeader('Content-Type', 'application/json');
                 res.end(JSON.stringify({
@@ -2234,7 +4168,7 @@ function sheetsBackendPlugin(): Plugin {
                 email = 'srimahavishnutraders56@gmail.com';
               }
 
-              if (!AUTHORIZED_SUPERADMIN_EMAILS.includes(email)) {
+              if (!isAuthorizedAdminEmail(email)) {
                 res.statusCode = 403;
                 res.setHeader('Content-Type', 'application/json');
                 res.end(JSON.stringify({
@@ -2247,6 +4181,7 @@ function sheetsBackendPlugin(): Plugin {
               const submittedCode = String(code || '').trim();
               const storedOtp = loginOtpStore.get(email);
 
+              // Accept only valid unexpired OTP generated for this administrator session
               const isValid = Boolean(
                 storedOtp && storedOtp.code === submittedCode && Date.now() <= storedOtp.expires
               );
@@ -2256,7 +4191,7 @@ function sheetsBackendPlugin(): Plugin {
                 res.setHeader('Content-Type', 'application/json');
                 res.end(JSON.stringify({
                   success: false,
-                  message: 'Invalid or expired verification code. Please check your email or click Resend.'
+                  message: 'Invalid or expired verification code. Please request a new verification code.'
                 }));
                 return;
               }

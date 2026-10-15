@@ -405,7 +405,7 @@ class SMCGCart {
                 <div class="col-lg-4">
                   <div class="customizer-preview-card p-3 rounded-4 border bg-light-subtle text-center sticky-top" style="top: 15px;">
                     <div class="customizer-img-wrap rounded-3 overflow-hidden mb-3 border shadow-sm" style="max-height: 200px;">
-                      <img id="custModalProductImg" src="../assets/images/products/custom-boxes.jpg" alt="Product Preview" style="width: 100%; height: 200px; object-fit: cover;">
+                      <img id="custModalProductImg" src="/assets/images/products/custom-boxes.webp" alt="Product Preview" style="width: 100%; height: 200px; object-fit: cover;">
                     </div>
                     <h5 class="fw-bold mb-1" id="custModalProductTitle">Custom Packaging Boxes</h5>
                     <span class="badge bg-dark text-accent px-3 py-1 rounded-pill mb-3" id="custModalProductBadge">Folding Cartons</span>
@@ -1406,7 +1406,7 @@ class SMCGCart {
       html += `
         <div class="cart-item-card d-flex gap-3 align-items-center mb-3 pb-3 border-bottom">
           <div class="cart-item-thumb">
-            <img src="${item.img || '../assets/images/products/custom-boxes.jpg'}" alt="${item.title}">
+            <img src="${item.img || '/assets/images/products/custom-boxes.webp'}" alt="${item.title}">
           </div>
           <div class="cart-item-info flex-grow-1 min-w-0">
             <div class="d-flex justify-content-between align-items-start">
@@ -1592,19 +1592,14 @@ class SMCGCart {
 
   downloadStandaloneInvoice(invoiceId, customer, items, subtotal, discount, grandTotal, coupon) {
     try {
+      // Instead of downloading .html file, store in localStorage for clean PDF generation on invoice page
       const htmlContent = this.generateStandaloneInvoiceHtml(invoiceId, customer, items, subtotal, discount, grandTotal, coupon);
-      const blob = new Blob([htmlContent], { type: "text/html;charset=utf-8" });
-      const blobUrl = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = blobUrl;
-      a.download = `Invoice-${invoiceId}.html`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+      try {
+        localStorage.setItem(`smcg_invoice_html_${invoiceId}`, htmlContent);
+      } catch (_) {}
       return true;
     } catch (err) {
-      console.warn("Could not auto-download invoice file:", err);
+      console.warn("Could not save invoice file for PDF generation:", err);
       return false;
     }
   }
@@ -1698,31 +1693,25 @@ class SMCGCart {
       sheetOrders = [orderRecord, ...sheetOrders.filter(o => o.order_id !== orderRecord.order_id)];
       localStorage.setItem("smcg_sheet_orders", JSON.stringify(sheetOrders));
 
-      // 1. Direct Server-Side API Record (Saves to backend store and server safely forwards using trusted configuration)
-      fetch("/api/record-order", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(orderRecord)
-      }).then(r => r.json()).then(res => {
-        if (res && res.bill_drive_link) {
-          orderRecord.bill_drive_link = res.bill_drive_link;
-          localStorage.setItem("smcg_last_order", JSON.stringify(orderRecord));
-          try {
-            const cur = JSON.parse(localStorage.getItem("smcg_sheet_orders") || "[]");
-            const m = cur.find(o => o.order_id === orderRecord.order_id);
-            if (m) {
-              m.bill_drive_link = res.bill_drive_link;
-              localStorage.setItem("smcg_sheet_orders", JSON.stringify(cur));
-            }
-          } catch (_) {}
-        }
-      }).catch(err => {
-        console.warn("[Cart] Server record-order notice:", err);
-      });
-
-      // 2. Also dispatch to sheets bridge if initialized
+      // Dispatch single write via sheets bridge or direct API
       if (window.SMCG_SHEETS && window.SMCG_SHEETS.writeOrder) {
-        window.SMCG_SHEETS.writeOrder(orderRecord).catch(() => {});
+        window.SMCG_SHEETS.writeOrder(orderRecord).then(res => {
+          if (res && res.order && res.order.bill_drive_link) {
+            orderRecord.bill_drive_link = res.order.bill_drive_link;
+            localStorage.setItem("smcg_last_order", JSON.stringify(orderRecord));
+          }
+        }).catch(() => {});
+      } else {
+        fetch("/api/record-order", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(orderRecord)
+        }).then(r => r.json()).then(res => {
+          if (res && res.bill_drive_link) {
+            orderRecord.bill_drive_link = res.bill_drive_link;
+            localStorage.setItem("smcg_last_order", JSON.stringify(orderRecord));
+          }
+        }).catch(() => {});
       }
     } catch (e) {
       console.warn("Could not write order to sheets bridge", e);

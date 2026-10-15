@@ -1,0 +1,72 @@
+[
+  {
+    "category_id": "CAT001",
+    "name": "Packaging Boxes",
+    "slug": "packaging-boxes",
+    "icon": "bi-box-seam",
+    "description": "Custom corrugated, monocarton, rigid luxury and food packaging.",
+    "sort_order": 1,
+    "status": "ACTIVE",
+    "product_count": 5
+  },
+  {
+    "category_id": "CAT002",
+    "name": "Stickers & Labels",
+    "slug": "stickers-labels",
+    "icon": "bi-tags",
+    "description": "Roll and sheet labels, holographic, barcode, waterproof vinyl decals.",
+    "sort_order": 2,
+    "status": "ACTIVE",
+    "product_count": 3
+  },
+  {
+    "category_id": "CAT003",
+    "name": "Corporate Stationery",
+    "slug": "corporate-stationery",
+    "icon": "bi-file-earmark-text",
+    "description": "Executive letterheads, custom envelopes, diaries, visiting cards.",
+    "sort_order": 3,
+    "status": "ACTIVE",
+    "product_count": 2
+  },
+  {
+    "category_id": "CAT004",
+    "name": "Marketing Collateral",
+    "slug": "marketing-collateral",
+    "icon": "bi-megaphone",
+    "description": "Flyers, tri-fold brochures, booklets, catalogues, corporate folders.",
+    "sort_order": 4,
+    "status": "ACTIVE",
+    "product_count": 2
+  },
+  {
+    "category_id": "CAT005",
+    "name": "Signage & Displays",
+    "slug": "signage-displays",
+    "icon": "bi-display",
+    "description": "Retractable roll-up standees, acrylic LED boards, foam boards.",
+    "sort_order": 5,
+    "status": "ACTIVE",
+    "product_count": 1
+  },
+  {
+    "category_id": "CAT006",
+    "name": "Wedding & Event Cards",
+    "slug": "wedding-invitations",
+    "icon": "bi-envelope-heart",
+    "description": "Laser-cut luxury cards, metallic foil invitations, boxed sets.",
+    "sort_order": 6,
+    "status": "ACTIVE",
+    "product_count": 2
+  },
+  {
+    "category_id": "CAT007",
+    "name": "Calendars & Planners",
+    "slug": "calendars-planners",
+    "icon": "bi-calendar3",
+    "description": "Desktop tent calendars, wire-o wall calendars, customized diaries.",
+    "sort_order": 7,
+    "status": "ACTIVE",
+    "product_count": 1
+  }
+]

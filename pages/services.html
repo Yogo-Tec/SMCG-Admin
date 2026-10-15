@@ -18,17 +18,20 @@
   <link rel="stylesheet" href="../css/main.css">
   <link rel="stylesheet" href="../css/pages.css">
   <link rel="stylesheet" href="../css/responsive.css">
+  <link rel="stylesheet" href="/css/navbar.css">
 </head>
 
 <body>
   <!-- Global Interactive Dot-Grid Canvas Background (Covers entire Body / all sections) -->
   <canvas id="globalDotGridCanvas"></canvas>
 
+    <!-- Site Navigation Header -->
+    <!-- Site Navigation Header -->
   <header class="site-header" id="top">
     <div class="site-container header-row">
-      <a class="brand" href="../index.html" aria-label="Sri Mahavishnu Colour Graphicz home">
+      <a class="brand" href="/index.html" aria-label="Sri Mahavishnu Colour Graphicz home">
         <span class="brand-mark">
-          <img src="../assets/images/logo/colour-graphicz.png" alt="Sri Mahavishnu Colour Graphicz logo">
+          <img src="/assets/images/logo/colour-graphicz.webp" alt="Sri Mahavishnu Colour Graphicz logo">
         </span>
         <span class="brand-copy">
           <span>Sri Mahavishnu</span>
@@ -38,40 +41,50 @@
 
       <div class="navbar-capsule navbar navbar-expand-lg" aria-label="Primary navigation">
         <div class="collapse navbar-collapse" id="siteNavigation">
-          <ul class="navbar-nav nav-links mx-auto">
-            <li class="nav-item"><a class="nav-link" href="../index.html">Home</a></li>
-            <li class="nav-item"><a class="nav-link" href="about.html">About</a></li>
-            <li class="nav-item"><a class="nav-link active" aria-current="page" href="services.html">Services</a></li>
-            <li class="nav-item"><a class="nav-link" href="all-categories.html">All Categories</a></li>
-            <li class="nav-item"><a class="nav-link" href="portfolio.html">Portfolio</a></li>
-            <li class="nav-item"><a class="nav-link" href="gallery.html">Gallery</a></li>
-            <li class="nav-item"><a class="nav-link" href="contact.html">Contact Us</a></li>
+          <ul class="navbar-nav nav-links">
+
+            <li class="nav-item"><a class="nav-link "  href="/index.html">Home</a></li>
+            <li class="nav-item"><a class="nav-link "  href="/pages/about.html">About</a></li>
+            <li class="nav-item"><a class="nav-link active" aria-current="page" href="/pages/services.html">Services</a></li>
+            <li class="nav-item"><a class="nav-link "  href="/pages/all-categories.html">All Categories</a></li>
+            <li class="nav-item"><a class="nav-link "  href="/pages/portfolio.html">Portfolio</a></li>
+            <li class="nav-item"><a class="nav-link "  href="/pages/gallery.html">Gallery</a></li>
+            <li class="nav-item"><a class="nav-link "  href="/pages/contact.html">Contact Us</a></li>
           </ul>
-          <div class="d-flex align-items-center gap-2">
-            <a class="quote-button" href="quotation.html">Get a Free Quotation <i class="bi bi-arrow-up-right"></i></a>
-            <button type="button" class="nav-cart-btn" data-bs-toggle="offcanvas" data-bs-target="#smcgCartOffcanvas" aria-label="View Cart">
-              <i class="bi bi-bag-check-fill"></i>
-              <span>Cart</span>
-              <span class="nav-cart-badge" id="navCartBadge">0</span>
-            </button>
-          </div>
+          <a class="quote-button " href="/pages/quotation.html">Get a Free Quotation <i class="bi bi-arrow-up-right"></i></a>
         </div>
       </div>
 
       <div class="utility-tray header-actions" aria-label="Controls">
-        <button class="mobile-menu-btn nav-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#siteNavigation" aria-controls="siteNavigation" aria-expanded="false" aria-label="Toggle navigation">
+
+        <!-- Cart Button (Outside Nav Bar) -->
+        <button type="button" class="header-cart-btn nav-cart-btn" data-bs-toggle="offcanvas"
+          data-bs-target="#smcgCartOffcanvas" aria-label="View Cart" title="View Cart">
+          <i class="bi bi-bag-check-fill"></i>
+          <span class="cart-label">Cart</span>
+          <span class="nav-cart-badge" id="navCartBadge">0</span>
+        </button>
+
+        <button class="mobile-menu-btn nav-toggle" type="button" data-bs-toggle="collapse"
+          data-bs-target="#siteNavigation" aria-controls="siteNavigation" aria-expanded="false"
+          aria-label="Toggle navigation">
           <i class="bi bi-list"></i>
           <span class="menu-text">Menu</span>
         </button>
 
-        <button class="theme-toggle" type="button" id="themeToggleBtn" aria-label="Toggle dark mode" title="Toggle dark mode">
+        <button class="theme-toggle" type="button" id="themeToggleBtn" aria-label="Toggle dark mode"
+          title="Toggle dark mode">
           <i class="bi bi-moon-stars-fill"></i>
         </button>
 
         <div class="flip-clock" aria-label="Current India time">
           <span class="clock-zone">IST</span>
-          <div class="clock-digits" id="indiaClock">
-            <span class="clock-digit">0</span><span class="clock-digit">0</span><span class="clock-separator">:</span><span class="clock-digit">0</span><span class="clock-digit">0</span><span class="clock-separator">:</span><span class="clock-digit">0</span><span class="clock-digit">0</span>
+          <div class="clock-digits" id="indiaClock" data-value="095514">
+            <span class="clock-digit">0</span><span class="clock-digit">9</span>
+            <span class="clock-separator">:</span>
+            <span class="clock-digit">5</span><span class="clock-digit">5</span>
+            <span class="clock-separator">:</span>
+            <span class="clock-digit">1</span><span class="clock-digit">4</span>
           </div>
           <span class="clock-meridiem" id="clockMeridiem">AM</span>
         </div>
@@ -245,7 +258,7 @@
           <!-- Item 1: Custom Packaging Boxes -->
           <div class="service-product-card">
             <div class="service-product-thumb">
-              <img src="../assets/images/products/custom-boxes.jpg" alt="Custom Packaging Boxes" loading="lazy">
+              <img src="/assets/images/products/custom-boxes.webp" alt="Custom Packaging Boxes" loading="lazy">
               <span class="service-product-badge">Packaging</span>
             </div>
             <h3 class="service-product-title">Custom Packaging Boxes</h3>
@@ -261,7 +274,7 @@
                       data-id="PROD-01"
                       data-title="Custom Packaging Boxes"
                       data-price="3.50"
-                      data-img="../assets/images/products/custom-boxes.jpg"
+                      data-img="/assets/images/products/custom-boxes.webp"
                       data-moq="500 pcs"
                       data-unit="pc"
                       data-category="packaging">
@@ -273,7 +286,7 @@
           <!-- Item 2: Luxury Foil Business Cards -->
           <div class="service-product-card">
             <div class="service-product-thumb">
-              <img src="../assets/images/products/foil-business-cards.jpg" alt="Luxury Foil Business Cards" loading="lazy">
+              <img src="/assets/images/products/foil-business-cards.webp" alt="Luxury Foil Business Cards" loading="lazy">
               <span class="service-product-badge">Executive</span>
             </div>
             <h3 class="service-product-title">Luxury Foil Business Cards</h3>
@@ -289,7 +302,7 @@
                       data-id="PROD-04"
                       data-title="Luxury Foil Business Cards"
                       data-price="499"
-                      data-img="../assets/images/products/foil-business-cards.jpg"
+                      data-img="/assets/images/products/foil-business-cards.webp"
                       data-moq="100 pcs"
                       data-unit="set"
                       data-category="business">
@@ -301,7 +314,7 @@
           <!-- Item 3: Waterproof Roll Labels -->
           <div class="service-product-card">
             <div class="service-product-thumb">
-              <img src="../assets/images/agency_desk.png" alt="Waterproof Roll Labels" loading="lazy">
+              <img src="/assets/images/agency_desk.webp" alt="Waterproof Roll Labels" loading="lazy">
               <span class="service-product-badge">Labels</span>
             </div>
             <h3 class="service-product-title">Waterproof Roll Labels</h3>
@@ -317,7 +330,7 @@
                       data-id="PROD-11"
                       data-title="Waterproof Roll Labels"
                       data-price="0.65"
-                      data-img="../assets/images/agency_desk.png"
+                      data-img="/assets/images/agency_desk.webp"
                       data-moq="1000 pcs"
                       data-unit="label"
                       data-category="stickers">
@@ -329,7 +342,7 @@
           <!-- Item 4: Expo Roll-Up Banner Standee -->
           <div class="service-product-card">
             <div class="service-product-thumb">
-              <img src="../assets/images/products/expo-banner.jpg" alt="Expo Roll-Up Banner Standee" loading="lazy">
+              <img src="/assets/images/products/expo-banner.webp" alt="Expo Roll-Up Banner Standee" loading="lazy">
               <span class="service-product-badge">Signage</span>
             </div>
             <h3 class="service-product-title">Expo Roll-Up Banner Standee</h3>
@@ -345,7 +358,7 @@
                       data-id="PROD-07"
                       data-title="Expo Roll-Up Banner Standee"
                       data-price="1450"
-                      data-img="../assets/images/products/expo-banner.jpg"
+                      data-img="/assets/images/products/expo-banner.webp"
                       data-moq="1 Unit"
                       data-unit="unit"
                       data-category="signage">
@@ -370,7 +383,7 @@
           <!-- TOP ROW (3 Columns: Tile 1, Tile 2, Tile 3) -->
           
           <!-- Tile 1: Media Player Card (Top-Left) -->
-          <div class="bento-card bento-media-card" style="background-image: linear-gradient(180deg, rgba(20,22,27,0.2) 0%, rgba(20,22,27,0.85) 100%), url('../assets/images/services/commercial.png');">
+          <div class="bento-card bento-media-card" style="background-image: linear-gradient(180deg, rgba(20,22,27,0.2) 0%, rgba(20,22,27,0.85) 100%), url('/assets/images/services/commercial.webp');">
             <button type="button" class="bento-play-btn" aria-label="Play Facility Video Tour">
               <i class="bi bi-play-fill"></i>
             </button>
@@ -389,7 +402,7 @@
             </div>
             <div class="bento-user-row">
               <div class="bento-avatar-wrap">
-                <img src="../assets/images/logo/colour-graphicz.png" alt="Pre-Press Master" class="bento-avatar-img">
+                <img src="/assets/images/logo/colour-graphicz.webp" alt="Pre-Press Master" class="bento-avatar-img">
               </div>
               <div class="bento-user-info">
                 <span class="bento-user-name">Sivakasi Master Press</span>
@@ -421,7 +434,7 @@
 
           <!-- Tile 4: Vertical Product Showcase Card (Bottom-Left) -->
           <div class="bento-card bento-vertical-card">
-            <div class="bento-vert-media" style="background-image: url('../assets/images/services/packaging.png');">
+            <div class="bento-vert-media" style="background-image: url('/assets/images/services/packaging.webp');">
               <button type="button" class="bento-heart-btn" aria-label="Save to Favorites">
                 <i class="bi bi-heart-fill"></i>
               </button>
@@ -439,7 +452,7 @@
           </div>
 
           <!-- Tile 5: Wide Panoramic Embellishments Card (Bottom-Right) -->
-          <div class="bento-card bento-wide-card" style="background-image: linear-gradient(90deg, rgba(20,22,27,0.92) 0%, rgba(20,22,27,0.7) 50%, rgba(20,22,27,0.2) 100%), url('../assets/images/products/foil-business-cards.jpg');">
+          <div class="bento-card bento-wide-card" style="background-image: linear-gradient(90deg, rgba(20,22,27,0.92) 0%, rgba(20,22,27,0.7) 50%, rgba(20,22,27,0.2) 100%), url('/assets/images/products/foil-business-cards.webp');">
             <div class="bento-wide-top">
               <span class="bento-category-pill">SPECIAL FINISHING</span>
               <button type="button" class="bento-dots-btn bento-dots-btn-light" aria-label="Options"><i class="bi bi-three-dots"></i></button>
@@ -471,7 +484,7 @@
           <!-- Card 1 -->
           <div class="mfg-product-card">
             <div class="mfg-card-thumb">
-              <img src="../assets/images/products/custom-boxes.jpg" alt="Folding Cartons & Packaging" loading="lazy">
+              <img src="/assets/images/products/custom-boxes.webp" alt="Folding Cartons & Packaging" loading="lazy">
               <span class="mfg-tag">Packaging</span>
             </div>
             <div class="mfg-card-body">
@@ -490,7 +503,7 @@
           <!-- Card 2 -->
           <div class="mfg-product-card">
             <div class="mfg-card-thumb">
-              <img src="../assets/images/products/stickers-by-shape.jpg" alt="Die-Cut Stickers & Labels" loading="lazy">
+              <img src="/assets/images/products/stickers-by-shape.webp" alt="Die-Cut Stickers & Labels" loading="lazy">
               <span class="mfg-tag">Stickers &amp; Labels</span>
             </div>
             <div class="mfg-card-body">
@@ -509,7 +522,7 @@
           <!-- Card 3 -->
           <div class="mfg-product-card">
             <div class="mfg-card-thumb">
-              <img src="../assets/images/products/foil-business-cards.jpg" alt="Luxury Business Cards" loading="lazy">
+              <img src="/assets/images/products/foil-business-cards.webp" alt="Luxury Business Cards" loading="lazy">
               <span class="mfg-tag">Business Cards</span>
             </div>
             <div class="mfg-card-body">
@@ -528,7 +541,7 @@
           <!-- Card 4 -->
           <div class="mfg-product-card">
             <div class="mfg-card-thumb">
-              <img src="../assets/images/services/commercial.png" alt="Hardcover Catalogues & Corporate Brochures" loading="lazy">
+              <img src="/assets/images/services/commercial.webp" alt="Hardcover Catalogues & Corporate Brochures" loading="lazy">
               <span class="mfg-tag">Catalogues &amp; Books</span>
             </div>
             <div class="mfg-card-body">
@@ -648,7 +661,7 @@
         <div class="footer-col footer-col-brand">
           <a class="brand footer-brand" href="../index.html">
             <span class="brand-mark">
-              <img src="../assets/images/logo/colour-graphicz.png" alt="Sri Mahavishnu Colour Graphicz logo">
+              <img src="/assets/images/logo/colour-graphicz.webp" alt="Sri Mahavishnu Colour Graphicz logo">
             </span>
             <span class="brand-copy">
               <span>Sri Mahavishnu</span>
@@ -716,11 +729,11 @@
   <!-- Bootstrap 5 JS Bundle -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <!-- Modular Scripts -->
-  <script src="../js/theme.js"></script>
-  <script src="../js/clock.js"></script>
-  <script src="../js/canvas.js"></script>
-  <script src="../js/navbar.js"></script>
-  <script src="../js/cart.js"></script>
+  <script type="module" src="../js/theme.js"></script>
+  <script type="module" src="../js/clock.js"></script>
+  <script type="module" src="../js/canvas.js"></script>
+  <script type="module" src="../js/navbar.js"></script>
+  <script type="module" src="../js/cart.js"></script>
 
   <!-- Services Hero Slider Script -->
   <script>
