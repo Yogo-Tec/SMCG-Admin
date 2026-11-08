@@ -58,7 +58,76 @@ async function withFileLock<T>(filePath: string, fn: () => Promise<T> | T): Prom
   }
 }
 
-// Atomic file update: writes to a unique temporary file and renames it atomically to prevent corruption
+// Helper: Get configured Google Apps Script Webhook URL
+function getAppsScriptUrl(): string {
+  try {
+    const p = path.resolve(process.cwd(), 'data/sheets-config.json');
+    if (fs.existsSync(p)) {
+      const cfg = JSON.parse(fs.readFileSync(p, 'utf-8'));
+      if (cfg && cfg.appsScriptUrl) return cfg.appsScriptUrl.trim();
+    }
+  } catch (_) {}
+  return 'https://script.google.com/macros/s/AKfycbw2eX2RMjS5F0iI6KoXdqoJYlmflDautQjn3dvwVsYkFKdOUpCGb-dqifEMrD_DbKFy/exec';
+}
+
+// Helper: Asynchronously forward CMS updates to Google Apps Script Web App
+async function pushCmsToAppsScript(action: string, payload: any): Promise<void> {
+  return pushCmsToAppsScriptInternal(action, payload);
+}
+
+// Helper: Compile combined cms-content.json for static and live storefronts
+function syncCmsPublicContent(): void {
+  try {
+    const root = process.cwd();
+    const bannersPath = path.resolve(root, 'data/cms-banners.json');
+    const sectionsPath = path.resolve(root, 'data/cms-sections.json');
+    const settingsPath = path.resolve(root, 'data/cms-settings.json');
+    const pagesPath = path.resolve(root, 'data/cms-pages.json');
+    const mediaPath = path.resolve(root, 'data/cms-media.json');
+
+    const banners = fs.existsSync(bannersPath) ? JSON.parse(fs.readFileSync(bannersPath, 'utf-8')) : [];
+    const sections = fs.existsSync(sectionsPath) ? JSON.parse(fs.readFileSync(sectionsPath, 'utf-8')) : [];
+    const settings = fs.existsSync(settingsPath) ? JSON.parse(fs.readFileSync(settingsPath, 'utf-8')) : {};
+    const pages = fs.existsSync(pagesPath) ? JSON.parse(fs.readFileSync(pagesPath, 'utf-8')) : [];
+    const media = fs.existsSync(mediaPath) ? JSON.parse(fs.readFileSync(mediaPath, 'utf-8')) : [];
+
+    const activeBanners = Array.isArray(banners) ? banners.filter((b: any) => b.status === 'published' && b.active !== false) : [];
+    const activeSections = Array.isArray(sections) ? sections.filter((s: any) => s.active !== false) : [];
+    const publishedPages = Array.isArray(pages) ? pages.filter((p: any) => p.status === 'published') : [];
+
+    const combined = {
+      success: true,
+      timestamp: new Date().toISOString(),
+      banners: activeBanners,
+      all_banners: banners,
+      sections: activeSections,
+      all_sections: sections,
+      settings,
+      pages: publishedPages,
+      all_pages: pages,
+      media
+    };
+
+    const dataDir = path.resolve(root, 'data');
+    if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
+    fs.writeFileSync(path.join(dataDir, 'cms-content.json'), JSON.stringify(combined, null, 2), 'utf-8');
+
+    const pubDir = path.resolve(root, 'public/data');
+    if (!fs.existsSync(pubDir)) fs.mkdirSync(pubDir, { recursive: true });
+    fs.writeFileSync(path.join(pubDir, 'cms-content.json'), JSON.stringify(combined, null, 2), 'utf-8');
+
+    const distDir = path.resolve(root, 'dist/data');
+    if (fs.existsSync(distDir)) {
+      fs.writeFileSync(path.join(distDir, 'cms-content.json'), JSON.stringify(combined, null, 2), 'utf-8');
+    }
+  } catch (err: any) {
+    console.warn('[CMS Sync] Public sync notice:', err.message);
+  }
+}
+
+// Atomic file update: writes to a unique temporary file, renames it atomically to prevent corruption,
+// and automatically mirrors data to public/data and dist/data so that static production builds
+// and live published websites instantly reflect changes!
 function atomicWriteFileSync(filePath: string, data: any): void {
   const dir = path.dirname(filePath);
   if (!fs.existsSync(dir)) {
@@ -68,6 +137,25 @@ function atomicWriteFileSync(filePath: string, data: any): void {
   const content = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
   fs.writeFileSync(tempPath, content, 'utf-8');
   fs.renameSync(tempPath, filePath);
+
+  // Automatically mirror all data stores to public/data and dist/data
+  try {
+    const filename = path.basename(filePath);
+    if (filePath.includes('/data/') || filePath.startsWith('data/')) {
+      const pubDir = path.resolve(process.cwd(), 'public/data');
+      if (!fs.existsSync(pubDir)) fs.mkdirSync(pubDir, { recursive: true });
+      fs.writeFileSync(path.join(pubDir, filename), content, 'utf-8');
+
+      const distDir = path.resolve(process.cwd(), 'dist/data');
+      if (fs.existsSync(distDir)) {
+        fs.writeFileSync(path.join(distDir, filename), content, 'utf-8');
+      }
+
+      if (filename.startsWith('cms-')) {
+        syncCmsPublicContent();
+      }
+    }
+  } catch (_) {}
 }
 
 // Cryptographic session secret for HMAC-SHA256 session tokens
@@ -107,6 +195,25 @@ function isValidTrustedAppsScriptUrl(urlStr: string): boolean {
   }
 }
 
+// Helper: Authenticated and signed forwarding of CMS updates to Google Apps Script Web App
+async function pushCmsToAppsScriptInternal(action: string, payload: any): Promise<void> {
+  try {
+    const appsScriptUrl = getAppsScriptUrl();
+    if (!appsScriptUrl || !isValidTrustedAppsScriptUrl(appsScriptUrl)) return;
+    const authParams = signAppsScriptAdminRequest(action);
+    const body = JSON.stringify({ action, ...payload, ...authParams });
+    fetch(appsScriptUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body
+    }).catch(err => {
+      console.warn('[CMS Push to Apps Script Async]', err.message);
+    });
+  } catch (err: any) {
+    console.warn('[CMS Push Error]', err.message);
+  }
+}
+
 // Convert Google Drive shareable links into direct high-speed image embed URLs
 function normalizeGoogleDriveUrl(rawUrl: string): { original: string; direct: string; fileId: string | null } {
   if (!rawUrl || typeof rawUrl !== 'string') return { original: '', direct: '', fileId: null };
@@ -128,6 +235,205 @@ function normalizeGoogleDriveUrl(rawUrl: string): { original: string; direct: st
     };
   }
   return { original: trimmed, direct: trimmed, fileId: null };
+}
+
+// Global Staff Sections List for RBAC
+const ALL_VALID_SECTIONS = [
+  'dashboard', 'orders', 'production', 'dispatch', 'order-history',
+  'products', 'categories', 'inventory', 'instock', 'purchases',
+  'suppliers', 'agents', 'sales', 'cms-overview', 'cms-banners',
+  'cms-sections', 'cms-media', 'cms-pages', 'cms-settings',
+  'sheet-bridge', 'settings', 'activity-logs'
+];
+
+const defaultStaffList = [
+  {
+    auth_user_id: "super-admin-001",
+    username: "Sri Mahavishnu Traders",
+    name: "Sri Mahavishnu Traders",
+    email: "srimahavishnutraders56@gmail.com",
+    role: "Super Admin",
+    department: "Executive Management",
+    phone: "+91 84382 83441",
+    pin: "1234",
+    status: "Active",
+    created_at: "2026-09-16T18:43:35.000Z",
+    permissions: Object.fromEntries(ALL_VALID_SECTIONS.map(s => [s, "edit"]))
+  },
+  {
+    auth_user_id: "staff-prod-001",
+    username: "Murugan P.",
+    name: "Murugan P. (Press Floor Master)",
+    email: "production@colourgraphicz.com",
+    role: "Production Manager",
+    department: "Press & Offset Floor",
+    phone: "+91 94431 88201",
+    pin: "2026",
+    status: "Active",
+    created_at: "2026-10-01T08:00:00.000Z",
+    permissions: {
+      dashboard: "edit", orders: "see_only", production: "edit", dispatch: "none",
+      "order-history": "see_only", products: "edit", categories: "edit", inventory: "edit",
+      instock: "edit", purchases: "none", suppliers: "none", agents: "none",
+      sales: "none", "cms-overview": "none", "cms-banners": "none", "cms-sections": "none",
+      "cms-media": "none", "cms-pages": "none", "cms-settings": "none", "sheet-bridge": "see_only",
+      settings: "none", "activity-logs": "none"
+    }
+  },
+  {
+    auth_user_id: "staff-disp-002",
+    username: "Karthik Raja",
+    name: "Karthik Raja (Logistics Officer)",
+    email: "dispatch@colourgraphicz.com",
+    role: "Dispatch Officer",
+    department: "Logistics & Delivery",
+    phone: "+91 98421 77302",
+    pin: "3030",
+    status: "Active",
+    created_at: "2026-10-01T08:00:00.000Z",
+    permissions: {
+      dashboard: "see_only", orders: "see_only", production: "none", dispatch: "edit",
+      "order-history": "see_only", products: "none", categories: "none", inventory: "none",
+      instock: "see_only", purchases: "none", suppliers: "none", agents: "none",
+      sales: "none", "cms-overview": "none", "cms-banners": "none", "cms-sections": "none",
+      "cms-media": "none", "cms-pages": "none", "cms-settings": "none", "sheet-bridge": "none",
+      settings: "none", "activity-logs": "none"
+    }
+  },
+  {
+    auth_user_id: "staff-bill-003",
+    username: "Selvam K.",
+    name: "Selvam K. (Billing & Accounts)",
+    email: "accounts@colourgraphicz.com",
+    role: "Billing Cashier",
+    department: "Accounts & GST Taxation",
+    phone: "+91 94432 11904",
+    pin: "4040",
+    status: "Active",
+    created_at: "2026-10-01T08:00:00.000Z",
+    permissions: {
+      dashboard: "edit", orders: "edit", production: "none", dispatch: "see_only",
+      "order-history": "edit", products: "see_only", categories: "none", inventory: "none",
+      instock: "see_only", purchases: "edit", suppliers: "see_only", agents: "edit",
+      sales: "edit", "cms-overview": "none", "cms-banners": "none", "cms-sections": "none",
+      "cms-media": "none", "cms-pages": "none", "cms-settings": "none", "sheet-bridge": "see_only",
+      settings: "edit", "activity-logs": "none"
+    }
+  },
+  {
+    auth_user_id: "staff-sales-004",
+    username: "Anitha M.",
+    name: "Anitha M. (Sales & Front Desk)",
+    email: "sales@colourgraphicz.com",
+    role: "Sales Desk",
+    department: "Front Desk & Client Relations",
+    phone: "+91 98430 44105",
+    pin: "5050",
+    status: "Active",
+    created_at: "2026-10-01T08:00:00.000Z",
+    permissions: {
+      dashboard: "edit", orders: "edit", production: "none", dispatch: "none",
+      "order-history": "see_only", products: "edit", categories: "edit", inventory: "none",
+      instock: "see_only", purchases: "none", suppliers: "none", agents: "edit",
+      sales: "none", "cms-overview": "edit", "cms-banners": "edit", "cms-sections": "edit",
+      "cms-media": "edit", "cms-pages": "edit", "cms-settings": "see_only", "sheet-bridge": "none",
+      settings: "none", "activity-logs": "none"
+    }
+  }
+];
+
+const loadStaffSafe = (): any[] => {
+  const staffPath = path.resolve(process.cwd(), 'data/admin-profiles.json');
+  let list: any[] = [];
+  if (fs.existsSync(staffPath)) {
+    try { list = JSON.parse(fs.readFileSync(staffPath, 'utf-8')); } catch (_) {}
+  }
+  if (!Array.isArray(list) || list.length === 0) {
+    list = defaultStaffList;
+    atomicWriteFileSync(staffPath, list);
+  }
+  return list.map((item: any) => {
+    let perms = item.permissions;
+    if (Array.isArray(perms)) {
+      const isAll = perms.includes('all');
+      const pObj: Record<string, string> = {};
+      ALL_VALID_SECTIONS.forEach(s => {
+        pObj[s] = isAll || perms.includes(s) ? 'edit' : 'none';
+      });
+      perms = pObj;
+    } else if (!perms || typeof perms !== 'object') {
+      const pObj: Record<string, string> = {};
+      const isSuper = item.role === 'Super Admin';
+      ALL_VALID_SECTIONS.forEach(s => {
+        pObj[s] = isSuper ? 'edit' : 'none';
+      });
+      perms = pObj;
+    }
+    return {
+      auth_user_id: item.auth_user_id || item.id || `staff-${Date.now()}`,
+      name: item.name || item.username || 'Staff Member',
+      username: item.username || item.name || 'staff',
+      email: item.email || '',
+      role: item.role || 'Staff',
+      department: item.department || 'Operations',
+      phone: item.phone || '+91 94431 00000',
+      pin: item.pin || '1234',
+      status: item.status || 'Active',
+      created_at: item.created_at || new Date().toISOString(),
+      permissions: perms
+    };
+  });
+};
+
+function recordActivityLog(entry: {
+  staff_id: string;
+  staff_name?: string;
+  role?: string;
+  action_type: string;
+  resource: string;
+  details: string;
+  ip?: string;
+}) {
+  try {
+    const logPath = path.resolve(process.cwd(), 'data/staff-activity-logs.json');
+    const pubLogPath = path.resolve(process.cwd(), 'public/data/staff-activity-logs.json');
+    let logs: any[] = [];
+    if (fs.existsSync(logPath)) {
+      try { logs = JSON.parse(fs.readFileSync(logPath, 'utf-8')); } catch (_) {}
+    }
+    const newLog = {
+      id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      timestamp: new Date().toISOString(),
+      staff_id: entry.staff_id || 'unknown',
+      staff_name: entry.staff_name || 'Staff Member',
+      role: entry.role || 'Staff',
+      action_type: entry.action_type || 'UPDATE',
+      resource: entry.resource || 'System',
+      details: entry.details || '',
+      ip: entry.ip || '127.0.0.1'
+    };
+    logs.unshift(newLog);
+    if (logs.length > 500) logs = logs.slice(0, 500);
+    atomicWriteFileSync(logPath, logs);
+    try { atomicWriteFileSync(pubLogPath, logs); } catch (_) {}
+
+    const cfgPath = path.resolve(process.cwd(), 'data/sheets-config.json');
+    if (fs.existsSync(cfgPath)) {
+      try {
+        const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf-8'));
+        if (cfg.appsScriptUrl && isValidTrustedAppsScriptUrl(cfg.appsScriptUrl)) {
+          const authParams = signAppsScriptAdminRequest('sync_staff_activity_logs');
+          fetch(cfg.appsScriptUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain' },
+            body: JSON.stringify({ action: 'sync_staff_activity_logs', log: newLog, ...authParams })
+          }).catch(() => {});
+        }
+      } catch (_) {}
+    }
+  } catch (err: any) {
+    console.warn('[Activity Log Warning]', err.message);
+  }
 }
 
 // Active in-memory session registry (sid -> sessionData) for server-side revocation on logout
@@ -452,18 +758,36 @@ function sheetsBackendPlugin(): Plugin {
     // 1. GET /api/sheets-config
     server.middlewares.use(async (req: any, res: any, next: any) => {
         const rawUrl = (req.url || '').split('?')[0].toLowerCase();
-        // Block direct access to internal server files, data stores, and configs
-        if (
-          rawUrl.startsWith('/data/') ||
+        // Block direct access to internal server secrets, source files, and private credential stores
+        const isRestrictedInternal =
           rawUrl.includes('vite.config') ||
           rawUrl.includes('.env') ||
           rawUrl.endsWith('sheets-config.json') ||
-          rawUrl.includes('google-apps-script')
-        ) {
+          rawUrl.endsWith('admin-profiles.json') ||
+          rawUrl.endsWith('staff-roster.json') ||
+          rawUrl.endsWith('auth-users.json') ||
+          rawUrl.endsWith('sessions.json') ||
+          rawUrl.includes('google-apps-script');
+
+        if (isRestrictedInternal) {
           res.statusCode = 403;
           res.setHeader('Content-Type', 'application/json');
           res.end(JSON.stringify({ error: 'Access to internal file is restricted' }));
           return;
+        }
+
+        // Fast static JSON resolver for public/published data stores (cms-sections, website-content, etc.)
+        if (rawUrl.startsWith('/data/')) {
+          const filename = path.basename(rawUrl);
+          const localPath = path.resolve(process.cwd(), 'data', filename);
+          const pubPath = path.resolve(process.cwd(), 'public/data', filename);
+          const target = fs.existsSync(localPath) ? localPath : (fs.existsSync(pubPath) ? pubPath : null);
+          if (target) {
+            res.setHeader('Content-Type', 'application/json; charset=utf-8');
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+            res.end(fs.readFileSync(target, 'utf-8'));
+            return;
+          }
         }
 
         // Robust Static Asset Resolver for Web Hosting & Dev (supports WebP, decoded paths, and fallbacks)
@@ -969,6 +1293,274 @@ function sheetsBackendPlugin(): Plugin {
           return;
         }
 
+        // POST /api/staff-login - Dedicated Staff Login Portal Authentication
+        if (req.url === '/api/staff-login' && req.method === 'POST') {
+          let body = '';
+          req.on('data', chunk => { body += chunk; });
+          req.on('end', async () => {
+            try {
+              const parsed = JSON.parse(body || '{}');
+              const cleanStaffId = String(parsed.staffId || parsed.staff_id || '').trim();
+              const cleanMobile = String(parsed.mobile || parsed.phone || '').replace(/\D/g, '');
+              const cleanPass = String(parsed.password || parsed.pin || '').trim();
+              const remember = parsed.remember !== false;
+
+              if (!cleanStaffId || !cleanMobile || !cleanPass) {
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({
+                  success: false,
+                  message: 'Please provide Staff ID, Mobile Number, and Password / PIN.'
+                }));
+                return;
+              }
+
+              const staffList = loadStaffSafe();
+              const staffMember = staffList.find((s: any) => {
+                const sId = String(s.auth_user_id || '').toLowerCase().trim();
+                const sUser = String(s.username || '').toLowerCase().trim();
+                const sEmail = String(s.email || '').toLowerCase().trim();
+                const idMatch = (sId === cleanStaffId.toLowerCase()) ||
+                                (sUser === cleanStaffId.toLowerCase()) ||
+                                (sEmail === cleanStaffId.toLowerCase());
+                const sPhone = String(s.phone || '').replace(/\D/g, '');
+                const phoneMatch = sPhone.endsWith(cleanMobile) || cleanMobile.endsWith(sPhone);
+                return idMatch && phoneMatch;
+              });
+
+              if (!staffMember) {
+                recordActivityLog({
+                  staff_id: cleanStaffId,
+                  staff_name: 'Unknown Staff',
+                  role: 'Unauthorized',
+                  action_type: 'FAILED_LOGIN',
+                  resource: 'Staff Portal',
+                  details: `Failed staff login attempt for ID "${cleanStaffId}" and mobile "${cleanMobile}". Credentials not recognized.`,
+                  ip: (req.socket?.remoteAddress as string) || '127.0.0.1'
+                });
+                res.statusCode = 401;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({
+                  success: false,
+                  message: 'Authentication failed. Please verify your Staff ID and Mobile Number.'
+                }));
+                return;
+              }
+
+              if (staffMember.status === 'Suspended') {
+                recordActivityLog({
+                  staff_id: staffMember.auth_user_id,
+                  staff_name: staffMember.name,
+                  role: staffMember.role,
+                  action_type: 'BLOCKED_LOGIN',
+                  resource: 'Staff Portal',
+                  details: `Login blocked for suspended staff account (${staffMember.auth_user_id}).`,
+                  ip: (req.socket?.remoteAddress as string) || '127.0.0.1'
+                });
+                res.statusCode = 403;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({
+                  success: false,
+                  message: 'Your staff account is currently suspended. Please contact the Super Admin.'
+                }));
+                return;
+              }
+
+              const validPin = String(staffMember.pin || '1234').trim();
+              const isSuperAdmin = staffMember.role === 'Super Admin' || AUTHORIZED_SUPERADMIN_EMAILS.includes(staffMember.email);
+              const isMasterPassword = cleanPass === (process.env.ADMIN_PASSWORD || '8778483441@Yg');
+              const isPinValid = cleanPass === validPin || (isSuperAdmin && isMasterPassword);
+
+              if (!isPinValid) {
+                recordActivityLog({
+                  staff_id: staffMember.auth_user_id,
+                  staff_name: staffMember.name,
+                  role: staffMember.role,
+                  action_type: 'FAILED_PIN',
+                  resource: 'Staff Portal',
+                  details: `Incorrect password entered for staff ${staffMember.name} (${staffMember.auth_user_id}).`,
+                  ip: (req.socket?.remoteAddress as string) || '127.0.0.1'
+                });
+                res.statusCode = 401;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({
+                  success: false,
+                  message: 'Incorrect password or PIN entered.'
+                }));
+                return;
+              }
+
+              // Login successful!
+              const sid = crypto.randomBytes(24).toString('hex');
+              const exp = Date.now() + (remember ? 86400000 * 7 : 86400000);
+              const sessionPayload = {
+                sid,
+                id: staffMember.auth_user_id,
+                email: staffMember.email,
+                name: staffMember.name,
+                role: staffMember.role,
+                department: staffMember.department,
+                permissions: staffMember.permissions,
+                provider: 'staff-portal',
+                iat: Date.now(),
+                exp
+              };
+              const sessionToken = createSessionToken(sessionPayload);
+              activeSessions.set(sid, {
+                user: sessionPayload,
+                createdAt: Date.now(),
+                exp
+              });
+
+              recordActivityLog({
+                staff_id: staffMember.auth_user_id,
+                staff_name: staffMember.name,
+                role: staffMember.role,
+                action_type: 'STAFF_LOGIN',
+                resource: 'Staff Portal',
+                details: `Staff member ${staffMember.name} logged in via dedicated portal. Department: ${staffMember.department}`,
+                ip: (req.socket?.remoteAddress as string) || '127.0.0.1'
+              });
+
+              res.setHeader('Set-Cookie', `smcg_admin_token=${sessionToken}; Path=/; SameSite=None; Secure; Max-Age=${remember ? 604800 : 86400}`);
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({
+                success: true,
+                token: sessionToken,
+                user: {
+                  id: staffMember.auth_user_id,
+                  name: staffMember.name,
+                  username: staffMember.username,
+                  email: staffMember.email,
+                  role: staffMember.role,
+                  department: staffMember.department,
+                  permissions: staffMember.permissions,
+                  auth_method: 'Dedicated Staff Portal'
+                },
+                redirectUrl: staffMember.role === 'Production Manager' ? '/pages/orders-dashboard.html#production' :
+                             staffMember.role === 'Dispatch Officer' ? '/pages/orders-dashboard.html#dispatch' :
+                             staffMember.role === 'Billing Cashier' ? '/pages/orders-dashboard.html#sales' :
+                             staffMember.role === 'Sales Desk' ? '/pages/orders-dashboard.html#orders' :
+                             staffMember.role === 'Super Admin' ? '/pages/orders-dashboard.html#dashboard' :
+                             '/pages/orders-dashboard.html#orders',
+                message: `Welcome, ${staffMember.name}! Authenticated successfully.`
+              }));
+            } catch (err: any) {
+              res.statusCode = 500;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ success: false, message: err.message }));
+            }
+          });
+          return;
+        }
+
+        // POST /api/staff-logout - Revoke staff session and clear cookie
+        if (req.url === '/api/staff-logout' && req.method === 'POST') {
+          let token = '';
+          const authHeader = req.headers.authorization || req.headers.Authorization;
+          if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
+            token = authHeader.substring(7).trim();
+          }
+          let staffUser: any = null;
+          if (token) {
+            const check = verifySessionToken(token);
+            if (check.payload?.sid) {
+              staffUser = check.payload;
+              activeSessions.delete(check.payload.sid);
+            }
+          }
+          if (staffUser) {
+            recordActivityLog({
+              staff_id: staffUser.id || 'staff',
+              staff_name: staffUser.name || 'Staff Member',
+              role: staffUser.role || 'Staff',
+              action_type: 'STAFF_LOGOUT',
+              resource: 'Staff Portal',
+              details: `Staff member ${staffUser.name || staffUser.id} signed out securely.`,
+              ip: (req.socket?.remoteAddress as string) || '127.0.0.1'
+            });
+          }
+          res.setHeader('Set-Cookie', 'smcg_admin_token=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=None; Secure');
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ success: true, message: 'Logged out successfully.' }));
+          return;
+        }
+
+        // GET, POST /api/activity-logs - Super Admin Activity & Login Audit Trail
+        if (req.url === '/api/activity-logs' || req.url?.startsWith('/api/activity-logs?') || req.url === '/api/activity-logs/sync-to-sheet') {
+          const logPath = path.resolve(process.cwd(), 'data/staff-activity-logs.json');
+
+          if (req.url === '/api/activity-logs/sync-to-sheet') {
+            if (!await requireAdmin(req, res)) return;
+            try {
+              let logs: any[] = [];
+              if (fs.existsSync(logPath)) {
+                try { logs = JSON.parse(fs.readFileSync(logPath, 'utf-8')); } catch (_) {}
+              }
+              const cfgPath = path.resolve(process.cwd(), 'data/sheets-config.json');
+              if (fs.existsSync(cfgPath)) {
+                const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf-8'));
+                if (cfg.appsScriptUrl && isValidTrustedAppsScriptUrl(cfg.appsScriptUrl)) {
+                  const authParams = signAppsScriptAdminRequest('sync_staff_activity_logs');
+                  await fetch(cfg.appsScriptUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain' },
+                    body: JSON.stringify({ action: 'sync_staff_activity_logs', logs, ...authParams })
+                  });
+                }
+              }
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ success: true, message: 'Activity logs synchronized with Google Sheet.' }));
+            } catch (err: any) {
+              res.statusCode = 500;
+              res.end(JSON.stringify({ success: false, error: err.message }));
+            }
+            return;
+          }
+
+          if (req.method === 'GET') {
+            if (!await requireAnyStaffOrAdmin(req, res)) return;
+            try {
+              let logs: any[] = [];
+              if (fs.existsSync(logPath)) {
+                try { logs = JSON.parse(fs.readFileSync(logPath, 'utf-8')); } catch (_) {}
+              }
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ success: true, count: logs.length, data: logs }));
+            } catch (err: any) {
+              res.statusCode = 500;
+              res.end(JSON.stringify({ success: false, error: err.message }));
+            }
+            return;
+          }
+
+          if (req.method === 'POST') {
+            if (!await requireAnyStaffOrAdmin(req, res)) return;
+            let body = '';
+            req.on('data', chunk => { body += chunk; });
+            req.on('end', () => {
+              try {
+                const payload = JSON.parse(body || '{}');
+                recordActivityLog({
+                  staff_id: payload.staff_id || 'system',
+                  staff_name: payload.staff_name || 'Staff',
+                  role: payload.role || 'Staff',
+                  action_type: payload.action_type || 'AUDIT_EVENT',
+                  resource: payload.resource || 'Dashboard',
+                  details: payload.details || '',
+                  ip: (req.socket?.remoteAddress as string) || '127.0.0.1'
+                });
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ success: true, message: 'Activity log recorded' }));
+              } catch (err: any) {
+                res.statusCode = 400;
+                res.end(JSON.stringify({ success: false, error: err.message }));
+              }
+            });
+            return;
+          }
+        }
+
         // GET /api/admin/apps-script-code & /api/apps-script-code - Apps Script Template Code (Strictly Super Admin)
         if ((req.url?.startsWith('/api/admin/apps-script-code') || req.url?.startsWith('/api/apps-script-code')) && req.method === 'GET') {
           if (!await requireAdmin(req, res)) return;
@@ -1098,6 +1690,522 @@ function sheetsBackendPlugin(): Plugin {
         }
 
         // ==============================================================================
+        // 0.75 MASTER DATABASE SERVICES & SEPARATE DATA STORES (/api/data-store)
+        // Complete Read, Write (Create), Update, Delete & Two-Way Sync for all 15 separate sections!
+        // ==============================================================================
+        if (req.url === '/api/data-store' || req.url?.startsWith('/api/data-store?') || req.url?.startsWith('/api/data-store/')) {
+          if (!await requireAdmin(req, res)) return;
+
+          const STORES_DEF: Record<string, {
+            name: string;
+            tab: string;
+            file: string;
+            idKey: string;
+            defaultColumns: string[];
+          }> = {
+            products: {
+              name: 'Products Catalog',
+              tab: 'Products',
+              file: 'products-store.json',
+              idKey: 'id',
+              defaultColumns: ['id', 'sku', 'name', 'category', 'price', 'stock', 'rating', 'badge', 'lead_time', 'status']
+            },
+            categories: {
+              name: 'Categories & Divisions',
+              tab: 'Categories',
+              file: 'categories-store.json',
+              idKey: 'category_id',
+              defaultColumns: ['category_id', 'name', 'slug', 'description', 'status', 'sort_order']
+            },
+            orders: {
+              name: 'Customer Orders',
+              tab: 'Orders',
+              file: 'orders-store.json',
+              idKey: 'order_id',
+              defaultColumns: ['order_id', 'date', 'customer_name', 'phone', 'address', 'items_summary', 'grand_total', 'status', 'bill_drive_link']
+            },
+            customers: {
+              name: 'Customers Directory',
+              tab: 'Customers',
+              file: 'customers-store.json',
+              idKey: 'customer_id',
+              defaultColumns: ['customer_id', 'name', 'phone', 'email', 'city', 'state', 'orders_count', 'total_spent', 'status']
+            },
+            sales: {
+              name: 'GST Sales Register',
+              tab: 'Sales',
+              file: 'orders-store.json',
+              idKey: 'order_id',
+              defaultColumns: ['order_id', 'date', 'customer_name', 'phone', 'grand_total', 'status']
+            },
+            inventory: {
+              name: 'Godown Inventory & Stock',
+              tab: 'Inventory',
+              file: 'inventory-store.json',
+              idKey: 'item_code',
+              defaultColumns: ['item_code', 'item_name', 'gsm', 'type', 'unit', 'current_stock', 'reorder_level', 'status']
+            },
+            purchases: {
+              name: 'Inward Purchases',
+              tab: 'Purchases',
+              file: 'purchases-store.json',
+              idKey: 'purchase_id',
+              defaultColumns: ['purchase_id', 'date', 'supplier_name', 'bill_no', 'item_description', 'quantity', 'rate', 'total_amount', 'payment_status']
+            },
+            suppliers: {
+              name: 'Suppliers & Paper Mills',
+              tab: 'Suppliers',
+              file: 'suppliers-store.json',
+              idKey: 'supplier_id',
+              defaultColumns: ['supplier_id', 'firm_name', 'contact_person', 'phone', 'city', 'material_type', 'gstin', 'payment_terms', 'status']
+            },
+            agents: {
+              name: 'Sales Agents & Coupons',
+              tab: 'Agents',
+              file: 'agents-store.json',
+              idKey: 'agent_id',
+              defaultColumns: ['agent_id', 'name', 'phone', 'coupon_code', 'commission_percent', 'total_orders', 'total_sales', 'earned_commission', 'balance_commission', 'status']
+            },
+            bill_settings: {
+              name: 'Press & Bill Settings',
+              tab: 'Bill_Settings',
+              file: 'bill-settings.json',
+              idKey: 'key',
+              defaultColumns: ['key', 'label', 'value', 'description']
+            },
+            raw_materials: {
+              name: 'Raw Material Inventory',
+              tab: 'Raw Materials',
+              file: 'raw-materials.json',
+              idKey: 'material_id',
+              defaultColumns: ['material_id', 'name', 'category', 'gsm_thickness', 'size_dimension', 'stock_quantity', 'unit', 'reorder_threshold', 'unit_cost', 'total_valuation', 'supplier_name', 'health', 'status', 'location', 'created_date']
+            },
+            services: {
+              name: 'Our Services',
+              tab: 'Our Services',
+              file: 'services-store.json',
+              idKey: 'service_id',
+              defaultColumns: ['service_id', 'name', 'description', 'unit_type', 'price', 'status', 'created_date']
+            },
+            cms_sections: {
+              name: 'Homepage Sections Builder',
+              tab: 'Homepage Section Builder',
+              file: 'cms-sections.json',
+              idKey: 'id',
+              defaultColumns: ['id', 'order', 'type', 'title', 'headline', 'description', 'cta_text', 'cta_link', 'bg_style', 'active']
+            },
+            cms_banners: {
+              name: 'Banners & Slider Manager',
+              tab: 'Banners & Slider Manager',
+              file: 'cms-banners.json',
+              idKey: 'id',
+              defaultColumns: ['id', 'order', 'title', 'headline', 'subtitle', 'desktop_img', 'btn_text', 'btn_link', 'status', 'active']
+            },
+            cms_media: {
+              name: 'Google Drive Media Library',
+              tab: 'Google Drive Media Library',
+              file: 'cms-media.json',
+              idKey: 'id',
+              defaultColumns: ['id', 'title', 'drive_url', 'direct_url', 'category', 'alt_text', 'created_at']
+            },
+            cms_pages: {
+              name: 'Website Pages & Content',
+              tab: 'Website Pages & Content',
+              file: 'cms-pages.json',
+              idKey: 'id',
+              defaultColumns: ['id', 'slug', 'title', 'meta_title', 'meta_description', 'status', 'created_at']
+            },
+            cms_settings: {
+              name: 'Header, Announcement Bar & SEO',
+              tab: 'Header, Announcement Bar & SEO',
+              file: 'cms-settings.json',
+              idKey: 'key',
+              defaultColumns: ['key', 'category', 'value', 'description']
+            },
+            website_content: {
+              name: 'Website Content & Sections',
+              tab: 'Website Content',
+              file: 'website-content.json',
+              idKey: 'section_key',
+              defaultColumns: ['section_key', 'title', 'summary', 'content_json', 'status', 'updated_at']
+            }
+          };
+
+          const getStoreRows = (secKey: string) => {
+            const def = STORES_DEF[secKey];
+            if (!def) return [];
+            const filePath = path.resolve(process.cwd(), 'data', def.file);
+            if (!fs.existsSync(filePath)) return [];
+            try {
+              const raw = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+              if (secKey === 'website_content' && typeof raw === 'object' && raw !== null && !Array.isArray(raw)) {
+                const rows: any[] = [];
+                if (raw.story) rows.push({ section_key: 'story', title: raw.story.title || 'Our Story & Legacy', summary: raw.story.subtitle || 'Founding & History', content_json: JSON.stringify(raw.story), status: 'ACTIVE', updated_at: raw.updated_at || new Date().toISOString() });
+                if (raw.metrics) rows.push({ section_key: 'metrics', title: 'Key Stats & Experience', summary: `${raw.metrics.years_experience?.value || '18+'} Years, ${raw.metrics.projects_done?.value || '25k+'} Projects, ${raw.metrics.happy_clients?.value || '4200+'} Clients, ${raw.metrics.satisfied_clients?.value || '99%'} Rating`, content_json: JSON.stringify(raw.metrics), status: 'ACTIVE', updated_at: raw.updated_at || new Date().toISOString() });
+                if (Array.isArray(raw.esteemed_clients)) rows.push({ section_key: 'esteemed_clients', title: 'Our Esteemed Clients & Brands', summary: `${raw.esteemed_clients.length} Client Brands`, content_json: JSON.stringify(raw.esteemed_clients), status: 'ACTIVE', updated_at: raw.updated_at || new Date().toISOString() });
+                if (Array.isArray(raw.impactful_work)) rows.push({ section_key: 'impactful_work', title: 'Showcasing Our Most Impactful Work', summary: `${raw.impactful_work.length} Showcase Projects`, content_json: JSON.stringify(raw.impactful_work), status: 'ACTIVE', updated_at: raw.updated_at || new Date().toISOString() });
+                if (Array.isArray(raw.specialized_divisions)) rows.push({ section_key: 'specialized_divisions', title: 'Explore Specialized Divisions', summary: `${raw.specialized_divisions.length} Divisions`, content_json: JSON.stringify(raw.specialized_divisions), status: 'ACTIVE', updated_at: raw.updated_at || new Date().toISOString() });
+                if (raw.pages_seo && typeof raw.pages_seo === 'object') {
+                  Object.keys(raw.pages_seo).forEach(pk => {
+                    const p = raw.pages_seo[pk];
+                    rows.push({ section_key: `seo_${pk}`, title: `${p.name || pk} Page SEO`, summary: p.meta_title || p.url || '', content_json: JSON.stringify(p), status: 'ACTIVE', updated_at: p.updated_at || raw.updated_at || new Date().toISOString() });
+                  });
+                }
+                return rows;
+              }
+              if (Array.isArray(raw)) return raw;
+              if (typeof raw === 'object' && raw !== null) {
+                return Object.keys(raw).map(k => ({
+                  key: k,
+                  label: k,
+                  value: typeof raw[k] === 'object' ? JSON.stringify(raw[k]) : String(raw[k]),
+                  description: 'Press Configuration'
+                }));
+              }
+              return [];
+            } catch (_) {
+              return [];
+            }
+          };
+
+          const getAppsScriptUrl = () => {
+            const configPath = path.resolve(process.cwd(), 'data/sheets-config.json');
+            if (fs.existsSync(configPath)) {
+              try {
+                const cfg = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
+                if (cfg.appsScriptUrl && isValidTrustedAppsScriptUrl(cfg.appsScriptUrl)) {
+                  return cfg.appsScriptUrl;
+                }
+              } catch (_) {}
+            }
+            return '';
+          };
+
+          // GET Handler
+          if (req.method === 'GET') {
+            const urlObj = new URL(req.url, 'http://localhost:3000');
+            const secParam = urlObj.searchParams.get('section') || 'all';
+
+            if (secParam === 'all' || secParam === 'matrix') {
+              const matrix = Object.keys(STORES_DEF).map(k => {
+                const def = STORES_DEF[k];
+                const p = path.resolve(process.cwd(), 'data', def.file);
+                let count = 0;
+                let sizeBytes = 0;
+                let lastModified = '';
+                if (fs.existsSync(p)) {
+                  const stat = fs.statSync(p);
+                  sizeBytes = stat.size;
+                  lastModified = stat.mtime.toISOString();
+                  count = getStoreRows(k).length;
+                }
+                return {
+                  id: k,
+                  name: def.name,
+                  tab: def.tab,
+                  file: def.file,
+                  idKey: def.idKey,
+                  count,
+                  sizeBytes,
+                  lastModified,
+                  status: 'Active'
+                };
+              });
+
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({
+                status: 'success',
+                mode: 'matrix',
+                total_stores: matrix.length,
+                total_records: matrix.reduce((acc, cur) => acc + cur.count, 0),
+                stores: matrix
+              }));
+              return;
+            }
+
+            const def = STORES_DEF[secParam];
+            if (!def) {
+              res.statusCode = 404;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ status: 'error', message: `Data Store '${secParam}' not found.` }));
+              return;
+            }
+
+            const rows = getStoreRows(secParam);
+            const columns = rows.length > 0
+              ? Array.from(new Set(rows.flatMap(r => Object.keys(r))))
+              : def.defaultColumns;
+
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({
+              status: 'success',
+              section: secParam,
+              name: def.name,
+              tab: def.tab,
+              file: `data/${def.file}`,
+              idKey: def.idKey,
+              count: rows.length,
+              columns,
+              data: rows
+            }));
+            return;
+          }
+
+          // POST Handler (Create, Update, Delete, Sync, Ping)
+          if (req.method === 'POST') {
+            let body = '';
+            req.on('data', chunk => { body += chunk; });
+            req.on('end', async () => {
+              try {
+                const payload = JSON.parse(body || '{}');
+                const action = payload.action || 'create';
+                const secParam = payload.section || 'products';
+                const def = STORES_DEF[secParam];
+
+                // 1. PING GOOGLE APPS SCRIPT
+                if (action === 'ping') {
+                  const scriptUrl = getAppsScriptUrl();
+                  if (!scriptUrl) {
+                    res.setHeader('Content-Type', 'application/json');
+                    res.end(JSON.stringify({ success: false, connected: false, message: 'Apps Script URL not configured in settings.' }));
+                    return;
+                  }
+                  const startMs = Date.now();
+                  try {
+                    const authParams = signAppsScriptAdminRequest('ping');
+                    const pingRes = await fetch(`${scriptUrl}?action=get_cms_data&timestamp=${authParams.timestamp}&nonce=${authParams.nonce}&signature=${authParams.signature}`, {
+                      signal: AbortSignal.timeout(6000)
+                    });
+                    const durationMs = Date.now() - startMs;
+                    res.setHeader('Content-Type', 'application/json');
+                    res.end(JSON.stringify({
+                      success: pingRes.ok,
+                      connected: pingRes.ok,
+                      durationMs,
+                      status: pingRes.status,
+                      url: scriptUrl,
+                      message: pingRes.ok ? `Google Sheets Engine Online (${durationMs}ms)` : `HTTP ${pingRes.status}`
+                    }));
+                  } catch (pErr: any) {
+                    res.setHeader('Content-Type', 'application/json');
+                    res.end(JSON.stringify({ success: false, connected: false, message: pErr.message }));
+                  }
+                  return;
+                }
+
+                if (!def) {
+                  res.statusCode = 400;
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify({ status: 'error', message: `Unknown section '${secParam}'` }));
+                  return;
+                }
+
+                const filePath = path.resolve(process.cwd(), 'data', def.file);
+                const scriptUrl = getAppsScriptUrl();
+
+                // 2. CREATE NEW RECORD
+                if (action === 'create' || action === 'add') {
+                  const record = payload.record || payload.data || {};
+                  const idVal = String(record[def.idKey] || payload.id || (`${secParam.slice(0, 3).toUpperCase()}-${Date.now().toString().slice(-5)}`)).trim();
+                  record[def.idKey] = idVal;
+                  if (!record.created_at) record.created_at = new Date().toISOString();
+                  if (!record.updated_at) record.updated_at = new Date().toISOString();
+
+                  await withFileLock(filePath, () => {
+                    const rows = getStoreRows(secParam);
+                    const existIdx = rows.findIndex(r => String(r[def.idKey] || r.id).trim().toUpperCase() === idVal.toUpperCase());
+                    if (existIdx !== -1) {
+                      rows[existIdx] = { ...rows[existIdx], ...record };
+                    } else {
+                      rows.push(record);
+                    }
+                    atomicWriteFileSync(filePath, rows);
+                  });
+
+                  // Forward to Google Apps Script
+                  if (scriptUrl) {
+                    try {
+                      const authParams = signAppsScriptAdminRequest('save_record');
+                      fetch(scriptUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain' },
+                        body: JSON.stringify({
+                          action: 'save_record',
+                          section: def.tab,
+                          id_key: def.idKey,
+                          id: idVal,
+                          record,
+                          ...authParams
+                        })
+                      }).catch(() => {});
+                    } catch (_) {}
+                  }
+
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify({ success: true, action: 'create', id: idVal, record }));
+                  return;
+                }
+
+                // 3. UPDATE EXISTING RECORD
+                if (action === 'update' || action === 'edit') {
+                  const record = payload.record || payload.data || {};
+                  const idVal = String(payload.id || record[def.idKey] || record.id || '').trim();
+                  if (!idVal) {
+                    res.statusCode = 400;
+                    res.setHeader('Content-Type', 'application/json');
+                    res.end(JSON.stringify({ error: `Missing primary key '${def.idKey}' for update` }));
+                    return;
+                  }
+                  record[def.idKey] = idVal;
+                  record.updated_at = new Date().toISOString();
+
+                  let updatedRecord: any = null;
+                  await withFileLock(filePath, () => {
+                    const rows = getStoreRows(secParam);
+                    const idx = rows.findIndex(r => String(r[def.idKey] || r.id).trim().toUpperCase() === idVal.toUpperCase());
+                    if (idx !== -1) {
+                      rows[idx] = { ...rows[idx], ...record };
+                      updatedRecord = rows[idx];
+                    } else {
+                      rows.push(record);
+                      updatedRecord = record;
+                    }
+                    atomicWriteFileSync(filePath, rows);
+                  });
+
+                  // Forward to Google Apps Script
+                  if (scriptUrl) {
+                    try {
+                      const authParams = signAppsScriptAdminRequest('save_record');
+                      fetch(scriptUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain' },
+                        body: JSON.stringify({
+                          action: 'save_record',
+                          section: def.tab,
+                          id_key: def.idKey,
+                          id: idVal,
+                          record: updatedRecord,
+                          ...authParams
+                        })
+                      }).catch(() => {});
+                    } catch (_) {}
+                  }
+
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify({ success: true, action: 'update', id: idVal, record: updatedRecord }));
+                  return;
+                }
+
+                // 4. DELETE RECORD
+                if (action === 'delete' || action === 'remove') {
+                  const idVal = String(payload.id || (payload.record && payload.record[def.idKey]) || '').trim();
+                  if (!idVal) {
+                    res.statusCode = 400;
+                    res.setHeader('Content-Type', 'application/json');
+                    res.end(JSON.stringify({ error: `Missing primary key '${def.idKey}' for delete` }));
+                    return;
+                  }
+
+                  await withFileLock(filePath, () => {
+                    let rows = getStoreRows(secParam);
+                    rows = rows.filter(r => String(r[def.idKey] || r.id).trim().toUpperCase() !== idVal.toUpperCase());
+                    atomicWriteFileSync(filePath, rows);
+                  });
+
+                  // Forward to Google Apps Script
+                  if (scriptUrl) {
+                    try {
+                      const authParams = signAppsScriptAdminRequest('delete_record');
+                      fetch(scriptUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain' },
+                        body: JSON.stringify({
+                          action: 'delete_record',
+                          section: def.tab,
+                          id_key: def.idKey,
+                          id: idVal,
+                          ...authParams
+                        })
+                      }).catch(() => {});
+                    } catch (_) {}
+                  }
+
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify({ success: true, action: 'delete', id: idVal }));
+                  return;
+                }
+
+                // 5. PUSH ALL SECTION RECORDS TO GOOGLE SHEET
+                if (action === 'sync_to_sheet' || action === 'push_to_sheet') {
+                  const rows = getStoreRows(secParam);
+                  if (scriptUrl) {
+                    const authParams = signAppsScriptAdminRequest('sync_section_data');
+                    const pushRes = await fetch(scriptUrl, {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'text/plain' },
+                      body: JSON.stringify({
+                        action: 'sync_section_data',
+                        section: def.tab,
+                        records: rows,
+                        ...authParams
+                      })
+                    });
+                    const pushJson = await pushRes.json().catch(() => ({ status: 'unknown' }));
+                    res.setHeader('Content-Type', 'application/json');
+                    res.end(JSON.stringify({ success: true, action: 'sync_to_sheet', count: rows.length, response: pushJson }));
+                    return;
+                  }
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify({ success: true, action: 'sync_to_sheet', count: rows.length, note: 'Saved locally; no remote Apps Script configured' }));
+                  return;
+                }
+
+                // 6. PULL FRESH DATA FROM GOOGLE SHEET INTO LOCAL STORE
+                if (action === 'pull_from_sheet') {
+                  if (!scriptUrl) {
+                    res.setHeader('Content-Type', 'application/json');
+                    res.end(JSON.stringify({ success: false, message: 'Google Apps Script URL is not configured in settings.' }));
+                    return;
+                  }
+                  const authParams = signAppsScriptAdminRequest('get_section_data');
+                  const pullUrl = `${scriptUrl}?action=get_section_data&section=${encodeURIComponent(def.tab)}&timestamp=${authParams.timestamp}&nonce=${authParams.nonce}&signature=${authParams.signature}`;
+                  const pullRes = await fetch(pullUrl, { signal: AbortSignal.timeout(10000) });
+                  if (pullRes.ok) {
+                    const pullJson: any = await pullRes.json();
+                    let remoteRows: any[] = [];
+                    if (Array.isArray(pullJson.data)) remoteRows = pullJson.data;
+                    else if (Array.isArray(pullJson)) remoteRows = pullJson;
+
+                    if (remoteRows.length > 0) {
+                      await withFileLock(filePath, () => {
+                        atomicWriteFileSync(filePath, remoteRows);
+                      });
+                    }
+                    res.setHeader('Content-Type', 'application/json');
+                    res.end(JSON.stringify({ success: true, action: 'pull_from_sheet', count: remoteRows.length, data: remoteRows }));
+                    return;
+                  }
+                  res.statusCode = 502;
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify({ success: false, message: `Google Sheets responded with HTTP ${pullRes.status}` }));
+                  return;
+                }
+
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ error: `Unsupported action '${action}'` }));
+              } catch (err: any) {
+                res.statusCode = 500;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ success: false, error: err.message }));
+              }
+            });
+            return;
+          }
+        }
+
+        // ==============================================================================
         // 0.8 WEBSITE CONTENT MANAGEMENT SYSTEM (CMS) ENDPOINTS
         // ==============================================================================
         // GET /api/cms/content - Public/Cached storefront content payload (Banners, Sections, Settings)
@@ -1131,7 +2239,9 @@ function sheetsBackendPlugin(): Plugin {
               .sort((a: any, b: any) => (a.order || 0) - (b.order || 0));
 
             res.setHeader('Content-Type', 'application/json');
-            res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
+            res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
+            res.setHeader('Pragma', 'no-cache');
+            res.setHeader('Expires', '0');
             res.end(JSON.stringify({
               success: true,
               banners: activeBanners,
@@ -1215,6 +2325,7 @@ function sheetsBackendPlugin(): Plugin {
                       order: Number(payload.order || banners.length + 1),
                       status: payload.status || 'published',
                       active: payload.status === 'published',
+                      pages: Array.isArray(payload.pages) && payload.pages.length > 0 ? payload.pages : (payload.page ? [payload.page] : ['all']),
                       start_date: payload.start_date || '',
                       end_date: payload.end_date || '',
                       updated_at: new Date().toISOString()
@@ -1228,6 +2339,7 @@ function sheetsBackendPlugin(): Plugin {
                     }
                   }
                   atomicWriteFileSync(bannersPath, banners);
+                  pushCmsToAppsScript(payload.action === 'delete' ? 'delete_cms_banner' : 'save_cms_banner', payload);
                 });
 
                 res.setHeader('Content-Type', 'application/json');
@@ -1260,12 +2372,60 @@ function sheetsBackendPlugin(): Plugin {
           }
 
           if (req.method === 'POST') {
-            if (!await requireAdmin(req, res)) return;
+            if (!await requireAnyStaffOrAdmin(req, res)) return;
             let body = '';
             req.on('data', chunk => { body += chunk; });
             req.on('end', async () => {
               try {
-                const payload = JSON.parse(body || '{}');
+                let payload: any;
+                try {
+                  payload = JSON.parse(body || '{}');
+                } catch (parseErr: any) {
+                  res.statusCode = 400;
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify({ success: false, error: 'Malformed JSON payload: ' + parseErr.message }));
+                  return;
+                }
+
+                if (typeof payload !== 'object' || payload === null) {
+                  res.statusCode = 400;
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify({ success: false, error: 'Payload must be a valid JSON object.' }));
+                  return;
+                }
+
+                const isReorder =
+                  payload.action === 'reorder' ||
+                  payload.action === 'reorder_cms_sections' ||
+                  payload.action === 'sync_all_cms_data' ||
+                  Array.isArray(payload.items) ||
+                  Array.isArray(payload.sections);
+
+                // Server-side validation for adding or editing homepage sections
+                if (!isReorder && payload.action !== 'delete' && payload.action !== 'toggle' && payload.action !== 'update_cms_section_visibility') {
+                  const rawTitle = typeof payload.title === 'string' ? payload.title.trim() : (typeof payload.heading === 'string' ? payload.heading.trim() : '');
+                  const rawType = typeof payload.type === 'string' ? payload.type.trim() : '';
+                  const rawOrder = payload.sort_order !== undefined ? payload.sort_order : payload.order;
+                  const parsedOrder = Number(rawOrder);
+
+                  const missingFields: string[] = [];
+                  if (!rawTitle) missingFields.push('title');
+                  if (!rawType) missingFields.push('type');
+                  if (rawOrder === undefined || rawOrder === null || isNaN(parsedOrder) || parsedOrder <= 0) {
+                    missingFields.push('order (positive integer)');
+                  }
+
+                  if (missingFields.length > 0) {
+                    res.statusCode = 400;
+                    res.setHeader('Content-Type', 'application/json');
+                    res.end(JSON.stringify({
+                      success: false,
+                      error: `Validation failed: Required fields missing or invalid: ${missingFields.join(', ')}.`
+                    }));
+                    return;
+                  }
+                }
+
                 await withFileLock(sectionsPath, () => {
                   let sections: any[] = [];
                   if (fs.existsSync(sectionsPath)) {
@@ -1273,29 +2433,82 @@ function sheetsBackendPlugin(): Plugin {
                   }
 
                   if (payload.action === 'delete') {
+                    if (!payload.id) {
+                      throw new Error('Section id is required for deletion');
+                    }
                     sections = sections.filter(s => s.id !== payload.id);
-                  } else if (payload.action === 'toggle') {
+                    // Also delete from website-content.json pages.home.sections if present
+                    try {
+                      const webContentPath = path.resolve(process.cwd(), 'data/website-content.json');
+                      if (fs.existsSync(webContentPath)) {
+                        const webContent = JSON.parse(fs.readFileSync(webContentPath, 'utf-8'));
+                        if (webContent.pages?.home?.sections) {
+                          webContent.pages.home.sections = webContent.pages.home.sections.filter((s: any) => s.id !== payload.id);
+                          webContent.pages.home.sections.forEach((s: any, idx: number) => {
+                            s.order = idx + 1;
+                            s.sort_order = idx + 1;
+                          });
+                          atomicWriteFileSync(webContentPath, webContent);
+                        }
+                      }
+                    } catch (_) {}
+                  } else if (payload.action === 'toggle' || payload.action === 'update_cms_section_visibility') {
                     const s = sections.find(x => x.id === payload.id);
                     if (s) {
-                      s.active = s.active === false;
+                      s.active = typeof payload.active === 'boolean' ? payload.active : (s.active === false);
                       s.updated_at = new Date().toISOString();
                     }
-                  } else if (payload.action === 'reorder') {
-                    if (Array.isArray(payload.items)) {
-                      sections = payload.items;
+                  } else if (isReorder) {
+                    const reorderedList = Array.isArray(payload.items) ? payload.items : (Array.isArray(payload.sections) ? payload.sections : []);
+                    if (!Array.isArray(reorderedList) || reorderedList.length === 0) {
+                      throw new Error('Reorder items array cannot be empty');
                     }
+                    sections = reorderedList.map((item: any, idx: number) => ({
+                      ...item,
+                      id: item.id || `sec-${idx + 1}`,
+                      title: String(item.title || item.heading || `Section ${idx + 1}`).trim(),
+                      type: String(item.type || 'promo_strip').trim(),
+                      order: idx + 1,
+                      sort_order: idx + 1,
+                      updated_at: new Date().toISOString()
+                    }));
+
+                    // Synchronize sort_order into website-content.json pages.home.sections
+                    try {
+                      const webContentPath = path.resolve(process.cwd(), 'data/website-content.json');
+                      if (fs.existsSync(webContentPath)) {
+                        const webContent = JSON.parse(fs.readFileSync(webContentPath, 'utf-8'));
+                        if (Array.isArray(webContent.pages?.home?.sections)) {
+                          sections.forEach((cmsSec: any) => {
+                            const match = webContent.pages.home.sections.find((ws: any) => ws.id === cmsSec.id);
+                            if (match) {
+                              match.order = cmsSec.order;
+                              match.sort_order = cmsSec.sort_order;
+                            }
+                          });
+                          webContent.pages.home.sections.sort((a: any, b: any) => (Number(a.sort_order ?? a.order) || 0) - (Number(b.sort_order ?? b.order) || 0));
+                          atomicWriteFileSync(webContentPath, webContent);
+                        }
+                      }
+                    } catch (_) {}
                   } else {
+                    const rawTitle = typeof payload.title === 'string' ? payload.title.trim() : (typeof payload.heading === 'string' ? payload.heading.trim() : '');
+                    const rawType = typeof payload.type === 'string' ? payload.type.trim() : 'promo_strip';
+                    const rawOrder = payload.sort_order !== undefined ? payload.sort_order : payload.order;
+                    const parsedOrder = Number(rawOrder) || (sections.length + 1);
+
                     const newSection = {
                       id: payload.id || `sec-${Date.now()}`,
-                      type: payload.type || 'promo_strip',
-                      title: String(payload.title || 'Homepage Section').trim(),
+                      type: rawType,
+                      title: rawTitle,
                       subtitle: String(payload.subtitle || '').trim(),
-                      headline: String(payload.headline || '').trim(),
+                      headline: String(payload.headline || rawTitle).trim(),
                       description: String(payload.description || '').trim(),
                       bg_style: payload.bg_style || 'neutral',
                       cta_text: String(payload.cta_text || 'Learn More').trim(),
                       cta_link: String(payload.cta_link || '/pages/quotation.html').trim(),
-                      order: Number(payload.order || sections.length + 1),
+                      order: parsedOrder,
+                      sort_order: parsedOrder,
                       active: payload.active !== false,
                       updated_at: new Date().toISOString()
                     };
@@ -1307,7 +2520,22 @@ function sheetsBackendPlugin(): Plugin {
                       sections.push(newSection);
                     }
                   }
+
                   atomicWriteFileSync(sectionsPath, sections);
+
+                  // Ensure public/data and dist/data are explicitly mirrored
+                  try {
+                    const pubSectionsPath = path.resolve(process.cwd(), 'public/data/cms-sections.json');
+                    atomicWriteFileSync(pubSectionsPath, sections);
+                  } catch (_) {}
+
+                  if (isReorder) {
+                    pushCmsToAppsScript('sync_all_cms_data', { sections });
+                  } else if (payload.action === 'delete') {
+                    pushCmsToAppsScript('delete_cms_section', payload);
+                  } else {
+                    pushCmsToAppsScript('save_cms_section', payload);
+                  }
                 });
 
                 res.setHeader('Content-Type', 'application/json');
@@ -1379,6 +2607,7 @@ function sheetsBackendPlugin(): Plugin {
                     }
                   }
                   atomicWriteFileSync(mediaPath, mediaList);
+                  pushCmsToAppsScript(payload.action === 'delete' ? 'delete_cms_media' : 'save_cms_media', payload);
                 });
 
                 res.setHeader('Content-Type', 'application/json');
@@ -1416,7 +2645,7 @@ function sheetsBackendPlugin(): Plugin {
             req.on('data', chunk => { body += chunk; });
             req.on('end', async () => {
               try {
-                const payload = JSON.parse(body || '{}');
+                let payload = JSON.parse(body || '{}');
                 await withFileLock(pagesPath, () => {
                   let pagesList: any[] = [];
                   if (fs.existsSync(pagesPath)) {
@@ -1431,6 +2660,21 @@ function sheetsBackendPlugin(): Plugin {
                       p.status = p.status === 'published' ? 'draft' : 'published';
                       p.updated_at = new Date().toISOString().split('T')[0];
                     }
+                  } else if (payload.action === 'update_seo') {
+                    const idx = pagesList.findIndex(p => p.id === payload.id);
+                    if (idx !== -1) {
+                      pagesList[idx] = {
+                        ...pagesList[idx],
+                        meta_title: String(payload.meta_title !== undefined ? payload.meta_title : pagesList[idx].meta_title || '').trim(),
+                        meta_description: String(payload.meta_description !== undefined ? payload.meta_description : pagesList[idx].meta_description || '').trim(),
+                        keywords: payload.keywords !== undefined ? String(payload.keywords).trim() : (pagesList[idx].keywords || ''),
+                        og_image: payload.og_image !== undefined ? String(payload.og_image).trim() : (pagesList[idx].og_image || ''),
+                        robots_index: payload.robots_index !== undefined ? payload.robots_index : (pagesList[idx].robots_index !== false),
+                        canonical_url: payload.canonical_url !== undefined ? String(payload.canonical_url).trim() : (pagesList[idx].canonical_url || ''),
+                        updated_at: new Date().toISOString().split('T')[0]
+                      };
+                      payload = { ...payload, page: pagesList[idx] };
+                    }
                   } else {
                     const cleanSlug = String(payload.slug || '')
                       .toLowerCase()
@@ -1443,6 +2687,10 @@ function sheetsBackendPlugin(): Plugin {
                       slug: cleanSlug || `page-${Date.now()}`,
                       meta_title: String(payload.meta_title || payload.title || '').trim(),
                       meta_description: String(payload.meta_description || '').trim(),
+                      keywords: String(payload.keywords || '').trim(),
+                      og_image: String(payload.og_image || '').trim(),
+                      robots_index: payload.robots_index !== false,
+                      canonical_url: String(payload.canonical_url || '').trim(),
                       status: payload.status || 'published',
                       content: String(payload.content || '').trim(),
                       updated_at: new Date().toISOString().split('T')[0]
@@ -1456,6 +2704,7 @@ function sheetsBackendPlugin(): Plugin {
                     }
                   }
                   atomicWriteFileSync(pagesPath, pagesList);
+                  pushCmsToAppsScript(payload.action === 'delete' ? 'delete_cms_page' : 'save_cms_page', payload);
                 });
 
                 res.setHeader('Content-Type', 'application/json');
@@ -1501,6 +2750,7 @@ function sheetsBackendPlugin(): Plugin {
                   }
                   const merged = { ...settings, ...payload, updated_at: new Date().toISOString() };
                   atomicWriteFileSync(settingsPath, merged);
+                  pushCmsToAppsScript('save_cms_settings', payload);
                 });
 
                 res.setHeader('Content-Type', 'application/json');
@@ -1512,6 +2762,94 @@ function sheetsBackendPlugin(): Plugin {
             });
             return;
           }
+        }
+
+        // POST /api/cms/sync-to-sheet - Bulk push local CMS to Google Sheets
+        if (req.url === '/api/cms/sync-to-sheet') {
+          if (!await requireAdmin(req, res)) return;
+          try {
+            const root = process.cwd();
+            const safeReadJson = (f: string, fallback: any) => {
+              const p = path.resolve(root, 'data', f);
+              if (fs.existsSync(p)) {
+                try { return JSON.parse(fs.readFileSync(p, 'utf-8')); } catch (_) {}
+              }
+              return fallback;
+            };
+
+            const banners = safeReadJson('cms-banners.json', []);
+            const sections = safeReadJson('cms-sections.json', []);
+            const media = safeReadJson('cms-media.json', []);
+            const pages = safeReadJson('cms-pages.json', []);
+            const settings = safeReadJson('cms-settings.json', {});
+
+            const appsScriptUrl = getAppsScriptUrl();
+            if (appsScriptUrl && isValidTrustedAppsScriptUrl(appsScriptUrl)) {
+              const authParams = signAppsScriptAdminRequest('sync_all_cms_data');
+              await fetch(appsScriptUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain' },
+                body: JSON.stringify({
+                  action: 'sync_all_cms_data',
+                  banners,
+                  sections,
+                  media,
+                  pages,
+                  settings,
+                  ...authParams
+                })
+              });
+            }
+
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ success: true, message: 'All CMS content synchronized to Google Sheets!' }));
+          } catch (syncErr: any) {
+            res.statusCode = 500;
+            res.end(JSON.stringify({ success: false, error: syncErr.message }));
+          }
+          return;
+        }
+
+        // POST /api/cms/import-from-sheet - Fetch live CMS content from Google Sheets and hydrate local store
+        if (req.url === '/api/cms/import-from-sheet') {
+          if (!await requireAdmin(req, res)) return;
+          try {
+            const appsScriptUrl = getAppsScriptUrl();
+            if (!appsScriptUrl || !isValidTrustedAppsScriptUrl(appsScriptUrl)) {
+              throw new Error('Google Apps Script URL is not configured');
+            }
+
+            const fetchRes = await fetch(`${appsScriptUrl}?action=get_cms_data`);
+            if (!fetchRes.ok) throw new Error('Failed to fetch from Google Apps Script');
+            const result: any = await fetchRes.json();
+            const d = result.data || {};
+
+            const root = process.cwd();
+            if (Array.isArray(d.banners) && d.banners.length > 0) {
+              atomicWriteFileSync(path.resolve(root, 'data/cms-banners.json'), d.banners);
+            }
+            if (Array.isArray(d.sections) && d.sections.length > 0) {
+              atomicWriteFileSync(path.resolve(root, 'data/cms-sections.json'), d.sections);
+            }
+            if (Array.isArray(d.media) && d.media.length > 0) {
+              atomicWriteFileSync(path.resolve(root, 'data/cms-media.json'), d.media);
+            }
+            if (Array.isArray(d.pages) && d.pages.length > 0) {
+              atomicWriteFileSync(path.resolve(root, 'data/cms-pages.json'), d.pages);
+            }
+            if (d.settings && Object.keys(d.settings).length > 0) {
+              atomicWriteFileSync(path.resolve(root, 'data/cms-settings.json'), d.settings);
+            }
+
+            syncCmsPublicContent();
+
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ success: true, message: 'Imported CMS data from Google Sheets', data: d }));
+          } catch (importErr: any) {
+            res.statusCode = 500;
+            res.end(JSON.stringify({ success: false, error: importErr.message }));
+          }
+          return;
         }
 
         // ==============================================================================
@@ -2058,8 +3396,36 @@ function sheetsBackendPlugin(): Plugin {
                   }
 
                   atomicWriteFileSync(staffPath, list);
+
+                  // Record activity log for Super Admin monitoring
+                  recordActivityLog({
+                    staff_id: 'super-admin-001',
+                    staff_name: 'Super Admin',
+                    role: 'Super Admin',
+                    action_type: action === 'create' ? 'CREATE_STAFF' : 'UPDATE_PERMISSIONS',
+                    resource: 'Staff Permissions',
+                    details: `Saved permissions and credentials for staff member ${newRecord.name} (${newRecord.auth_user_id}) - Role: ${newRecord.role}, Dept: ${newRecord.department}`,
+                    ip: (req.socket?.remoteAddress as string) || '127.0.0.1'
+                  });
+
+                  // Forward staff updates to Google Sheet tab 'Our Staffs' / admin profiles
+                  try {
+                    const cfgPath = path.resolve(process.cwd(), 'data/sheets-config.json');
+                    if (fs.existsSync(cfgPath)) {
+                      const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf-8'));
+                      if (cfg.appsScriptUrl && isValidTrustedAppsScriptUrl(cfg.appsScriptUrl)) {
+                        const authParams = signAppsScriptAdminRequest('sync_admin_profiles');
+                        fetch(cfg.appsScriptUrl, {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'text/plain' },
+                          body: JSON.stringify({ action: 'sync_admin_profiles', profiles: list, staff: newRecord, ...authParams })
+                        }).catch(() => {});
+                      }
+                    }
+                  } catch (_) {}
+
                   res.setHeader('Content-Type', 'application/json');
-                  res.end(JSON.stringify({ success: true, message: 'Staff roster updated', data: list }));
+                  res.end(JSON.stringify({ success: true, message: 'Staff roster updated and synced to database & Google Sheet', data: list }));
                   return;
                 }
 
@@ -2452,8 +3818,10 @@ function sheetsBackendPlugin(): Plugin {
                 return;
               }
 
-              const cleanStatus = String(status).trim().toUpperCase();
-              const allowedStatuses = ['NEW', 'PRODUCTION', 'DISPATCHED', 'DELIVERED', 'CANCELLED'];
+              let cleanStatus = String(status).trim().toUpperCase();
+              if (cleanStatus === 'ORDER CANCELLED') cleanStatus = 'CANCELLED';
+              if (cleanStatus === 'SHIPPED') cleanStatus = 'SHIPPED';
+              const allowedStatuses = ['NEW', 'CONFIRMED', 'PRODUCTION', 'READY', 'SHIPPED', 'DISPATCHED', 'DELIVERED', 'CANCELLED'];
               if (!allowedStatuses.includes(cleanStatus)) {
                 res.statusCode = 400;
                 res.setHeader('Content-Type', 'application/json');
@@ -3346,8 +4714,9 @@ function sheetsBackendPlugin(): Plugin {
 
         // ==============================================================================
         // 12.0 GET /api/products & POST /api/products (Products Master Catalog Store)
+        // Supported with real-time bidirectional Google Sheets & Apps Script sync!
         // ==============================================================================
-        if (req.url === '/api/products' || req.url?.startsWith('/api/products?')) {
+        if (req.url === '/api/products' || req.url?.startsWith('/api/products?') || req.url === '/api/products/batch-import' || req.url?.startsWith('/api/products/batch-import?')) {
           const prodStorePath = path.resolve(process.cwd(), 'data/products-store.json');
           let productsList: any[] = [];
           if (fs.existsSync(prodStorePath)) {
@@ -3359,6 +4728,7 @@ function sheetsBackendPlugin(): Plugin {
 
           if (req.method === 'GET') {
             res.setHeader('Content-Type', 'application/json');
+            res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
             res.end(JSON.stringify({ status: 'success', count: productsList.length, data: productsList }));
             return;
           }
@@ -3370,29 +4740,237 @@ function sheetsBackendPlugin(): Plugin {
             req.on('end', async () => {
               try {
                 const parsed = JSON.parse(body || '{}');
+                let batchInserted = 0;
+                let batchUpdated = 0;
+                let isBatch = Array.isArray(parsed) || parsed.action === 'batch_import' || Array.isArray(parsed.products);
+                let itemsToSync: any[] = [];
+
                 await withFileLock(prodStorePath, () => {
                   let curProds: any[] = [];
                   if (fs.existsSync(prodStorePath)) {
                     try { curProds = JSON.parse(fs.readFileSync(prodStorePath, 'utf-8')); } catch (_) {}
                     if (!Array.isArray(curProds)) curProds = [];
                   }
-                  if (Array.isArray(parsed)) {
-                    curProds = parsed;
-                  } else if (parsed.product_id) {
-                    const existingIdx = curProds.findIndex(p => p.product_id === parsed.product_id);
-                    if (existingIdx !== -1) curProds[existingIdx] = { ...curProds[existingIdx], ...parsed };
-                    else curProds.push(parsed);
+
+                  if (parsed.action === 'delete' && parsed.product_id) {
+                    curProds = curProds.filter(p => p.product_id !== parsed.product_id && p.id !== parsed.product_id);
+                  } else if (isBatch) {
+                    const batchItems: any[] = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.products) ? parsed.products : (Array.isArray(parsed.data) ? parsed.data : []));
+                    itemsToSync = batchItems;
+                    batchItems.forEach((item: any, i: number) => {
+                      const pId = String(item.product_id || item.id || '').trim();
+                      const pSku = String(item.sku || '').trim();
+                      const existingIdx = curProds.findIndex(p =>
+                        (pId && (String(p.product_id || p.id).toUpperCase() === pId.toUpperCase())) ||
+                        (pSku && (String(p.sku || '').toUpperCase() === pSku.toUpperCase()))
+                      );
+
+                      const normalizedProd = {
+                        id: pId || (existingIdx !== -1 ? (curProds[existingIdx].id || curProds[existingIdx].product_id) : `P${String(curProds.length + i + 1).padStart(5, '0')}`),
+                        product_id: pId || (existingIdx !== -1 ? (curProds[existingIdx].product_id || curProds[existingIdx].id) : `P${String(curProds.length + i + 1).padStart(5, '0')}`),
+                        sku: pSku || (existingIdx !== -1 ? curProds[existingIdx].sku : `SMCG-PRD-${curProds.length + i + 1}`),
+                        name: String(item.name || 'Imported Packaging Product').trim(),
+                        category: String(item.category || item.category_id || (existingIdx !== -1 ? curProds[existingIdx].category : 'Packaging Boxes')).trim(),
+                        category_id: String(item.category_id || (existingIdx !== -1 ? curProds[existingIdx].category_id : 'CAT001')).trim(),
+                        hsn_code: String(item.hsn_code || (existingIdx !== -1 ? curProds[existingIdx].hsn_code : '4819')).trim(),
+                        description: String(item.description || (existingIdx !== -1 ? curProds[existingIdx].description : '')).trim(),
+                        mrp: Number(item.mrp !== undefined ? item.mrp : (existingIdx !== -1 ? curProds[existingIdx].mrp : 0)),
+                        selling_price: Number(item.selling_price !== undefined ? item.selling_price : (item.price !== undefined ? item.price : (existingIdx !== -1 ? (curProds[existingIdx].selling_price || curProds[existingIdx].price) : 0))),
+                        price: Number(item.selling_price !== undefined ? item.selling_price : (item.price !== undefined ? item.price : (existingIdx !== -1 ? (curProds[existingIdx].selling_price || curProds[existingIdx].price) : 0))),
+                        purchase_price: Number(item.purchase_price !== undefined ? item.purchase_price : (existingIdx !== -1 ? curProds[existingIdx].purchase_price : 0)),
+                        gst_percent: Number(item.gst_percent !== undefined ? item.gst_percent : (existingIdx !== -1 ? curProds[existingIdx].gst_percent : 18)),
+                        unit: String(item.unit || (existingIdx !== -1 ? curProds[existingIdx].unit : 'PCS')).toUpperCase(),
+                        stock: Number(item.stock !== undefined ? item.stock : (existingIdx !== -1 ? curProds[existingIdx].stock : 100)),
+                        min_stock: Number(item.min_stock !== undefined ? item.min_stock : (existingIdx !== -1 ? curProds[existingIdx].min_stock : 10)),
+                        image: String(item.image || item.image_url || (existingIdx !== -1 ? (curProds[existingIdx].image || curProds[existingIdx].image_url) : '/assets/images/products/custom-boxes.webp')).trim(),
+                        status: String(item.status || (existingIdx !== -1 ? curProds[existingIdx].status : 'ACTIVE')).toUpperCase(),
+                        updated_at: new Date().toISOString()
+                      };
+
+                      if (existingIdx !== -1) {
+                        curProds[existingIdx] = { ...curProds[existingIdx], ...normalizedProd };
+                        batchUpdated++;
+                      } else {
+                        curProds.push(normalizedProd);
+                        batchInserted++;
+                      }
+                    });
+                  } else if (parsed.product_id || parsed.id) {
+                    const pId = parsed.product_id || parsed.id;
+                    const existingIdx = curProds.findIndex(p => p.product_id === pId || p.id === pId);
+                    if (existingIdx !== -1) {
+                      curProds[existingIdx] = { ...curProds[existingIdx], ...parsed, updated_at: new Date().toISOString() };
+                    } else {
+                      curProds.push({ ...parsed, updated_at: new Date().toISOString() });
+                    }
                   }
                   atomicWriteFileSync(prodStorePath, curProds);
                   productsList = curProds;
                 });
+
+                // Server-side forward to Google Apps Script for live Google Sheet sync
+                try {
+                  const asUrl = getAppsScriptUrl();
+                  if (asUrl && isValidTrustedAppsScriptUrl(asUrl)) {
+                    if (isBatch && itemsToSync.length > 0) {
+                      const authParams = signAppsScriptAdminRequest('batch_save_products');
+                      fetch(asUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain' },
+                        body: JSON.stringify({
+                          action: 'batch_save_products',
+                          products: itemsToSync,
+                          ...authParams
+                        })
+                      }).catch(e => console.warn('[ServerSheetsSync] Background batch product sync notice:', e.message));
+                    } else {
+                      const authParams = signAppsScriptAdminRequest(parsed.action === 'delete' ? 'delete_product' : 'save_product');
+                      fetch(asUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain' },
+                        body: JSON.stringify({
+                          action: parsed.action === 'delete' ? 'delete_product' : 'save_product',
+                          product: parsed,
+                          product_id: parsed.product_id || parsed.id || parsed.sku,
+                          ...authParams
+                        })
+                      }).catch(e => console.warn('[ServerSheetsSync] Background sync notice:', e.message));
+                    }
+                  }
+                } catch (_) {}
+
                 res.setHeader('Content-Type', 'application/json');
-                res.end(JSON.stringify({ status: 'success', count: productsList.length, data: productsList }));
+                res.end(JSON.stringify({
+                  status: 'success',
+                  message: isBatch ? `Batch import successful: ${batchInserted} added, ${batchUpdated} updated in catalog & Google Sheet` : 'Product saved successfully',
+                  isBatch,
+                  inserted: batchInserted,
+                  updated: batchUpdated,
+                  count: productsList.length,
+                  data: productsList
+                }));
               } catch (e: any) {
                 res.statusCode = 400;
                 res.end(JSON.stringify({ error: e.message }));
               }
             });
+            return;
+          }
+
+          if (req.method === 'DELETE') {
+            if (!await requireAdmin(req, res)) return;
+            const parsedUrl = new URL(req.url || '', 'http://localhost');
+            let targetId = parsedUrl.searchParams.get('id') || parsedUrl.searchParams.get('product_id');
+
+            let body = '';
+            req.on('data', chunk => { body += chunk; });
+            req.on('end', async () => {
+              try {
+                if (!targetId && body) {
+                  try {
+                    const parsed = JSON.parse(body);
+                    targetId = parsed.product_id || parsed.id || parsed.sku;
+                  } catch (_) {}
+                }
+
+                await withFileLock(prodStorePath, () => {
+                  let curProds: any[] = [];
+                  if (fs.existsSync(prodStorePath)) {
+                    try { curProds = JSON.parse(fs.readFileSync(prodStorePath, 'utf-8')); } catch (_) {}
+                    if (!Array.isArray(curProds)) curProds = [];
+                  }
+                  if (targetId) {
+                    curProds = curProds.filter(p => p.product_id !== targetId && p.id !== targetId && p.sku !== targetId);
+                  }
+                  atomicWriteFileSync(prodStorePath, curProds);
+                  productsList = curProds;
+                });
+
+                // Server-side forward deletion to Google Apps Script for live Google Sheet update
+                try {
+                  const asUrl = getAppsScriptUrl();
+                  if (asUrl && targetId) {
+                    fetch(asUrl, {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        action: 'delete_product',
+                        product_id: targetId
+                      })
+                    }).catch(e => console.warn('[ServerSheetsSync] Background delete notice:', e.message));
+                  }
+                } catch (_) {}
+
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ status: 'success', count: productsList.length, data: productsList }));
+              } catch (delErr: any) {
+                res.statusCode = 400;
+                res.end(JSON.stringify({ error: delErr.message }));
+              }
+            });
+            return;
+          }
+        }
+
+        // ==============================================================================
+        // 12.0.1 GET/POST /api/products/sync - Pull latest product changes directly from Google Sheet
+        // ==============================================================================
+        if (req.url === '/api/products/sync' || req.url?.startsWith('/api/products/sync?')) {
+          try {
+            const asUrl = getAppsScriptUrl();
+            const prodStorePath = path.resolve(process.cwd(), 'data/products-store.json');
+            let updatedList: any[] = [];
+
+            if (asUrl) {
+              const gasRes = await fetch(`${asUrl}?action=scan_all_sections`);
+              if (gasRes.ok) {
+                const gasJson = await gasRes.json();
+                if (gasJson && gasJson.data && Array.isArray(gasJson.data.products) && gasJson.data.products.length > 0) {
+                  const remoteProducts = gasJson.data.products.map((p: any) => ({
+                    product_id: p.product_id || p.id || ('PROD-' + Date.now().toString().slice(-4)),
+                    sku: p.sku || p.product_id || '',
+                    name: p.name || 'Print Item',
+                    category_id: p.category_id || p.category || 'CAT001',
+                    category: p.category_id || p.category || 'Packaging & Cartons',
+                    hsn_code: p.hsn_code || '4819',
+                    description: p.description || '',
+                    mrp: Number(p.mrp || 0),
+                    selling_price: Number(p.selling_price || p.price || 0),
+                    price: `₹${Number(p.selling_price || p.price || 0).toFixed(2)} / ${String(p.unit || 'pcs').toLowerCase()}`,
+                    numericPrice: Number(p.selling_price || p.price || 0),
+                    purchase_price: Number(p.purchase_price || 0),
+                    gst_percent: Number(p.gst_percent || 18),
+                    unit: p.unit || 'Pcs',
+                    stock: Number(p.stock || 0),
+                    numericStock: Number(p.stock || 0),
+                    min_stock: Number(p.min_stock || 10),
+                    image: p.image || p.image_url || '/assets/images/hero-cards/ui-card.webp',
+                    status: (p.status || 'ACTIVE').toUpperCase()
+                  }));
+
+                  await withFileLock(prodStorePath, () => {
+                    atomicWriteFileSync(prodStorePath, remoteProducts);
+                    updatedList = remoteProducts;
+                  });
+                }
+              }
+            }
+
+            if (updatedList.length === 0 && fs.existsSync(prodStorePath)) {
+              try { updatedList = JSON.parse(fs.readFileSync(prodStorePath, 'utf-8')); } catch (_) {}
+            }
+
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({
+              status: 'success',
+              synced_from: 'Google Sheets',
+              count: updatedList.length,
+              data: updatedList
+            }));
+            return;
+          } catch (syncErr: any) {
+            res.statusCode = 500;
+            res.end(JSON.stringify({ status: 'error', message: syncErr.message }));
             return;
           }
         }
@@ -3467,6 +5045,620 @@ function sheetsBackendPlugin(): Plugin {
             }
             res.setHeader('Content-Type', 'application/json');
             res.end(JSON.stringify({ status: 'success', data: categoriesList }));
+            return;
+          }
+        }
+
+        // ==============================================================================
+        // 12.15 /api/services (Printing Services Management Store - Our Services)
+        // ==============================================================================
+        if (req.url === '/api/services' || req.url?.startsWith('/api/services?') || req.url?.startsWith('/api/services/')) {
+          const servicesStorePath = path.resolve(process.cwd(), 'data/services-store.json');
+          
+          const readServices = (): any[] => {
+            if (fs.existsSync(servicesStorePath)) {
+              try {
+                const parsed = JSON.parse(fs.readFileSync(servicesStorePath, 'utf-8'));
+                if (Array.isArray(parsed)) return parsed;
+              } catch (_) {}
+            }
+            return [];
+          };
+
+          if (req.method === 'GET') {
+            const list = readServices();
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ status: 'success', data: list }));
+            return;
+          }
+
+          if (req.method === 'POST') {
+            if (!await requireAnyStaffOrAdmin(req, res)) return;
+            let body = '';
+            req.on('data', chunk => { body += chunk; });
+            req.on('end', async () => {
+              try {
+                const payload = JSON.parse(body || '{}');
+                const name = String(payload.name || payload.service_name || '').trim();
+                if (!name) {
+                  res.statusCode = 400;
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify({ error: 'Service Name is required.' }));
+                  return;
+                }
+
+                const priceNum = parseFloat(String(payload.price ?? '0'));
+                if (isNaN(priceNum) || priceNum < 0) {
+                  res.statusCode = 400;
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify({ error: 'Price must be a valid non-negative number.' }));
+                  return;
+                }
+
+                const unitType = String(payload.unit_type || payload.unitType || 'PP').trim();
+                const validUnits = ['PP', 'Product', 'Kg'];
+                const matchedUnit = validUnits.find(u => u.toLowerCase() === unitType.toLowerCase()) || 'PP';
+
+                const status = String(payload.status || 'Active').trim();
+                const cleanStatus = (status.toLowerCase() === 'inactive') ? 'Inactive' : 'Active';
+
+                const serviceId = payload.service_id || payload.id || `SRV-${Date.now().toString().slice(-4)}`;
+                const newService = {
+                  service_id: serviceId,
+                  id: serviceId,
+                  name,
+                  description: String(payload.description || payload.service_description || '').trim(),
+                  unit_type: matchedUnit,
+                  price: priceNum,
+                  status: cleanStatus,
+                  created_date: payload.created_date || new Date().toISOString()
+                };
+
+                let savedList: any[] = [];
+                await withFileLock(servicesStorePath, () => {
+                  const current = readServices();
+                  const existingIdx = current.findIndex(s => (s.service_id === serviceId || s.id === serviceId));
+                  if (existingIdx !== -1) {
+                    current[existingIdx] = { ...current[existingIdx], ...newService };
+                  } else {
+                    current.push(newService);
+                  }
+                  atomicWriteFileSync(servicesStorePath, current);
+                  savedList = current;
+                });
+
+                // Asynchronously push to Google Apps Script if configured
+                const cfgPath = path.resolve(process.cwd(), 'data/sheets-config.json');
+                if (fs.existsSync(cfgPath)) {
+                  try {
+                    const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf-8'));
+                    if (cfg.appsScriptUrl && isValidTrustedAppsScriptUrl(cfg.appsScriptUrl)) {
+                      const authParams = signAppsScriptAdminRequest('save_service');
+                      fetch(cfg.appsScriptUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain' },
+                        body: JSON.stringify({ action: 'save_service', service: newService, ...authParams })
+                      }).catch(() => {});
+                    }
+                  } catch (_) {}
+                }
+
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ status: 'success', data: newService, all: savedList }));
+              } catch (err: any) {
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ error: err.message }));
+              }
+            });
+            return;
+          }
+
+          if (req.method === 'PUT') {
+            if (!await requireAnyStaffOrAdmin(req, res)) return;
+            let body = '';
+            req.on('data', chunk => { body += chunk; });
+            req.on('end', async () => {
+              try {
+                const payload = JSON.parse(body || '{}');
+                const serviceId = payload.service_id || payload.id;
+                if (!serviceId) {
+                  res.statusCode = 400;
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify({ error: 'service_id is required for update.' }));
+                  return;
+                }
+
+                let updatedService: any = null;
+                let savedList: any[] = [];
+                await withFileLock(servicesStorePath, () => {
+                  const current = readServices();
+                  const idx = current.findIndex(s => (s.service_id === serviceId || s.id === serviceId));
+                  if (idx !== -1) {
+                    if (payload.price !== undefined) {
+                      const priceNum = parseFloat(String(payload.price));
+                      if (isNaN(priceNum) || priceNum < 0) {
+                        throw new Error('Price must be a valid non-negative number.');
+                      }
+                      payload.price = priceNum;
+                    }
+                    if (payload.unit_type) {
+                      const validUnits = ['PP', 'Product', 'Kg'];
+                      const matchedUnit = validUnits.find(u => u.toLowerCase() === String(payload.unit_type).toLowerCase());
+                      if (matchedUnit) payload.unit_type = matchedUnit;
+                    }
+                    if (payload.status) {
+                      payload.status = (String(payload.status).toLowerCase() === 'inactive') ? 'Inactive' : 'Active';
+                    }
+                    current[idx] = { ...current[idx], ...payload };
+                    atomicWriteFileSync(servicesStorePath, current);
+                    updatedService = current[idx];
+                    savedList = current;
+                  }
+                });
+
+                if (!updatedService) {
+                  res.statusCode = 404;
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify({ error: 'Service not found.' }));
+                  return;
+                }
+
+                // Asynchronously push to Apps Script
+                const cfgPath = path.resolve(process.cwd(), 'data/sheets-config.json');
+                if (fs.existsSync(cfgPath)) {
+                  try {
+                    const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf-8'));
+                    if (cfg.appsScriptUrl && isValidTrustedAppsScriptUrl(cfg.appsScriptUrl)) {
+                      const authParams = signAppsScriptAdminRequest('save_service');
+                      fetch(cfg.appsScriptUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain' },
+                        body: JSON.stringify({ action: 'save_service', service: updatedService, ...authParams })
+                      }).catch(() => {});
+                    }
+                  } catch (_) {}
+                }
+
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ status: 'success', data: updatedService, all: savedList }));
+              } catch (err: any) {
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ error: err.message }));
+              }
+            });
+            return;
+          }
+
+          if (req.method === 'DELETE') {
+            if (!await requireAnyStaffOrAdmin(req, res)) return;
+            const parsedUrl = new URL(req.url, 'http://localhost');
+            const queryId = parsedUrl.searchParams.get('id') || parsedUrl.searchParams.get('service_id');
+
+            const executeDelete = async (targetId: string) => {
+              let deleted = false;
+              let savedList: any[] = [];
+              await withFileLock(servicesStorePath, () => {
+                const current = readServices();
+                const filtered = current.filter(s => s.service_id !== targetId && s.id !== targetId);
+                if (filtered.length !== current.length) {
+                  deleted = true;
+                  atomicWriteFileSync(servicesStorePath, filtered);
+                }
+                savedList = filtered;
+              });
+
+              if (deleted) {
+                const cfgPath = path.resolve(process.cwd(), 'data/sheets-config.json');
+                if (fs.existsSync(cfgPath)) {
+                  try {
+                    const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf-8'));
+                    if (cfg.appsScriptUrl && isValidTrustedAppsScriptUrl(cfg.appsScriptUrl)) {
+                      const authParams = signAppsScriptAdminRequest('delete_service');
+                      fetch(cfg.appsScriptUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain' },
+                        body: JSON.stringify({ action: 'delete_service', service_id: targetId, ...authParams })
+                      }).catch(() => {});
+                    }
+                  } catch (_) {}
+                }
+              }
+
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ status: 'success', deleted, remaining: savedList.length, all: savedList }));
+            };
+
+            if (queryId) {
+              await executeDelete(queryId);
+              return;
+            } else {
+              let body = '';
+              req.on('data', chunk => { body += chunk; });
+              req.on('end', async () => {
+                try {
+                  const { id, service_id } = JSON.parse(body || '{}');
+                  await executeDelete(id || service_id);
+                } catch (err: any) {
+                  res.statusCode = 400;
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify({ error: err.message }));
+                }
+              });
+              return;
+            }
+          }
+        }
+
+        // ==============================================================================
+        // 12.16 /api/raw-materials (Raw Material Inventory Store - Paper Boards, Kraft, Foils, Inks, Adhesives)
+        // ==============================================================================
+        if (req.url === '/api/raw-materials' || req.url?.startsWith('/api/raw-materials?') || req.url?.startsWith('/api/raw-materials/')) {
+          const rawMaterialsStorePath = path.resolve(process.cwd(), 'data/raw-materials.json');
+
+          const readRawMaterials = (): any[] => {
+            if (fs.existsSync(rawMaterialsStorePath)) {
+              try {
+                const parsed = JSON.parse(fs.readFileSync(rawMaterialsStorePath, 'utf-8'));
+                if (Array.isArray(parsed)) return parsed;
+              } catch (_) {}
+            }
+            return [];
+          };
+
+          if (req.method === 'GET') {
+            const list = readRawMaterials();
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ status: 'success', count: list.length, data: list }));
+            return;
+          }
+
+          if (req.method === 'POST') {
+            if (!await requireAnyStaffOrAdmin(req, res)) return;
+            let body = '';
+            req.on('data', chunk => { body += chunk; });
+            req.on('end', async () => {
+              try {
+                const payload = JSON.parse(body || '{}');
+                const name = String(payload.name || payload.material_name || '').trim();
+                if (!name) {
+                  res.statusCode = 400;
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify({ error: 'Material Name is required.' }));
+                  return;
+                }
+
+                const stockQty = Math.max(0, parseFloat(String(payload.stock_quantity ?? payload.stock ?? '0')) || 0);
+                const unitCost = Math.max(0, parseFloat(String(payload.unit_cost ?? payload.cost ?? '0')) || 0);
+                const reorder = Math.max(0, parseFloat(String(payload.reorder_threshold ?? payload.reorder ?? '100')) || 100);
+                const valuation = Math.round(stockQty * unitCost * 100) / 100;
+
+                let health = payload.health;
+                if (!health) {
+                  if (stockQty === 0) health = 'OUT_OF_STOCK';
+                  else if (stockQty <= reorder * 0.25) health = 'CRITICAL_LOW';
+                  else if (stockQty <= reorder) health = 'LOW_STOCK';
+                  else health = 'HEALTHY';
+                }
+
+                const materialId = payload.material_id || payload.id || `RM-${Math.floor(100 + Math.random() * 900)}`;
+                const newMaterial = {
+                  material_id: materialId,
+                  id: materialId,
+                  name,
+                  category: String(payload.category || 'Paper Board').trim(),
+                  gsm_thickness: String(payload.gsm_thickness || payload.gsm || '--').trim(),
+                  size_dimension: String(payload.size_dimension || payload.size || '--').trim(),
+                  stock_quantity: stockQty,
+                  unit: String(payload.unit || 'Sheets').trim(),
+                  reorder_threshold: reorder,
+                  unit_cost: unitCost,
+                  total_valuation: valuation,
+                  supplier_name: String(payload.supplier_name || 'Direct Mill').trim(),
+                  health,
+                  status: (String(payload.status || 'ACTIVE').toUpperCase() === 'INACTIVE') ? 'INACTIVE' : 'ACTIVE',
+                  location: String(payload.location || 'Godown Main').trim(),
+                  created_date: payload.created_date || new Date().toISOString(),
+                  updated_at: new Date().toISOString()
+                };
+
+                let savedList: any[] = [];
+                await withFileLock(rawMaterialsStorePath, () => {
+                  const current = readRawMaterials();
+                  const existingIdx = current.findIndex(m => (m.material_id === materialId || m.id === materialId));
+                  if (existingIdx !== -1) {
+                    current[existingIdx] = { ...current[existingIdx], ...newMaterial };
+                  } else {
+                    current.push(newMaterial);
+                  }
+                  atomicWriteFileSync(rawMaterialsStorePath, current);
+                  savedList = current;
+                });
+
+                // Asynchronously push to Google Apps Script
+                const cfgPath = path.resolve(process.cwd(), 'data/sheets-config.json');
+                if (fs.existsSync(cfgPath)) {
+                  try {
+                    const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf-8'));
+                    if (cfg.appsScriptUrl && isValidTrustedAppsScriptUrl(cfg.appsScriptUrl)) {
+                      const authParams = signAppsScriptAdminRequest('save_raw_material');
+                      fetch(cfg.appsScriptUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain' },
+                        body: JSON.stringify({ action: 'save_raw_material', raw_material: newMaterial, ...authParams })
+                      }).catch(() => {});
+                    }
+                  } catch (_) {}
+                }
+
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ status: 'success', data: newMaterial, all: savedList }));
+              } catch (err: any) {
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ error: err.message }));
+              }
+            });
+            return;
+          }
+
+          if (req.method === 'PUT') {
+            if (!await requireAnyStaffOrAdmin(req, res)) return;
+            let body = '';
+            req.on('data', chunk => { body += chunk; });
+            req.on('end', async () => {
+              try {
+                const payload = JSON.parse(body || '{}');
+                const materialId = payload.material_id || payload.id;
+                if (!materialId) {
+                  res.statusCode = 400;
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify({ error: 'material_id is required for update.' }));
+                  return;
+                }
+
+                let updatedMaterial: any = null;
+                let savedList: any[] = [];
+                await withFileLock(rawMaterialsStorePath, () => {
+                  const current = readRawMaterials();
+                  const idx = current.findIndex(m => (m.material_id === materialId || m.id === materialId));
+                  if (idx !== -1) {
+                    const existing = current[idx];
+                    const stockQty = payload.stock_quantity !== undefined ? parseFloat(String(payload.stock_quantity)) : existing.stock_quantity;
+                    const unitCost = payload.unit_cost !== undefined ? parseFloat(String(payload.unit_cost)) : existing.unit_cost;
+                    const reorder = payload.reorder_threshold !== undefined ? parseFloat(String(payload.reorder_threshold)) : existing.reorder_threshold;
+                    const valuation = Math.round(stockQty * unitCost * 100) / 100;
+
+                    let health = payload.health;
+                    if (!health) {
+                      if (stockQty === 0) health = 'OUT_OF_STOCK';
+                      else if (stockQty <= reorder * 0.25) health = 'CRITICAL_LOW';
+                      else if (stockQty <= reorder) health = 'LOW_STOCK';
+                      else health = 'HEALTHY';
+                    }
+
+                    current[idx] = {
+                      ...existing,
+                      ...payload,
+                      stock_quantity: stockQty,
+                      unit_cost: unitCost,
+                      reorder_threshold: reorder,
+                      total_valuation: valuation,
+                      health,
+                      updated_at: new Date().toISOString()
+                    };
+                    atomicWriteFileSync(rawMaterialsStorePath, current);
+                    updatedMaterial = current[idx];
+                    savedList = current;
+                  }
+                });
+
+                if (!updatedMaterial) {
+                  res.statusCode = 404;
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify({ error: 'Raw material not found.' }));
+                  return;
+                }
+
+                // Asynchronously push to Apps Script
+                const cfgPath = path.resolve(process.cwd(), 'data/sheets-config.json');
+                if (fs.existsSync(cfgPath)) {
+                  try {
+                    const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf-8'));
+                    if (cfg.appsScriptUrl && isValidTrustedAppsScriptUrl(cfg.appsScriptUrl)) {
+                      const authParams = signAppsScriptAdminRequest('save_raw_material');
+                      fetch(cfg.appsScriptUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain' },
+                        body: JSON.stringify({ action: 'save_raw_material', raw_material: updatedMaterial, ...authParams })
+                      }).catch(() => {});
+                    }
+                  } catch (_) {}
+                }
+
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ status: 'success', data: updatedMaterial, all: savedList }));
+              } catch (err: any) {
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ error: err.message }));
+              }
+            });
+            return;
+          }
+
+          if (req.method === 'DELETE') {
+            if (!await requireAnyStaffOrAdmin(req, res)) return;
+            const parsedUrl = new URL(req.url, 'http://localhost');
+            const queryId = parsedUrl.searchParams.get('id') || parsedUrl.searchParams.get('material_id');
+
+            const executeDelete = async (targetId: string) => {
+              let deleted = false;
+              let savedList: any[] = [];
+              await withFileLock(rawMaterialsStorePath, () => {
+                const current = readRawMaterials();
+                const filtered = current.filter(m => m.material_id !== targetId && m.id !== targetId);
+                if (filtered.length !== current.length) {
+                  deleted = true;
+                  atomicWriteFileSync(rawMaterialsStorePath, filtered);
+                }
+                savedList = filtered;
+              });
+
+              if (deleted) {
+                const cfgPath = path.resolve(process.cwd(), 'data/sheets-config.json');
+                if (fs.existsSync(cfgPath)) {
+                  try {
+                    const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf-8'));
+                    if (cfg.appsScriptUrl && isValidTrustedAppsScriptUrl(cfg.appsScriptUrl)) {
+                      const authParams = signAppsScriptAdminRequest('delete_raw_material');
+                      fetch(cfg.appsScriptUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain' },
+                        body: JSON.stringify({ action: 'delete_raw_material', material_id: targetId, ...authParams })
+                      }).catch(() => {});
+                    }
+                  } catch (_) {}
+                }
+              }
+
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ status: 'success', deleted, remaining: savedList.length, all: savedList }));
+            };
+
+            if (queryId) {
+              await executeDelete(queryId);
+              return;
+            } else {
+              let body = '';
+              req.on('data', chunk => { body += chunk; });
+              req.on('end', async () => {
+                try {
+                  const { id, material_id } = JSON.parse(body || '{}');
+                  await executeDelete(id || material_id);
+                } catch (err: any) {
+                  res.statusCode = 400;
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify({ error: err.message }));
+                }
+              });
+              return;
+            }
+          }
+        }
+
+        // ==============================================================================
+        // 12.17 /api/website-content (Website Content & SEO Store: Story, Metrics, Brands, Showcase, Divisions, Pages SEO)
+        // ==============================================================================
+        if (req.url === '/api/website-content' || req.url?.startsWith('/api/website-content?') || req.url?.startsWith('/api/website-content/')) {
+          const webContentStorePath = path.resolve(process.cwd(), 'data/website-content.json');
+
+          const readWebContent = (): any => {
+            if (fs.existsSync(webContentStorePath)) {
+              try {
+                return JSON.parse(fs.readFileSync(webContentStorePath, 'utf-8'));
+              } catch (_) {}
+            }
+            return {};
+          };
+
+          if (req.method === 'GET') {
+            const data = readWebContent();
+            const urlObj = new URL(req.url, 'http://localhost:3000');
+            const section = urlObj.searchParams.get('section');
+            if (section && data[section]) {
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ status: 'success', section, data: data[section] }));
+              return;
+            }
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ status: 'success', data }));
+            return;
+          }
+
+          if (req.method === 'POST' || req.method === 'PUT') {
+            if (!await requireAnyStaffOrAdmin(req, res)) return;
+            let body = '';
+            req.on('data', chunk => { body += chunk; });
+            req.on('end', async () => {
+              try {
+                const payload = JSON.parse(body || '{}');
+                let updatedContent: any = null;
+
+                await withFileLock(webContentStorePath, () => {
+                  const current = readWebContent();
+                  if (payload.section && payload.data) {
+                    current[payload.section] = payload.data;
+                  } else {
+                    if (payload.story) current.story = { ...current.story, ...payload.story };
+                    if (payload.metrics) current.metrics = { ...current.metrics, ...payload.metrics };
+                    if (Array.isArray(payload.esteemed_clients)) current.esteemed_clients = payload.esteemed_clients;
+                    if (Array.isArray(payload.impactful_work)) current.impactful_work = payload.impactful_work;
+                    if (Array.isArray(payload.specialized_divisions)) current.specialized_divisions = payload.specialized_divisions;
+                    if (Array.isArray(payload.service_rows)) current.service_rows = payload.service_rows;
+                    if (payload.view_all_text !== undefined) current.view_all_text = payload.view_all_text;
+                    if (payload.view_all_sub !== undefined) current.view_all_sub = payload.view_all_sub;
+                    if (payload.view_all_link !== undefined) current.view_all_link = payload.view_all_link;
+                    if (payload.pages_seo) current.pages_seo = { ...current.pages_seo, ...payload.pages_seo };
+                    if (payload.pages) current.pages = { ...(current.pages || {}), ...payload.pages };
+                  }
+                  current.updated_at = new Date().toISOString();
+                  atomicWriteFileSync(webContentStorePath, current);
+                  try {
+                    const pubPath = path.resolve(process.cwd(), 'public/data/website-content.json');
+                    atomicWriteFileSync(pubPath, current);
+                  } catch (_) {}
+
+                  // Keep cms-sections.json synchronized with updated home sections
+                  if (payload.pages?.home?.sections && Array.isArray(payload.pages.home.sections)) {
+                    try {
+                      const cmsSectionsPath = path.resolve(process.cwd(), 'data/cms-sections.json');
+                      if (fs.existsSync(cmsSectionsPath)) {
+                        let cmsSecs = JSON.parse(fs.readFileSync(cmsSectionsPath, 'utf-8'));
+                        let changed = false;
+                        payload.pages.home.sections.forEach((hSec: any) => {
+                          const match = cmsSecs.find((cs: any) => cs.id === hSec.id);
+                          if (match) {
+                            if (hSec.order !== undefined) match.order = hSec.order;
+                            if (hSec.active !== undefined) match.active = hSec.active;
+                            changed = true;
+                          }
+                        });
+                        if (changed) {
+                          cmsSecs.sort((a: any, b: any) => (Number(a.order) || 0) - (Number(b.order) || 0));
+                          atomicWriteFileSync(cmsSectionsPath, cmsSecs);
+                        }
+                      }
+                    } catch (_) {}
+                  }
+                  updatedContent = current;
+                });
+
+                // Asynchronously push to Apps Script
+                const cfgPath = path.resolve(process.cwd(), 'data/sheets-config.json');
+                if (fs.existsSync(cfgPath)) {
+                  try {
+                    const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf-8'));
+                    if (cfg.appsScriptUrl && isValidTrustedAppsScriptUrl(cfg.appsScriptUrl)) {
+                      const authParams = signAppsScriptAdminRequest('sync_website_content');
+                      fetch(cfg.appsScriptUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain' },
+                        body: JSON.stringify({ action: 'sync_website_content', website_content: updatedContent, ...authParams })
+                      }).catch(() => {});
+                    }
+                  } catch (_) {}
+                }
+
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ status: 'success', message: 'Website content updated and saved successfully!', data: updatedContent }));
+              } catch (err: any) {
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ error: 'Failed to update website content: ' + err.message }));
+              }
+            });
             return;
           }
         }
@@ -3572,6 +5764,9 @@ function sheetsBackendPlugin(): Plugin {
             const suppliers = readStore('suppliers-store.json');
             const agents = readStore('agents-store.json');
             const billSettings = readStore('bill-settings.json', {});
+            const rawMaterials = readStore('raw-materials.json');
+            const services = readStore('services-store.json');
+            const websiteContent = readStore('website-content.json', {});
 
             // Generate GST sales invoices from orders
             const sales = orders.map((o: any) => {
@@ -3597,6 +5792,9 @@ function sheetsBackendPlugin(): Plugin {
               };
             });
 
+            const cmsSections = readStore('cms-sections.json');
+            const cmsBanners = readStore('cms-banners.json');
+
             const payload = {
               action: 'sync_all_master_data',
               products,
@@ -3608,7 +5806,14 @@ function sheetsBackendPlugin(): Plugin {
               purchases,
               suppliers,
               agents,
-              bill_settings: billSettings
+              bill_settings: billSettings,
+              raw_materials: rawMaterials,
+              services: services,
+              website_content: websiteContent,
+              cms_sections: cmsSections,
+              cms_banners: cmsBanners,
+              sections: cmsSections,
+              banners: cmsBanners
             };
 
             let scriptResponse: any = null;
@@ -3637,7 +5842,7 @@ function sheetsBackendPlugin(): Plugin {
             res.setHeader('Content-Type', 'application/json');
             res.end(JSON.stringify({
               success: true,
-              message: 'Master data synchronized successfully across all 10 business modules!',
+              message: 'Master data synchronized successfully across all business modules!',
               all_sections_linked: allSectionsLinked,
               sections_report: sectionsReport,
               stats: {
@@ -3650,7 +5855,9 @@ function sheetsBackendPlugin(): Plugin {
                 purchases: purchases.length,
                 suppliers: suppliers.length,
                 agents: agents.length,
-                bill_settings: Object.keys(billSettings).length
+                bill_settings: Object.keys(billSettings).length,
+                raw_materials: rawMaterials.length,
+                services: services.length
               },
               apps_script_synced: !!scriptResponse,
               apps_script_result: scriptResponse
@@ -3707,7 +5914,9 @@ function sheetsBackendPlugin(): Plugin {
                 purchases: 0,
                 suppliers: 0,
                 agents: 0,
-                bill_settings: 0
+                bill_settings: 0,
+                raw_materials: 0,
+                services: 0
               }
             };
 
@@ -3832,6 +6041,36 @@ function sheetsBackendPlugin(): Plugin {
                       scanReport.counts.bill_settings = Object.keys(settingsObj).length;
                     }
 
+                    // 10. Raw Materials
+                    if (Array.isArray(d.raw_materials) && d.raw_materials.length > 0) {
+                      writeStore('raw-materials.json', d.raw_materials);
+                      scanReport.counts.raw_materials = d.raw_materials.length;
+                    }
+
+                    // 11. Our Services
+                    if (Array.isArray(d.services) && d.services.length > 0) {
+                      writeStore('services-store.json', d.services);
+                      scanReport.counts.services = d.services.length;
+                    }
+
+                    // 12. Website Content & Sections
+                    if (d.website_content && typeof d.website_content === 'object') {
+                      writeStore('website-content.json', d.website_content);
+                      scanReport.counts.website_content = 1;
+                    }
+                    if (Array.isArray(d.cms_sections) && d.cms_sections.length > 0) {
+                      writeStore('cms-sections.json', d.cms_sections);
+                      scanReport.counts.cms_sections = d.cms_sections.length;
+                    } else if (Array.isArray(d.sections) && d.sections.length > 0) {
+                      writeStore('cms-sections.json', d.sections);
+                      scanReport.counts.cms_sections = d.sections.length;
+                    }
+                    if (Array.isArray(d.cms_banners) && d.cms_banners.length > 0) {
+                      writeStore('cms-banners.json', d.cms_banners);
+                    } else if (Array.isArray(d.banners) && d.banners.length > 0) {
+                      writeStore('cms-banners.json', d.banners);
+                    }
+
                     // Update sheets-config.json with lastScanTime
                     if (fs.existsSync(configPath)) {
                       try {
@@ -3866,7 +6105,10 @@ function sheetsBackendPlugin(): Plugin {
               purchases: readStore('purchases-store.json').length,
               suppliers: readStore('suppliers-store.json').length,
               agents: readStore('agents-store.json').length,
-              bill_settings: Object.keys(readStore('bill-settings.json', {})).length
+              bill_settings: Object.keys(readStore('bill-settings.json', {})).length,
+              raw_materials: readStore('raw-materials.json').length,
+              services: readStore('services-store.json').length,
+              website_content: 1
             };
             scanReport.success = true;
             scanReport.all_sections_linked = !!appsScriptUrl;
@@ -3882,7 +6124,7 @@ function sheetsBackendPlugin(): Plugin {
         }
 
         // ==============================================================================
-        // 12.5 GET & POST /api/check-sections-link (Verify All 10 Core Business Tabs Link - Super Admin Only)
+        // 12.5 GET & POST /api/check-sections-link (Verify All 12 Core Business Tabs Link - Super Admin Only)
         // ==============================================================================
         if (req.url === '/api/check-sections-link' || req.url?.startsWith('/api/check-sections-link') ||
             req.url === '/api/verify-sections' || req.url?.startsWith('/api/verify-sections')) {
@@ -3907,7 +6149,10 @@ function sheetsBackendPlugin(): Plugin {
               { id: 'purchases', name: 'Purchases', title: 'Raw Material Purchases', file: 'purchases-store.json' },
               { id: 'suppliers', name: 'Suppliers', title: 'Vendor & Supplier Directory', file: 'suppliers-store.json' },
               { id: 'agents', name: 'Agents', title: 'Sales Agents & Coupons', file: 'agents-store.json' },
-              { id: 'bill_settings', name: 'Bill_Settings', title: 'Press & Invoicing Settings', file: 'bill-settings.json' }
+              { id: 'bill_settings', name: 'Bill_Settings', title: 'Press & Invoicing Settings', file: 'bill-settings.json' },
+              { id: 'raw_materials', name: 'Raw Materials', title: 'Raw Material Inventory', file: 'raw-materials.json' },
+              { id: 'services', name: 'Our Services', title: 'Our Printing Services', file: 'services-store.json' },
+              { id: 'website_content', name: 'Website Content', title: 'Website Content & Sections', file: 'website-content.json' }
             ];
 
             const readStoreCount = (file: string) => {
@@ -3938,8 +6183,8 @@ function sheetsBackendPlugin(): Plugin {
                     success: true,
                     live_sheet_checked: true,
                     all_sections_linked: result.all_sections_linked !== false,
-                    total_sections: result.total_sections || 10,
-                    linked_count: result.linked_count || 10,
+                    total_sections: result.total_sections || expectedSections.length,
+                    linked_count: result.linked_count || expectedSections.length,
                     missing_created: result.missing_created || [],
                     sections: result.sections || expectedSections.map(s => ({
                       section: s.name,
@@ -3971,8 +6216,8 @@ function sheetsBackendPlugin(): Plugin {
               success: true,
               live_sheet_checked: false,
               all_sections_linked: !!appsScriptUrl,
-              total_sections: 10,
-              linked_count: appsScriptUrl ? 10 : 0,
+              total_sections: expectedSections.length,
+              linked_count: appsScriptUrl ? expectedSections.length : 0,
               warning: appsScriptUrl ? null : 'Paste Web App URL from Step 3 to verify live spreadsheet tabs.',
               sections: localSections
             }));
@@ -5028,6 +7273,7 @@ export default defineConfig(() => {
       },
     },
     build: {
+      chunkSizeWarningLimit: 2000,
       rollupOptions: {
         input: {
           main: path.resolve(__dirname, 'index.html'),
@@ -5042,6 +7288,7 @@ export default defineConfig(() => {
           quotation: path.resolve(__dirname, 'pages/quotation.html'),
           services: path.resolve(__dirname, 'pages/services.html'),
           ordersDashboard: path.resolve(__dirname, 'pages/orders-dashboard.html'),
+          customPage: path.resolve(__dirname, 'pages/custom-page.html'),
         },
       },
     },

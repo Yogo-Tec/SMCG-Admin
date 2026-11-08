@@ -13,7 +13,10 @@
     "discount": 0,
     "grandTotal": 450,
     "notes": "",
-    "bill_drive_link": "https://drive.google.com/file/d/16x08d_fe1qxSacrGH2Tf-2e76qrba9oo/view?usp=drivesdk"
+    "bill_drive_link": "https://drive.google.com/file/d/16x08d_fe1qxSacrGH2Tf-2e76qrba9oo/view?usp=drivesdk",
+    "city": "Sivakasi",
+    "payment_mode": "UPI / Online",
+    "gstin": ""
   },
   {
     "order_id": "SMCG-TEST-VERIFY",
@@ -528,7 +531,10 @@
     "grandTotal": 0,
     "status": "NEW",
     "notes": "",
-    "bill_drive_link": "https://drive.google.com/file/d/1KIFQCMnvBMdGjg01c3I1lStIQPjxtPNP/view?usp=drivesdk"
+    "bill_drive_link": "https://drive.google.com/file/d/1KIFQCMnvBMdGjg01c3I1lStIQPjxtPNP/view?usp=drivesdk",
+    "city": "Sivakasi",
+    "payment_mode": "UPI / Online",
+    "gstin": ""
   },
   {
     "order_id": "TEST-AUDIT-1020",
@@ -544,7 +550,10 @@
     "grandTotal": 450,
     "status": "PRODUCTION",
     "notes": "",
-    "bill_drive_link": "https://drive.google.com/file/d/1nVQfSLww-7gkigBKgRG8vPczxwdE378x/view?usp=drivesdk"
+    "bill_drive_link": "https://drive.google.com/file/d/1nVQfSLww-7gkigBKgRG8vPczxwdE378x/view?usp=drivesdk",
+    "city": "Sivakasi",
+    "payment_mode": "UPI / Online",
+    "gstin": ""
   },
   {
     "order_id": "TEST-AUDIT-2000",
@@ -560,6 +569,9 @@
     "grandTotal": 450,
     "status": "PRODUCTION",
     "notes": "",
-    "bill_drive_link": "https://drive.google.com/file/d/1wJd-VtO6PouWhUdiRDEv3nuWmPMsS4WL/view?usp=drivesdk"
+    "bill_drive_link": "https://drive.google.com/file/d/1wJd-VtO6PouWhUdiRDEv3nuWmPMsS4WL/view?usp=drivesdk",
+    "city": "Sivakasi",
+    "payment_mode": "UPI / Online",
+    "gstin": ""
   }
 ]

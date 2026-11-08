@@ -42,26 +42,61 @@ var DRIVE_FOLDER_ID = "1zIQsMQvEssVUEeogtimdijxvn41d7tCD";
 // Shared secret for server authentication (optional fallback)
 var APPS_SCRIPT_SERVER_SECRET = PropertiesService.getScriptProperties().getProperty("APPS_SCRIPT_SHARED_SECRET") || "smcg_sec_apps_script_hmac_2026_isolated";
 
-// ── 10 MASTER BUSINESS SECTIONS CONFIGURATION ──
+// ── 15 MASTER BUSINESS & CMS SECTIONS CONFIGURATION ──
 var ALL_BUSINESS_SECTIONS = [
-  { id: "products", name: "Products", title: "Products Catalog", color: "#2563eb" },
-  { id: "categories", name: "Categories", title: "Packaging & Print Divisions", color: "#7c3aed" },
-  { id: "orders", name: "Orders", title: "Customer Orders & Deliveries", color: "#0284c7" },
-  { id: "customers", name: "Customers", title: "Customer Ledger", color: "#059669" },
-  { id: "sales", name: "Sales", title: "GST Sales Register", color: "#0d9488" },
-  { id: "inventory", name: "Inventory", title: "Godown Inventory & Stock", color: "#d97706" },
-  { id: "purchases", name: "Purchases", title: "Raw Material Purchases", color: "#4f46e5" },
-  { id: "suppliers", name: "Suppliers", title: "Vendor & Supplier Directory", color: "#0891b2" },
-  { id: "agents", name: "Agents", title: "Sales Agents & Coupons", color: "#b45309" },
-  { id: "bill_settings", name: "Bill_Settings", title: "Press & Invoicing Settings", color: "#4b5563" }
+  { id: "products", aliases: ["product", "items", "catalog"], name: "Products", title: "Products Catalog", color: "#2563eb" },
+  { id: "categories", aliases: ["category", "divisions"], name: "Categories", title: "Packaging & Print Divisions", color: "#7c3aed" },
+  { id: "orders", aliases: ["order", "deliveries"], name: "Orders", title: "Customer Orders & Deliveries", color: "#0284c7" },
+  { id: "customers", aliases: ["customer", "clients"], name: "Customers", title: "Customer Ledger", color: "#059669" },
+  { id: "sales", aliases: ["sale", "gst_sales", "gst"], name: "Sales", title: "GST Sales Register", color: "#0d9488" },
+  { id: "inventory", aliases: ["stock", "godown"], name: "Inventory", title: "Godown Inventory & Stock", color: "#d97706" },
+  { id: "purchases", aliases: ["purchase", "inward"], name: "Purchases", title: "Raw Material Purchases", color: "#4f46e5" },
+  { id: "suppliers", aliases: ["supplier", "mills", "vendors"], name: "Suppliers", title: "Vendor & Supplier Directory", color: "#0891b2" },
+  { id: "agents", aliases: ["agent", "coupons", "sales_agents"], name: "Agents", title: "Sales Agents & Coupons", color: "#b45309" },
+  { id: "bill_settings", aliases: ["billsettings", "press_settings", "bill_setting"], name: "Bill_Settings", title: "Press & Invoicing Settings", color: "#4b5563" },
+  { id: "raw_materials", aliases: ["raw_materials", "raw-materials", "rawmaterial", "raw_material", "raw materials", "raw material inventory", "paper_stock", "paper stock"], name: "Raw Materials", title: "Raw Material & Paper Stock Inventory", color: "#0d9488" },
+  { id: "services", aliases: ["services", "our_services", "our-services", "printing_services", "printing services", "our services"], name: "Our Services", title: "Our Printing Services", color: "#3b82f6" },
+  { id: "website_content", aliases: ["website_content", "website-content", "website content", "site_content", "site-content", "web_content", "website_sections", "site_sections"], name: "Website Content", title: "Website Content & Sections", color: "#6366f1" },
+  { id: "cms_sections", aliases: ["cms_sections", "cms-sections", "sections", "homepage_sections", "homepage section builder", "homepage sections builder", "homepage sections", "cms sections"], name: "Homepage Section Builder", title: "Homepage Sections & Layout", color: "#06b6d4" },
+  { id: "cms_banners", aliases: ["cms_banners", "cms-banners", "banners", "slider", "banners & slider manager", "cms banners", "promotional banners"], name: "Banners & Slider Manager", title: "Promotional Banners & Sliders", color: "#f59e0b" },
+  { id: "cms_media", aliases: ["cms_media", "cms-media", "media", "drive_media", "google drive media library", "drive media", "cms media"], name: "Google Drive Media Library", title: "Google Drive Media Cloud Assets", color: "#ef4444" },
+  { id: "cms_pages", aliases: ["cms_pages", "cms-pages", "pages", "website pages & content", "website pages", "cms pages"], name: "Website Pages & Content", title: "Custom Pages & Content", color: "#10b981" },
+  { id: "cms_settings", aliases: ["cms_settings", "cms-settings", "settings", "header_seo", "header, announcement bar & seo", "header & seo", "cms settings", "seo settings"], name: "Header, Announcement Bar & SEO", title: "Header, Ribbon, Contact & SEO Settings", color: "#8b5cf6" }
 ];
+
+function resolveSectionTabName(secParam) {
+  if (!secParam) return "Products";
+  var raw = String(secParam).trim();
+  var clean = raw.toLowerCase().replace(/[\s_\-]+/g, "");
+  for (var i = 0; i < ALL_BUSINESS_SECTIONS.length; i++) {
+    var s = ALL_BUSINESS_SECTIONS[i];
+    var sId = String(s.id).toLowerCase().replace(/[\s_\-]+/g, "");
+    var sName = String(s.name).toLowerCase().replace(/[\s_\-]+/g, "");
+    var sTitle = String(s.title || "").toLowerCase().replace(/[\s_\-]+/g, "");
+    if (clean === sId || clean === sName || clean === sTitle) return s.name;
+    if (s.aliases && Array.isArray(s.aliases)) {
+      for (var a = 0; a < s.aliases.length; a++) {
+        if (clean === String(s.aliases[a]).toLowerCase().replace(/[\s_\-]+/g, "")) return s.name;
+      }
+    }
+  }
+  if (clean.includes("websitecontent") || clean.includes("sitecontent") || (clean.includes("website") && clean.includes("content"))) return "Website Content";
+  if (clean.includes("rawmaterial") || (clean.includes("raw") && clean.includes("material"))) return "Raw Materials";
+  if (clean.includes("ourservice") || (clean.includes("service") && !clean.includes("database"))) return "Our Services";
+  if (clean.includes("section")) return "Homepage Section Builder";
+  if (clean.includes("banner") || clean.includes("slider")) return "Banners & Slider Manager";
+  if (clean.includes("media") || clean.includes("drive")) return "Google Drive Media Library";
+  if (clean.includes("page")) return "Website Pages & Content";
+  if (clean.includes("setting") || clean.includes("header") || clean.includes("seo")) return "Header, Announcement Bar & SEO";
+  return raw;
+}
 
 // ── CUSTOM SPREADSHEET TOOLBAR MENU ──
 function onOpen() {
   var ui = SpreadsheetApp.getUi();
   ui.createMenu("🖨️ SMCG Press Tools")
-    .addItem("1. Initialize & Link All 10 Master Business Sheets", "setupEcommerceDatabase")
-    .addItem("2. Check & Verify All 10 Section Links", "menuCheckSectionsLink")
+    .addItem("1. Initialize & Link All 15 Master Business & CMS Sheets", "setupEcommerceDatabase")
+    .addItem("2. Check & Verify All 15 Section Links", "menuCheckSectionsLink")
     .addItem("3. Scan All Sheet Sections & Report Data", "menuScanAllSections")
     .addItem("4. Clean Blank Ghost Rows (All Tabs)", "cleanAllGhostRows")
     .addItem("5. Test Drive Invoice Generation & Sheet Connection", "testDriveAndSheetSync")
@@ -72,7 +107,7 @@ function menuCheckSectionsLink() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var check = checkAndVerifyAllSectionsLinked(ss, true);
   var ui = SpreadsheetApp.getUi();
-  var msg = "All Sections Linked: " + (check.all_sections_linked ? "YES (10/10)" : "NO") + "\n\n";
+  var msg = "All Sections Linked: " + (check.all_sections_linked ? ("YES (" + check.linked_count + "/" + check.total_sections + ")") : ("PARTIAL (" + check.linked_count + "/" + check.total_sections + ")")) + "\n\n";
   check.sections.forEach(function(s) {
     msg += "• " + s.section + " (Tab: '" + s.tab_name + "'): " + (s.linked ? "LINKED (" + s.row_count + " rows)" : "NOT LINKED") + "\n";
   });
@@ -243,6 +278,30 @@ function doGet(e) {
       return createJsonResponse({ status: "success", count: data.length, data: data });
     }
 
+    // 10b. Raw Materials Inventory
+    if (action === "get_raw_materials" || action === "get_raw_material") {
+      var sheet = ss.getSheetByName("Raw Materials") || ss.getSheetByName("Raw_Materials") || initRawMaterialsSheet(ss);
+      cleanGhostRows(sheet);
+      var data = getSheetDataAsJson(sheet);
+      return createJsonResponse({ status: "success", count: data.length, data: data });
+    }
+
+    // 10c. Our Services
+    if (action === "get_services" || action === "get_our_services") {
+      var sheet = ss.getSheetByName("Our Services") || ss.getSheetByName("Our_Services") || initServicesSheet(ss);
+      cleanGhostRows(sheet);
+      var data = getSheetDataAsJson(sheet);
+      return createJsonResponse({ status: "success", count: data.length, data: data });
+    }
+
+    // 10d. Website Content & Sections
+    if (action === "get_website_content" || action === "get_site_content") {
+      var sheet = ss.getSheetByName("Website Content") || initWebsiteContentSheet(ss);
+      cleanGhostRows(sheet);
+      var data = getSheetDataAsJson(sheet);
+      return createJsonResponse({ status: "success", count: data.length, data: data });
+    }
+
     // 11. Full Database Setup
     if (action === "setup_database") {
       var summary = setupEcommerceDatabase();
@@ -258,6 +317,80 @@ function doGet(e) {
     if (action === "clean_ghost_rows") {
       var total = cleanAllGhostRows();
       return createJsonResponse({ status: "success", message: "Cleaned " + total + " empty/ghost rows across all sheets." });
+    }
+
+    // ── CMS ENDPOINTS (Read Banners, Sections, Media, Pages, Settings) ──
+    if (action === "get_cms_data" || action === "get_cms_content") {
+      var bSheet = getOrInitSectionSheet(ss, "cms_banners");
+      var sSheet = getOrInitSectionSheet(ss, "cms_sections");
+      var mSheet = getOrInitSectionSheet(ss, "cms_media");
+      var pSheet = getOrInitSectionSheet(ss, "cms_pages");
+      var setSheet = getOrInitSectionSheet(ss, "cms_settings");
+
+      var banners = getSheetDataAsJson(bSheet);
+      var sections = getSheetDataAsJson(sSheet);
+      var media = getSheetDataAsJson(mSheet);
+      var pages = getSheetDataAsJson(pSheet);
+      var rawSettings = getSheetDataAsJson(setSheet);
+
+      // Reconstruct structured settings object
+      var settings = parseHeaderSeoSettings(rawSettings);
+
+      return createJsonResponse({
+        status: "success",
+        success: true,
+        timestamp: new Date().toISOString(),
+        data: {
+          banners: banners,
+          sections: sections,
+          media: media,
+          pages: pages,
+          settings: settings
+        }
+      });
+    }
+
+    if (action === "get_cms_banners") {
+      var sheet = getOrInitSectionSheet(ss, "cms_banners");
+      return createJsonResponse({ status: "success", count: getSheetDataAsJson(sheet).length, data: getSheetDataAsJson(sheet) });
+    }
+
+    if (action === "get_cms_sections") {
+      var sheet = getOrInitSectionSheet(ss, "cms_sections");
+      return createJsonResponse({ status: "success", count: getSheetDataAsJson(sheet).length, data: getSheetDataAsJson(sheet) });
+    }
+
+    if (action === "get_cms_media") {
+      var sheet = getOrInitSectionSheet(ss, "cms_media");
+      return createJsonResponse({ status: "success", count: getSheetDataAsJson(sheet).length, data: getSheetDataAsJson(sheet) });
+    }
+
+    if (action === "get_cms_pages") {
+      var sheet = getOrInitSectionSheet(ss, "cms_pages");
+      return createJsonResponse({ status: "success", count: getSheetDataAsJson(sheet).length, data: getSheetDataAsJson(sheet) });
+    }
+
+    if (action === "get_cms_settings") {
+      var sheet = getOrInitSectionSheet(ss, "cms_settings");
+      return createJsonResponse({ status: "success", data: parseHeaderSeoSettings(getSheetDataAsJson(sheet)) });
+    }
+
+    // ── UNIVERSAL DATA STORE GETTER (READ ANY SECTION) ──
+    if (action === "get_section_data" || action === "get_data_store") {
+      var secParam = String(e.parameter.section || e.parameter.tab || e.parameter.sheet || "products").trim();
+      var targetTabName = resolveSectionTabName(secParam);
+      var targetSheet = ss.getSheetByName(targetTabName) || getOrInitSectionSheet(ss, targetTabName);
+      if (!targetSheet) {
+        return createJsonResponse({ status: "error", message: "Sheet tab not found: " + targetTabName });
+      }
+      var rowsData = getSheetDataAsJson(targetSheet);
+      return createJsonResponse({
+        status: "success",
+        section: matchedSec ? matchedSec.id : secParam,
+        tab_name: targetTabName,
+        count: rowsData.length,
+        data: rowsData
+      });
     }
 
     // Default: Diagnostic Status
@@ -283,9 +416,17 @@ function doGet(e) {
 // ── POST REQUESTS (Write Orders, Auto-Save Bills, Update Inventory & Sync All Tabs) ──
 function doPost(e) {
   try {
-    var rawPost = (e && e.postData && e.postData.contents) ? e.postData.contents : "{}";
-    var payload = JSON.parse(rawPost);
-    var action = payload.action || "create_order";
+    var payload = {};
+    if (e && e.postData && e.postData.contents) {
+      try {
+        payload = JSON.parse(e.postData.contents);
+      } catch (errJson) {
+        payload = e.parameter || {};
+      }
+    } else if (e && e.parameter) {
+      payload = e.parameter;
+    }
+    var action = payload.action || (e && e.parameter && e.parameter.action) || "create_order";
     var ss = SpreadsheetApp.getActiveSpreadsheet();
 
     // 0. CHECK ALL SECTIONS LINKED
@@ -502,6 +643,347 @@ function doPost(e) {
       });
     }
 
+    // 4.51 SAVE PRINTING SERVICE (OUR SERVICES)
+    if (action === "save_service" || action === "create_service" || action === "update_service") {
+      var srvSheet = ss.getSheetByName("Our_Services") || ss.getSheetByName("Services") || initServicesSheet(ss);
+      var srv = payload.service || payload;
+      var srvId = String(srv.service_id || srv.id || ("SRV-" + ("00" + Math.floor(100 + Math.random() * 900)).slice(-3))).trim();
+      var sData = srvSheet.getDataRange().getValues();
+      var foundRow = -1;
+      for (var r = 1; r < sData.length; r++) {
+        if (String(sData[r][0] || "").trim().toUpperCase() === srvId.toUpperCase()) {
+          foundRow = r + 1;
+          break;
+        }
+      }
+
+      var rowVals = [
+        srvId,
+        srv.name || "Printing Service",
+        srv.description || "",
+        srv.unit_type || "PP",
+        Number(srv.price || 0),
+        srv.status || "Active",
+        srv.created_date || Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd")
+      ];
+
+      if (foundRow !== -1) {
+        srvSheet.getRange(foundRow, 1, 1, rowVals.length).setValues([rowVals]);
+      } else {
+        srvSheet.appendRow(rowVals);
+      }
+
+      return createJsonResponse({ status: "success", service_id: srvId, updated: foundRow !== -1 });
+    }
+
+    // 4.52 DELETE SERVICE FROM GOOGLE SHEET
+    if (action === "delete_service") {
+      var srvSheet = ss.getSheetByName("Our_Services") || ss.getSheetByName("Services");
+      var srvId = String(payload.service_id || payload.id || "").trim();
+      if (srvSheet && srvId) {
+        var sData = srvSheet.getDataRange().getValues();
+        for (var r = sData.length - 1; r >= 1; r--) {
+          if (String(sData[r][0] || "").trim().toUpperCase() === srvId.toUpperCase()) {
+            srvSheet.deleteRow(r + 1);
+            break;
+          }
+        }
+      }
+      return createJsonResponse({ status: "success", service_id: srvId });
+    }
+
+    // 4.53 SAVE RAW MATERIAL INVENTORY (RAW MATERIALS)
+    if (action === "save_raw_material" || action === "create_raw_material" || action === "update_raw_material") {
+      var rmSheet = ss.getSheetByName("Raw Materials") || ss.getSheetByName("Raw_Materials") || initRawMaterialsSheet(ss);
+      var rm = payload.raw_material || payload.material || payload;
+      var rmId = String(rm.material_id || rm.id || ("RM-" + ("00" + Math.floor(100 + Math.random() * 900)).slice(-3))).trim();
+      var rData = rmSheet.getDataRange().getValues();
+      var foundRow = -1;
+      for (var r = 1; r < rData.length; r++) {
+        if (String(rData[r][0] || "").trim().toUpperCase() === rmId.toUpperCase()) {
+          foundRow = r + 1;
+          break;
+        }
+      }
+
+      var stockQty = Number(rm.stock_quantity || rm.stock || 0);
+      var unitCost = Number(rm.unit_cost || rm.cost || 0);
+      var reorder = Number(rm.reorder_threshold || rm.min_stock || 100);
+      var valuation = Number(rm.total_valuation || (stockQty * unitCost));
+      var health = rm.health || (stockQty === 0 ? "OUT_OF_STOCK" : stockQty <= reorder ? "LOW_STOCK" : "HEALTHY");
+
+      var rowVals = [
+        rmId,
+        rm.name || "Raw Material",
+        rm.category || "Paper Board",
+        rm.gsm_thickness || "--",
+        rm.size_dimension || "--",
+        stockQty,
+        rm.unit || "Sheets",
+        reorder,
+        unitCost,
+        valuation,
+        rm.supplier_name || "Direct Mill",
+        health,
+        rm.status || "ACTIVE",
+        rm.location || "Godown Main",
+        rm.created_date || Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd"),
+        Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd")
+      ];
+
+      if (foundRow !== -1) {
+        rmSheet.getRange(foundRow, 1, 1, rowVals.length).setValues([rowVals]);
+      } else {
+        rmSheet.appendRow(rowVals);
+      }
+
+      return createJsonResponse({ status: "success", material_id: rmId, updated: foundRow !== -1 });
+    }
+
+    // 4.54 DELETE RAW MATERIAL FROM GOOGLE SHEET
+    if (action === "delete_raw_material") {
+      var rmSheet = ss.getSheetByName("Raw Materials") || ss.getSheetByName("Raw_Materials");
+      var rmId = String(payload.material_id || payload.id || "").trim();
+      if (rmSheet && rmId) {
+        var rData = rmSheet.getDataRange().getValues();
+        for (var r = rData.length - 1; r >= 1; r--) {
+          if (String(rData[r][0] || "").trim().toUpperCase() === rmId.toUpperCase()) {
+            rmSheet.deleteRow(r + 1);
+            break;
+          }
+        }
+      }
+      return createJsonResponse({ status: "success", material_id: rmId });
+    }
+
+    // 4.545 SYNC WEBSITE CONTENT INTO GOOGLE SHEET
+    if (action === "sync_website_content" || action === "save_website_content") {
+      var wcSheet = ss.getSheetByName("Website Content") || initWebsiteContentSheet(ss);
+      var wc = payload.website_content || payload.data || payload;
+      var nowStr = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd HH:mm:ss");
+
+      var sectionsToUpsert = [];
+      if (wc.story) sectionsToUpsert.push({ key: "story", title: wc.story.title || "Our Story & Legacy", summary: wc.story.subtitle || "Legacy & Vision", json: JSON.stringify(wc.story) });
+      if (wc.metrics) sectionsToUpsert.push({ key: "metrics", title: "Key Stats & Experience", summary: "Years Experience, Projects Done, Happy Clients, Satisfied Clients", json: JSON.stringify(wc.metrics) });
+      if (Array.isArray(wc.esteemed_clients)) sectionsToUpsert.push({ key: "esteemed_clients", title: "Our Esteemed Clients & Brands", summary: wc.esteemed_clients.length + " Esteemed Client Brands", json: JSON.stringify(wc.esteemed_clients) });
+      if (Array.isArray(wc.impactful_work)) sectionsToUpsert.push({ key: "impactful_work", title: "Showcasing Our Most Impactful Work", summary: wc.impactful_work.length + " Impactful Projects", json: JSON.stringify(wc.impactful_work) });
+      if (Array.isArray(wc.specialized_divisions)) sectionsToUpsert.push({ key: "specialized_divisions", title: "Explore Specialized Divisions", summary: wc.specialized_divisions.length + " Specialized Divisions", json: JSON.stringify(wc.specialized_divisions) });
+      if (wc.pages_seo && typeof wc.pages_seo === "object") {
+        Object.keys(wc.pages_seo).forEach(function(pk) {
+          var p = wc.pages_seo[pk];
+          sectionsToUpsert.push({ key: "seo_" + pk, title: (p.name || pk) + " Page SEO", summary: p.meta_title || p.url || "", json: JSON.stringify(p) });
+        });
+      }
+
+      var wcData = wcSheet.getDataRange().getValues();
+      var keyRowMap = {};
+      for (var r = 1; r < wcData.length; r++) {
+        var k = String(wcData[r][0] || "").trim().toLowerCase();
+        if (k) keyRowMap[k] = r + 1;
+      }
+
+      sectionsToUpsert.forEach(function(item) {
+        var rowNum = keyRowMap[item.key.toLowerCase()];
+        var rowVals = [item.key, item.title, item.summary, item.json, "ACTIVE", nowStr];
+        if (rowNum) {
+          wcSheet.getRange(rowNum, 1, 1, rowVals.length).setValues([rowVals]);
+        } else {
+          wcSheet.appendRow(rowVals);
+        }
+      });
+
+      return createJsonResponse({ status: "success", updated_sections: sectionsToUpsert.length, timestamp: nowStr });
+    }
+
+    // 4.55 BATCH SAVE / IMPORT PRODUCTS INTO GOOGLE SHEET
+    if (action === "batch_save_products" || action === "batch_import_products") {
+      var prodSheet = ss.getSheetByName("Products") || initProductsSheet(ss);
+      cleanGhostRows(prodSheet);
+      var items = Array.isArray(payload.products) ? payload.products : (Array.isArray(payload.data) ? payload.data : (Array.isArray(payload) ? payload : []));
+      var pData = prodSheet.getDataRange().getValues();
+      var idRowMap = {};
+      var skuRowMap = {};
+      for (var r = 1; r < pData.length; r++) {
+        var rId = String(pData[r][0] || "").trim().toUpperCase();
+        var rSku = String(pData[r][1] || "").trim().toUpperCase();
+        if (rId) idRowMap[rId] = r + 1;
+        if (rSku) skuRowMap[rSku] = r + 1;
+      }
+      var updatedCount = 0;
+      var insertedCount = 0;
+      var rowsToAppend = [];
+      for (var i = 0; i < items.length; i++) {
+        var prod = items[i];
+        var prodId = String(prod.product_id || prod.id || ("P" + ("0000" + (pData.length + rowsToAppend.length + 1)).slice(-5))).trim();
+        var sku = String(prod.sku || prodId).trim();
+        var name = String(prod.name || "Custom Packaging Box").trim();
+        var categoryId = String(prod.category_id || prod.category || "CAT001").trim();
+        var hsnCode = String(prod.hsn_code || "4819").trim();
+        var description = String(prod.description || "").trim();
+        var mrp = Number(prod.mrp || 0);
+        var sellingPrice = Number(prod.selling_price || prod.numericPrice || prod.price || 0);
+        var purchasePrice = Number(prod.purchase_price || 0);
+        var gstPercent = Number(prod.gst_percent || 18);
+        var unit = String(prod.unit || "PCS").trim().toUpperCase();
+        var stock = Number(prod.stock || prod.numericStock || 0);
+        var minStock = Number(prod.min_stock || prod.minStock || 10);
+        var image = String(prod.image || prod.image_url || "/assets/images/products/custom-boxes.webp").trim();
+        var status = String(prod.status || "ACTIVE").trim().toUpperCase();
+
+        var rowValues = [prodId, sku, name, categoryId, hsnCode, description, mrp, sellingPrice, purchasePrice, gstPercent, unit, stock, minStock, image, status];
+        var existingRow = idRowMap[prodId.toUpperCase()] || (sku ? skuRowMap[sku.toUpperCase()] : null);
+        if (existingRow) {
+          for (var c = 0; c < rowValues.length; c++) {
+            prodSheet.getRange(existingRow, c + 1).setValue(rowValues[c]);
+          }
+          updatedCount++;
+        } else {
+          rowsToAppend.push(rowValues);
+          idRowMap[prodId.toUpperCase()] = pData.length + rowsToAppend.length;
+          insertedCount++;
+        }
+      }
+      if (rowsToAppend.length > 0) {
+        prodSheet.getRange(prodSheet.getLastRow() + 1, 1, rowsToAppend.length, 15).setValues(rowsToAppend);
+      }
+      return createJsonResponse({
+        status: "success",
+        message: "Batch products saved to Google Sheet tab 'Products'",
+        total_processed: items.length,
+        updated: updatedCount,
+        inserted: insertedCount
+      });
+    }
+
+    // 4.6 CREATE / UPDATE PRODUCT IN GOOGLE SHEET
+    if (action === "save_product" || action === "create_product" || action === "update_product") {
+      var prodSheet = ss.getSheetByName("Products") || initProductsSheet(ss);
+      cleanGhostRows(prodSheet);
+      var prod = payload.product || payload;
+      var prodId = String(prod.product_id || prod.id || ("PROD-" + Date.now().toString().slice(-4))).trim();
+      var sku = String(prod.sku || prodId).trim();
+      var name = String(prod.name || "Custom Packaging Box").trim();
+      var categoryId = String(prod.category_id || prod.category || "CAT001").trim();
+      var hsnCode = String(prod.hsn_code || "4819").trim();
+      var description = String(prod.description || "").trim();
+      var mrp = Number(prod.mrp || 0);
+      var sellingPrice = Number(prod.selling_price || prod.numericPrice || prod.price || 0);
+      var purchasePrice = Number(prod.purchase_price || 0);
+      var gstPercent = Number(prod.gst_percent || 18);
+      var unit = String(prod.unit || "Pcs").trim();
+      var stock = Number(prod.stock || prod.numericStock || 0);
+      var minStock = Number(prod.min_stock || prod.minStock || 10);
+      var image = String(prod.image || prod.image_url || "").trim();
+      var status = String(prod.status || "ACTIVE").trim().toUpperCase();
+
+      var pData = prodSheet.getDataRange().getValues();
+      var foundRow = -1;
+
+      for (var r = 1; r < pData.length; r++) {
+        var rowId = String(pData[r][0]).trim().toUpperCase();
+        var rowSku = String(pData[r][1]).trim().toUpperCase();
+        if (rowId === prodId.toUpperCase() || (sku && rowSku === sku.toUpperCase())) {
+          foundRow = r + 1;
+          break;
+        }
+      }
+
+      var rowValues = [
+        prodId,
+        sku,
+        name,
+        categoryId,
+        hsnCode,
+        description,
+        mrp,
+        sellingPrice,
+        purchasePrice,
+        gstPercent,
+        unit,
+        stock,
+        minStock,
+        image,
+        status
+      ];
+
+      if (foundRow !== -1) {
+        for (var c = 0; c < rowValues.length; c++) {
+          prodSheet.getRange(foundRow, c + 1).setValue(rowValues[c]);
+        }
+      } else {
+        prodSheet.appendRow(rowValues);
+      }
+
+      // Also ensure Inventory sheet reflects product stock
+      try {
+        var invSheet = ss.getSheetByName("Inventory") || initInventorySheet(ss);
+        var iData = invSheet.getDataRange().getValues();
+        var invFoundRow = -1;
+        for (var ir = 1; ir < iData.length; ir++) {
+          if (String(iData[ir][0]).trim().toUpperCase() === prodId.toUpperCase()) {
+            invFoundRow = ir + 1;
+            break;
+          }
+        }
+        var valuation = stock * (purchasePrice || sellingPrice || 0);
+        var health = stock <= minStock ? "Low Stock" : "Optimal";
+        if (invFoundRow !== -1) {
+          invSheet.getRange(invFoundRow, 6).setValue(stock);
+          invSheet.getRange(invFoundRow, 9).setValue(valuation);
+          invFoundRow && invSheet.getRange(invFoundRow, 10).setValue(health);
+        } else {
+          invSheet.appendRow([prodId, sku, name, categoryId, unit, stock, minStock, purchasePrice || sellingPrice, valuation, health]);
+        }
+      } catch (invErr) {
+        Logger.log("Inventory sync error for product: " + invErr.toString());
+      }
+
+      return createJsonResponse({
+        status: "success",
+        message: "Product " + prodId + " saved & updated in Google Sheet.",
+        product_id: prodId,
+        row_updated: foundRow !== -1 ? foundRow : "appended"
+      });
+    }
+
+    // 4.7 DELETE PRODUCT FROM GOOGLE SHEET
+    if (action === "delete_product" || action === "remove_product") {
+      var prodSheet = ss.getSheetByName("Products") || initProductsSheet(ss);
+      var prodId = String(payload.product_id || payload.id || payload.sku || "").trim();
+      var pData = prodSheet.getDataRange().getValues();
+      var deleted = false;
+
+      for (var r = pData.length - 1; r >= 1; r--) {
+        var rowId = String(pData[r][0]).trim().toUpperCase();
+        var rowSku = String(pData[r][1]).trim().toUpperCase();
+        if (rowId === prodId.toUpperCase() || (prodId && rowSku === prodId.toUpperCase())) {
+          prodSheet.deleteRow(r + 1);
+          deleted = true;
+          break;
+        }
+      }
+
+      // Also remove or mark in Inventory sheet
+      try {
+        var invSheet = ss.getSheetByName("Inventory");
+        if (invSheet) {
+          var iData = invSheet.getDataRange().getValues();
+          for (var ir = iData.length - 1; ir >= 1; ir--) {
+            if (String(iData[ir][0]).trim().toUpperCase() === prodId.toUpperCase()) {
+              invSheet.deleteRow(ir + 1);
+              break;
+            }
+          }
+        }
+      } catch (_) {}
+
+      return createJsonResponse({
+        status: deleted ? "success" : "not_found",
+        message: deleted ? ("Product " + prodId + " deleted from Google Sheet.") : ("Product " + prodId + " not found in Sheet."),
+        product_id: prodId
+      });
+    }
+
     // 5. UPDATE PRODUCT / INVENTORY STOCK
     if (action === "update_stock") {
       var prodId = payload.product_id;
@@ -660,6 +1142,629 @@ function doPost(e) {
       return createJsonResponse({ status: "success", updated_keys: keys.length });
     }
 
+    // ── 10. SAVE CMS SECTION (HOMEPAGE SECTION BUILDER) ──
+    if (action === "save_cms_section" || action === "save_section") {
+      var sheet = getOrInitSectionSheet(ss, "cms_sections");
+      var sec = payload.section || payload;
+      var secId = String(sec.id || sec.section_id || ("sec-" + Date.now())).trim();
+      var data = sheet.getDataRange().getValues();
+      var foundRow = -1;
+
+      for (var r = 1; r < data.length; r++) {
+        if (String(data[r][0]).trim() === secId) {
+          foundRow = r + 1;
+          break;
+        }
+      }
+
+      var rowData = [
+        secId,
+        Number(sec.order || (foundRow > 1 ? data[foundRow - 1][1] : data.length)),
+        sec.type || "promo_strip",
+        sec.title || "Untitled Section",
+        sec.subtitle || "",
+        sec.headline || "",
+        sec.description || "",
+        sec.cta_text || "Explore",
+        sec.cta_link || "/pages/all-categories.html",
+        sec.bg_style || "neutral",
+        (sec.active !== false && sec.status !== "draft") ? "ACTIVE" : "DISABLED",
+        sec.updated_at || Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd HH:mm:ss")
+      ];
+
+      if (foundRow !== -1) {
+        for (var c = 0; c < rowData.length; c++) {
+          sheet.getRange(foundRow, c + 1).setValue(rowData[c]);
+        }
+      } else {
+        sheet.appendRow(rowData);
+      }
+      return createJsonResponse({ status: "success", section_id: secId });
+    }
+
+    // ── 11. DELETE CMS SECTION ──
+    if (action === "delete_cms_section" || action === "delete_section") {
+      var sheet = getOrInitSectionSheet(ss, "cms_sections");
+      var targetId = String(payload.id || payload.section_id || "").trim();
+      var data = sheet.getDataRange().getValues();
+      var deleted = false;
+
+      for (var r = 1; r < data.length; r++) {
+        if (String(data[r][0]).trim() === targetId) {
+          sheet.deleteRow(r + 1);
+          deleted = true;
+          break;
+        }
+      }
+      return createJsonResponse({ status: deleted ? "success" : "not_found", deleted: deleted });
+    }
+
+    // ── 12. SAVE CMS BANNER (BANNERS & SLIDER MANAGER) ──
+    if (action === "save_cms_banner" || action === "save_banner") {
+      var sheet = getOrInitSectionSheet(ss, "cms_banners");
+      var b = payload.banner || payload;
+      var banId = String(b.id || b.banner_id || ("banner-" + Date.now())).trim();
+      var data = sheet.getDataRange().getValues();
+      var foundRow = -1;
+
+      for (var r = 1; r < data.length; r++) {
+        if (String(data[r][0]).trim() === banId) {
+          foundRow = r + 1;
+          break;
+        }
+      }
+
+      var rowData = [
+        banId,
+        Number(b.order || (foundRow > 1 ? data[foundRow - 1][1] : data.length)),
+        b.title || "Promotional Banner",
+        b.headline || "",
+        b.subtitle || "",
+        b.desktop_img || "",
+        b.mobile_img || "",
+        b.btn_text || "View Products",
+        b.btn_link || "/pages/all-categories.html",
+        b.bg_color || "#0f172a",
+        b.bg_style || "gradient-dark",
+        b.badge_text || "Featured Deal",
+        b.click_action || "banner",
+        b.status || "published",
+        (b.active !== false && b.status === "published") ? "ACTIVE" : "DRAFT",
+        b.updated_at || Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd HH:mm:ss")
+      ];
+
+      if (foundRow !== -1) {
+        for (var c = 0; c < rowData.length; c++) {
+          sheet.getRange(foundRow, c + 1).setValue(rowData[c]);
+        }
+      } else {
+        sheet.appendRow(rowData);
+      }
+      return createJsonResponse({ status: "success", banner_id: banId });
+    }
+
+    // ── 13. DELETE CMS BANNER ──
+    if (action === "delete_cms_banner" || action === "delete_banner") {
+      var sheet = getOrInitSectionSheet(ss, "cms_banners");
+      var targetId = String(payload.id || payload.banner_id || "").trim();
+      var data = sheet.getDataRange().getValues();
+      var deleted = false;
+
+      for (var r = 1; r < data.length; r++) {
+        if (String(data[r][0]).trim() === targetId) {
+          sheet.deleteRow(r + 1);
+          deleted = true;
+          break;
+        }
+      }
+      return createJsonResponse({ status: deleted ? "success" : "not_found", deleted: deleted });
+    }
+
+    // ── 14. SAVE CMS MEDIA (GOOGLE DRIVE MEDIA LIBRARY) ──
+    if (action === "save_cms_media" || action === "save_media") {
+      var sheet = getOrInitSectionSheet(ss, "cms_media");
+      var m = payload.media || payload;
+      var medId = String(m.id || m.media_id || ("media-" + Date.now())).trim();
+      var data = sheet.getDataRange().getValues();
+      var foundRow = -1;
+
+      for (var r = 1; r < data.length; r++) {
+        if (String(data[r][0]).trim() === medId) {
+          foundRow = r + 1;
+          break;
+        }
+      }
+
+      var rowData = [
+        medId,
+        m.title || "Drive Asset",
+        m.drive_url || "",
+        m.direct_url || m.drive_url || "",
+        m.category || "General",
+        m.alt_text || m.title || "",
+        m.created_at || Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd")
+      ];
+
+      if (foundRow !== -1) {
+        for (var c = 0; c < rowData.length; c++) {
+          sheet.getRange(foundRow, c + 1).setValue(rowData[c]);
+        }
+      } else {
+        sheet.appendRow(rowData);
+      }
+      return createJsonResponse({ status: "success", media_id: medId });
+    }
+
+    // ── 15. DELETE CMS MEDIA ──
+    if (action === "delete_cms_media" || action === "delete_media") {
+      var sheet = getOrInitSectionSheet(ss, "cms_media");
+      var targetId = String(payload.id || payload.media_id || "").trim();
+      var data = sheet.getDataRange().getValues();
+      var deleted = false;
+
+      for (var r = 1; r < data.length; r++) {
+        if (String(data[r][0]).trim() === targetId) {
+          sheet.deleteRow(r + 1);
+          deleted = true;
+          break;
+        }
+      }
+      return createJsonResponse({ status: deleted ? "success" : "not_found", deleted: deleted });
+    }
+
+    // ── 16. SAVE CMS PAGE (WEBSITE PAGES & CONTENT) ──
+    if (action === "save_cms_page" || action === "save_page") {
+      var sheet = getOrInitSectionSheet(ss, "cms_pages");
+      var p = payload.page || payload;
+      var pageId = String(p.id || p.page_id || ("page-" + Date.now())).trim();
+      var data = sheet.getDataRange().getValues();
+      var foundRow = -1;
+
+      for (var r = 1; r < data.length; r++) {
+        if (String(data[r][0]).trim() === pageId) {
+          foundRow = r + 1;
+          break;
+        }
+      }
+
+      var rowData = [
+        pageId,
+        p.slug || "",
+        p.title || "Custom Page",
+        p.meta_title || p.title || "",
+        p.meta_description || "",
+        p.content || "",
+        p.status || "published",
+        p.created_at || Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd"),
+        Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd HH:mm:ss")
+      ];
+
+      if (foundRow !== -1) {
+        for (var c = 0; c < rowData.length; c++) {
+          sheet.getRange(foundRow, c + 1).setValue(rowData[c]);
+        }
+      } else {
+        sheet.appendRow(rowData);
+      }
+      return createJsonResponse({ status: "success", page_id: pageId });
+    }
+
+    // ── 17. DELETE CMS PAGE ──
+    if (action === "delete_cms_page" || action === "delete_page") {
+      var sheet = getOrInitSectionSheet(ss, "cms_pages");
+      var targetId = String(payload.id || payload.page_id || "").trim();
+      var data = sheet.getDataRange().getValues();
+      var deleted = false;
+
+      for (var r = 1; r < data.length; r++) {
+        if (String(data[r][0]).trim() === targetId) {
+          sheet.deleteRow(r + 1);
+          deleted = true;
+          break;
+        }
+      }
+      return createJsonResponse({ status: deleted ? "success" : "not_found", deleted: deleted });
+    }
+
+    // ── 18. SAVE CMS SETTINGS (HEADER, ANNOUNCEMENT BAR & SEO) ──
+    if (action === "save_cms_settings" || action === "save_header_seo") {
+      var sheet = getOrInitSectionSheet(ss, "cms_settings");
+      var settings = payload.settings || payload;
+      saveHeaderSeoSettings(sheet, settings);
+      return createJsonResponse({ status: "success", message: "Header & SEO settings saved to Google Sheet" });
+    }
+
+    // ── 19. BATCH MASTER SYNC CMS DATA TO SHEETS ──
+    if (action === "sync_all_cms_data" || action === "init_cms_sheets" || action === "setup_cms_sheets" || action === "create_cms_sheets") {
+      initHomepageSectionsSheet(ss);
+      initBannersSheet(ss);
+      initMediaSheet(ss);
+      initPagesSheet(ss);
+      initHeaderSeoSheet(ss);
+      var summary = syncAllCmsDataToSheets(ss, payload);
+      return createJsonResponse({
+        status: "success",
+        message: "All 5 CMS tabs created and data stored in Google Sheets!",
+        summary: summary
+      });
+    }
+
+    // ── 20. SAVE / UPDATE CUSTOMER ──
+    if (action === "save_customer") {
+      var sheet = ss.getSheetByName("Customers") || initCustomersSheet(ss);
+      var cObj = payload.customer || payload;
+      var cId = String(cObj.customer_id || cObj.id || ("CUST" + Date.now().toString().slice(-4))).trim();
+      var cData = sheet.getDataRange().getValues();
+      var foundRow = -1;
+
+      for (var r = 1; r < cData.length; r++) {
+        if (String(cData[r][0]).trim().toUpperCase() === cId.toUpperCase() ||
+            (cObj.phone && String(cData[r][2]).trim() === String(cObj.phone).trim())) {
+          foundRow = r + 1;
+          break;
+        }
+      }
+
+      var rowData = [
+        cId,
+        cObj.name || cObj.customer_name || "Customer",
+        cObj.phone || "",
+        cObj.email || "",
+        cObj.address || "",
+        cObj.city || "Sivakasi",
+        cObj.state || "Tamil Nadu",
+        Number(cObj.orders_count || 0),
+        Number(cObj.total_spent || 0),
+        cObj.last_order_date || Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd"),
+        cObj.status || "ACTIVE"
+      ];
+
+      if (foundRow !== -1) {
+        for (var ci = 0; ci < rowData.length; ci++) {
+          sheet.getRange(foundRow, ci + 1).setValue(rowData[ci]);
+        }
+      } else {
+        sheet.appendRow(rowData);
+      }
+      return createJsonResponse({ status: "success", customer_id: cId, updated: foundRow !== -1 });
+    }
+
+    // ── 21. DELETE CUSTOMER ──
+    if (action === "delete_customer") {
+      var sheet = ss.getSheetByName("Customers") || initCustomersSheet(ss);
+      var cId = String(payload.id || payload.customer_id || "").trim();
+      var cData = sheet.getDataRange().getValues();
+      var deleted = false;
+      for (var r = 1; r < cData.length; r++) {
+        if (String(cData[r][0]).trim().toUpperCase() === cId.toUpperCase()) {
+          sheet.deleteRow(r + 1);
+          deleted = true;
+          break;
+        }
+      }
+      return createJsonResponse({ status: deleted ? "success" : "not_found", customer_id: cId, deleted: deleted });
+    }
+
+    // ── 22. SAVE / UPDATE CATEGORY ──
+    if (action === "save_category") {
+      var sheet = ss.getSheetByName("Categories") || initCategoriesSheet(ss);
+      var cat = payload.category || payload;
+      var catId = String(cat.category_id || cat.id || ("CAT" + Date.now().toString().slice(-3))).trim();
+      var cData = sheet.getDataRange().getValues();
+      var foundRow = -1;
+      for (var r = 1; r < cData.length; r++) {
+        if (String(cData[r][0]).trim().toUpperCase() === catId.toUpperCase()) {
+          foundRow = r + 1;
+          break;
+        }
+      }
+      var rowData = [
+        catId,
+        cat.name || cat.title || "Packaging Division",
+        cat.slug || catId.toLowerCase(),
+        cat.description || "",
+        cat.status || "ACTIVE",
+        Number(cat.sort_order || cat.order || (foundRow !== -1 ? cData[foundRow - 1][5] : cData.length))
+      ];
+      if (foundRow !== -1) {
+        for (var ci = 0; ci < rowData.length; ci++) {
+          sheet.getRange(foundRow, ci + 1).setValue(rowData[ci]);
+        }
+      } else {
+        sheet.appendRow(rowData);
+      }
+      return createJsonResponse({ status: "success", category_id: catId, updated: foundRow !== -1 });
+    }
+
+    // ── 23. DELETE CATEGORY ──
+    if (action === "delete_category") {
+      var sheet = ss.getSheetByName("Categories") || initCategoriesSheet(ss);
+      var catId = String(payload.id || payload.category_id || "").trim();
+      var cData = sheet.getDataRange().getValues();
+      var deleted = false;
+      for (var r = 1; r < cData.length; r++) {
+        if (String(cData[r][0]).trim().toUpperCase() === catId.toUpperCase()) {
+          sheet.deleteRow(r + 1);
+          deleted = true;
+          break;
+        }
+      }
+      return createJsonResponse({ status: deleted ? "success" : "not_found", category_id: catId, deleted: deleted });
+    }
+
+    // ── 24. DELETE SUPPLIER ──
+    if (action === "delete_supplier") {
+      var sheet = ss.getSheetByName("Suppliers") || initSuppliersSheet(ss);
+      var supId = String(payload.id || payload.supplier_id || "").trim();
+      var sData = sheet.getDataRange().getValues();
+      var deleted = false;
+      for (var r = 1; r < sData.length; r++) {
+        if (String(sData[r][0]).trim().toUpperCase() === supId.toUpperCase()) {
+          sheet.deleteRow(r + 1);
+          deleted = true;
+          break;
+        }
+      }
+      return createJsonResponse({ status: deleted ? "success" : "not_found", supplier_id: supId, deleted: deleted });
+    }
+
+    // ── 25. DELETE PURCHASE ──
+    if (action === "delete_purchase") {
+      var sheet = ss.getSheetByName("Purchases") || initPurchasesSheet(ss);
+      var purId = String(payload.id || payload.purchase_id || "").trim();
+      var pData = sheet.getDataRange().getValues();
+      var deleted = false;
+      for (var r = 1; r < pData.length; r++) {
+        if (String(pData[r][0]).trim().toUpperCase() === purId.toUpperCase()) {
+          sheet.deleteRow(r + 1);
+          deleted = true;
+          break;
+        }
+      }
+      return createJsonResponse({ status: deleted ? "success" : "not_found", purchase_id: purId, deleted: deleted });
+    }
+
+    // ── 26. DELETE AGENT ──
+    if (action === "delete_agent") {
+      var sheet = ss.getSheetByName("Agents") || initAgentsSheet(ss);
+      var agtId = String(payload.id || payload.agent_id || "").trim();
+      var aData = sheet.getDataRange().getValues();
+      var deleted = false;
+      for (var r = 1; r < aData.length; r++) {
+        if (String(aData[r][0]).trim().toUpperCase() === agtId.toUpperCase()) {
+          sheet.deleteRow(r + 1);
+          deleted = true;
+          break;
+        }
+      }
+      return createJsonResponse({ status: deleted ? "success" : "not_found", agent_id: agtId, deleted: deleted });
+    }
+
+    // ── 27. UNIVERSAL DATA STORE RECORD SAVE / UPDATE (ANY SECTION) ──
+    if (action === "save_record" || action === "save_store_record") {
+      var secName = String(payload.section || payload.tab || "Products").trim();
+      var tabName = resolveSectionTabName(secName);
+      var sheet = ss.getSheetByName(tabName) || getOrInitSectionSheet(ss, tabName);
+      if (!sheet) {
+        return createJsonResponse({ status: "error", message: "Sheet tab not found: " + tabName });
+      }
+
+      var record = payload.record || payload.data || payload;
+      var idKey = String(payload.id_key || payload.idKey || "id").trim();
+      var recordId = String(payload.id || record[idKey] || record.id || record[idKey.toLowerCase()] || record.key || record.sku || "").trim();
+
+      var dataRange = sheet.getDataRange();
+      var values = dataRange.getValues();
+      var headers = values[0] || [];
+
+      // Find primary key column index
+      var pkColIdx = 0;
+      if (idKey) {
+        for (var hi = 0; hi < headers.length; hi++) {
+          var hName = String(headers[hi]).toLowerCase().replace(/[\s_\-]+/g, "");
+          var targetK = idKey.toLowerCase().replace(/[\s_\-]+/g, "");
+          if (hName === targetK || hName.includes(targetK) || targetK.includes(hName) ||
+              (hName.includes("id") && (targetK === "id" || targetK.includes("id"))) ||
+              (hName.includes("key") && (targetK === "key" || targetK.includes("key")))) {
+            pkColIdx = hi;
+            break;
+          }
+        }
+      }
+
+      var foundRow = -1;
+      if (recordId) {
+        for (var r = 1; r < values.length; r++) {
+          if (String(values[r][pkColIdx]).trim().toUpperCase() === recordId.toUpperCase()) {
+            foundRow = r + 1;
+            break;
+          }
+        }
+      }
+
+      // Map record properties to sheet headers
+      var rowValues = [];
+      for (var hi = 0; hi < headers.length; hi++) {
+        var headerRaw = String(headers[hi]).trim();
+        var headerClean = headerRaw.toLowerCase().replace(/[\s_\-]+/g, "");
+        var val = undefined;
+
+        // Try direct key match
+        if (record[headerRaw] !== undefined) {
+          val = record[headerRaw];
+        } else {
+          for (var rk in record) {
+            if (rk.toLowerCase().replace(/[\s_\-]+/g, "") === headerClean) {
+              val = record[rk];
+              break;
+            }
+          }
+        }
+
+        // Cross-domain Aliases:
+        if (val === undefined || val === null || val === "") {
+          if (headerClean === "sectionid" || headerClean === "bannerid" || headerClean === "mediaid" || headerClean === "pageid" || headerClean === "productid" || headerClean === "itemcode" || headerClean === "purchaseid" || headerClean === "supplierid" || headerClean === "agentid" || headerClean === "customerid" || headerClean === "orderid" || headerClean === "settingkey") {
+            val = record.id || record.key || record.code || record.sku || recordId;
+          } else if (headerClean === "settingvalue") {
+            val = record.value !== undefined ? record.value : record.setting_value;
+          } else if (headerClean === "status") {
+            if (record.active !== undefined) val = (record.active === true || record.active === "true") ? "ACTIVE" : "DISABLED";
+            else if (record.status !== undefined) val = String(record.status).toUpperCase();
+          } else if (headerClean === "active") {
+            if (record.status !== undefined) val = (record.status === "published" || record.status === "ACTIVE");
+            else if (record.active !== undefined) val = record.active;
+          } else if (headerClean === "metatitle") {
+            val = record.meta_title || record.title;
+          } else if (headerClean === "metadescription") {
+            val = record.meta_description || record.description;
+          }
+        }
+
+        if (val === undefined || val === null) {
+          if (foundRow !== -1 && values[foundRow - 1][hi] !== undefined) {
+            val = values[foundRow - 1][hi];
+          } else {
+            val = (hi === pkColIdx && recordId) ? recordId : "";
+          }
+        }
+        if (typeof val === "object") val = JSON.stringify(val);
+        rowValues.push(val);
+      }
+
+      if (foundRow !== -1) {
+        for (var c = 0; c < rowValues.length; c++) {
+          sheet.getRange(foundRow, c + 1).setValue(rowValues[c]);
+        }
+      } else {
+        sheet.appendRow(rowValues);
+      }
+
+      return createJsonResponse({
+        status: "success",
+        message: "Record saved in Google Sheet tab: " + tabName,
+        section: secName,
+        tab_name: tabName,
+        id: recordId,
+        updated: foundRow !== -1
+      });
+    }
+
+    // ── 28. UNIVERSAL DATA STORE RECORD DELETE (ANY SECTION) ──
+    if (action === "delete_record" || action === "delete_store_record") {
+      var secName = String(payload.section || payload.tab || "Products").trim();
+      var tabName = resolveSectionTabName(secName);
+      var sheet = ss.getSheetByName(tabName);
+      if (!sheet) {
+        return createJsonResponse({ status: "error", message: "Sheet tab not found: " + tabName });
+      }
+
+      var recordId = String(payload.id || payload.record_id || "").trim();
+      var idKey = String(payload.id_key || payload.idKey || "").trim();
+
+      var values = sheet.getDataRange().getValues();
+      var headers = values[0] || [];
+
+      var pkColIdx = 0;
+      if (idKey) {
+        for (var hi = 0; hi < headers.length; hi++) {
+          var hName = String(headers[hi]).toLowerCase().replace(/[\s_\-]+/g, "");
+          var targetK = idKey.toLowerCase().replace(/[\s_\-]+/g, "");
+          if (hName === targetK || hName.includes(targetK) || targetK.includes(hName) ||
+              (hName.includes("id") && (targetK === "id" || targetK.includes("id"))) ||
+              (hName.includes("key") && (targetK === "key" || targetK.includes("key")))) {
+            pkColIdx = hi;
+            break;
+          }
+        }
+      }
+
+      var deleted = false;
+      for (var r = values.length - 1; r >= 1; r--) {
+        if (String(values[r][pkColIdx]).trim().toUpperCase() === recordId.toUpperCase()) {
+          sheet.deleteRow(r + 1);
+          deleted = true;
+          break;
+        }
+      }
+
+      return createJsonResponse({
+        status: deleted ? "success" : "not_found",
+        message: deleted ? ("Record " + recordId + " deleted from " + tabName) : ("Record not found"),
+        section: secName,
+        tab_name: tabName,
+        id: recordId,
+        deleted: deleted
+      });
+    }
+
+    // ── 29. UNIVERSAL DATA STORE FULL SYNC (PUSH ALL RECORDS TO A SHEET TAB) ──
+    if (action === "sync_section_data" || action === "sync_store_data") {
+      var secName = String(payload.section || payload.tab || "").trim();
+      var tabName = resolveSectionTabName(secName);
+      var records = Array.isArray(payload.records) ? payload.records : (Array.isArray(payload.data) ? payload.data : []);
+      var sheet = ss.getSheetByName(tabName) || getOrInitSectionSheet(ss, tabName);
+      if (!sheet) {
+        return createJsonResponse({ status: "error", message: "Sheet tab not found: " + tabName });
+      }
+
+      // Preserve header row, clear data rows
+      var lastRow = sheet.getLastRow();
+      if (lastRow > 1) {
+        sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).clearContent();
+      }
+
+      var headers = sheet.getRange(1, 1, 1, Math.max(1, sheet.getLastColumn())).getValues()[0] || [];
+      var rowsToAppend = [];
+
+      records.forEach(function(rec) {
+        var row = [];
+        for (var hi = 0; hi < headers.length; hi++) {
+          var hName = String(headers[hi]).toLowerCase().replace(/[\s_\-]+/g, "");
+          var val = undefined;
+          for (var k in rec) {
+            if (k.toLowerCase().replace(/[\s_\-]+/g, "") === hName) {
+              val = rec[k];
+              break;
+            }
+          }
+          if (val === undefined || val === null || val === "") {
+            if (hName === "sectionid" || hName === "bannerid" || hName === "mediaid" || hName === "pageid" || hName === "productid" || hName === "itemcode" || hName === "purchaseid" || hName === "supplierid" || hName === "agentid" || hName === "customerid" || hName === "orderid" || hName === "settingkey") {
+              val = rec.id || rec.key || rec.code || rec.sku;
+            } else if (hName === "settingvalue") {
+              val = rec.value !== undefined ? rec.value : rec.setting_value;
+            } else if (hName === "status") {
+              if (rec.active !== undefined) val = (rec.active === true || rec.active === "true") ? "ACTIVE" : "DISABLED";
+              else if (rec.status !== undefined) val = String(rec.status).toUpperCase();
+            } else if (hName === "active") {
+              if (rec.status !== undefined) val = (rec.status === "published" || rec.status === "ACTIVE");
+              else if (rec.active !== undefined) val = rec.active;
+            } else if (hName === "metatitle") {
+              val = rec.meta_title || rec.title;
+            } else if (hName === "metadescription") {
+              val = rec.meta_description || rec.description;
+            }
+          }
+          if (val === undefined || val === null) val = "";
+          if (typeof val === "object") val = JSON.stringify(val);
+          row.push(val);
+        }
+        rowsToAppend.push(row);
+      });
+
+      if (rowsToAppend.length > 0) {
+        sheet.getRange(2, 1, rowsToAppend.length, headers.length).setValues(rowsToAppend);
+      }
+
+      return createJsonResponse({
+        status: "success",
+        message: "Synchronized " + rowsToAppend.length + " rows into tab: " + tabName,
+        tab_name: tabName,
+        rows_synced: rowsToAppend.length
+      });
+    }
+
+
+
     return createJsonResponse({ status: "error", message: "Unknown action: " + action });
   } catch (err) {
     return createJsonResponse({ status: "error", error: err.toString() });
@@ -667,13 +1772,82 @@ function doPost(e) {
 }
 
 // ── SECTION LINK CHECKER & AUTO-LINKER ──
+function findExistingSectionSheet(ss, secIdentifier) {
+  if (!ss) ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!secIdentifier) return null;
+  var resolved = resolveSectionTabName(secIdentifier);
+
+  // 1. Direct name lookup
+  var sheet = ss.getSheetByName(resolved) || ss.getSheetByName(secIdentifier);
+  if (sheet) return sheet;
+
+  // 2. Scan all sheets for match against ID, name, or aliases
+  var allSheets = ss.getSheets();
+  var cleanTarget = String(secIdentifier).trim().toLowerCase().replace(/[\s_\-]+/g, "");
+  var cleanResolved = String(resolved).trim().toLowerCase().replace(/[\s_\-]+/g, "");
+
+  var secMeta = null;
+  for (var m = 0; m < ALL_BUSINESS_SECTIONS.length; m++) {
+    var b = ALL_BUSINESS_SECTIONS[m];
+    if (b.name === resolved || b.id === secIdentifier || b.name === secIdentifier || b.id === resolved) {
+      secMeta = b;
+      break;
+    }
+  }
+
+  for (var i = 0; i < allSheets.length; i++) {
+    var sName = allSheets[i].getName();
+    var cleanS = sName.trim().toLowerCase().replace(/[\s_\-]+/g, "");
+    if (cleanS === cleanTarget || cleanS === cleanResolved) {
+      return allSheets[i];
+    }
+    if (secMeta && secMeta.aliases) {
+      for (var a = 0; a < secMeta.aliases.length; a++) {
+        if (cleanS === String(secMeta.aliases[a]).trim().toLowerCase().replace(/[\s_\-]+/g, "")) {
+          return allSheets[i];
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function getOrInitSectionSheet(ss, tabName) {
+  if (!ss) ss = SpreadsheetApp.getActiveSpreadsheet();
+  var existing = findExistingSectionSheet(ss, tabName);
+  if (existing) return existing;
+
+  var resolved = resolveSectionTabName(tabName);
+  switch (resolved) {
+    case "Products": return initProductsSheet(ss);
+    case "Categories": return initCategoriesSheet(ss);
+    case "Orders": return initOrdersSheet(ss);
+    case "Customers": return initCustomersSheet(ss);
+    case "Sales": return initSalesSheet(ss);
+    case "Inventory": return initInventorySheet(ss);
+    case "Purchases": return initPurchasesSheet(ss);
+    case "Suppliers": return initSuppliersSheet(ss);
+    case "Agents": return initAgentsSheet(ss);
+    case "Bill_Settings": return initBillSettingsSheet(ss);
+    case "Raw Materials": return initRawMaterialsSheet(ss);
+    case "Our Services": return initServicesSheet(ss);
+    case "Website Content": return initWebsiteContentSheet(ss);
+    case "Homepage Section Builder": return initHomepageSectionsSheet(ss);
+    case "Banners & Slider Manager": return initBannersSheet(ss);
+    case "Google Drive Media Library": return initMediaSheet(ss);
+    case "Website Pages & Content": return initPagesSheet(ss);
+    case "Header, Announcement Bar & SEO": return initHeaderSeoSheet(ss);
+    default: return ss.getSheetByName(tabName) || ss.insertSheet(tabName);
+  }
+}
+
 function checkAndVerifyAllSectionsLinked(ss, autoCreateMissing) {
   var results = [];
   var missingCreated = [];
   var allLinked = true;
 
   ALL_BUSINESS_SECTIONS.forEach(function(sec) {
-    var sheet = ss.getSheetByName(sec.name);
+    var sheet = findExistingSectionSheet(ss, sec.name) || findExistingSectionSheet(ss, sec.id);
     var exists = (sheet !== null);
 
     if (!exists && autoCreateMissing) {
@@ -712,7 +1886,7 @@ function checkAndVerifyAllSectionsLinked(ss, autoCreateMissing) {
       section_id: sec.id,
       section: sec.name,
       title: sec.title,
-      tab_name: sec.name,
+      tab_name: sheet ? sheet.getName() : sec.name,
       linked: exists,
       row_count: rowCount,
       columns_count: columnCount,
@@ -730,40 +1904,33 @@ function checkAndVerifyAllSectionsLinked(ss, autoCreateMissing) {
   };
 }
 
-function getOrInitSectionSheet(ss, tabName) {
-  switch (tabName) {
-    case "Products": return initProductsSheet(ss);
-    case "Categories": return initCategoriesSheet(ss);
-    case "Orders": return initOrdersSheet(ss);
-    case "Customers": return initCustomersSheet(ss);
-    case "Sales": return initSalesSheet(ss);
-    case "Inventory": return initInventorySheet(ss);
-    case "Purchases": return initPurchasesSheet(ss);
-    case "Suppliers": return initSuppliersSheet(ss);
-    case "Agents": return initAgentsSheet(ss);
-    case "Bill_Settings": return initBillSettingsSheet(ss);
-    default: return null;
-  }
-}
-
 // ── SCAN ALL SECTIONS (GOOGLE SHEET > DATABASE) ──
 function scanAllSections(ss) {
-  // Ensure all 10 tabs exist
+  // Ensure all 15 master & CMS tabs exist
   checkAndVerifyAllSectionsLinked(ss, true);
 
   // Clean ghost rows on all tabs
   cleanAllGhostRows();
 
-  var pSheet = ss.getSheetByName("Products");
-  var cSheet = ss.getSheetByName("Categories");
-  var oSheet = ss.getSheetByName("Orders");
-  var cuSheet = ss.getSheetByName("Customers");
-  var sSheet = ss.getSheetByName("Sales");
-  var iSheet = ss.getSheetByName("Inventory");
-  var purSheet = ss.getSheetByName("Purchases");
-  var supSheet = ss.getSheetByName("Suppliers");
-  var aSheet = ss.getSheetByName("Agents");
-  var bSheet = ss.getSheetByName("Bill_Settings");
+  var pSheet = getOrInitSectionSheet(ss, "Products");
+  var cSheet = getOrInitSectionSheet(ss, "Categories");
+  var oSheet = getOrInitSectionSheet(ss, "Orders");
+  var cuSheet = getOrInitSectionSheet(ss, "Customers");
+  var sSheet = getOrInitSectionSheet(ss, "Sales");
+  var iSheet = getOrInitSectionSheet(ss, "Inventory");
+  var purSheet = getOrInitSectionSheet(ss, "Purchases");
+  var supSheet = getOrInitSectionSheet(ss, "Suppliers");
+  var aSheet = getOrInitSectionSheet(ss, "Agents");
+  var bSheet = getOrInitSectionSheet(ss, "Bill_Settings");
+  var rmSheet = getOrInitSectionSheet(ss, "Raw Materials");
+  var srvSheet = getOrInitSectionSheet(ss, "Our Services");
+  var wcSheet = getOrInitSectionSheet(ss, "Website Content");
+
+  var secSheet = getOrInitSectionSheet(ss, "cms_sections");
+  var banSheet = getOrInitSectionSheet(ss, "cms_banners");
+  var medSheet = getOrInitSectionSheet(ss, "cms_media");
+  var pagSheet = getOrInitSectionSheet(ss, "cms_pages");
+  var setSheet = getOrInitSectionSheet(ss, "cms_settings");
 
   var products = pSheet ? getSheetDataAsJson(pSheet) : [];
   var categories = cSheet ? getSheetDataAsJson(cSheet) : [];
@@ -775,6 +1942,36 @@ function scanAllSections(ss) {
   var suppliers = supSheet ? getSheetDataAsJson(supSheet) : [];
   var agents = aSheet ? getSheetDataAsJson(aSheet) : [];
   var billSettings = bSheet ? getSheetDataAsJson(bSheet) : [];
+  var rawMaterials = rmSheet ? getSheetDataAsJson(rmSheet) : [];
+  var services = srvSheet ? getSheetDataAsJson(srvSheet) : [];
+
+  var rawWc = wcSheet ? getSheetDataAsJson(wcSheet) : [];
+  var websiteContent = {};
+  if (Array.isArray(rawWc) && rawWc.length > 0) {
+    rawWc.forEach(function(row) {
+      var k = String(row.section_key || row.key || row.id || "").trim().toLowerCase();
+      var cJson = row.content_json || row.json || row.value;
+      try {
+        var parsed = (typeof cJson === "string") ? JSON.parse(cJson) : cJson;
+        if (k === "story") websiteContent.story = parsed;
+        else if (k === "metrics") websiteContent.metrics = parsed;
+        else if (k === "esteemed_clients") websiteContent.esteemed_clients = parsed;
+        else if (k === "impactful_work") websiteContent.impactful_work = parsed;
+        else if (k === "specialized_divisions") websiteContent.specialized_divisions = parsed;
+        else if (k.startsWith("seo_")) {
+          if (!websiteContent.pages_seo) websiteContent.pages_seo = {};
+          var pk = k.replace(/^seo_/, "");
+          websiteContent.pages_seo[pk] = parsed;
+        }
+      } catch (_) {}
+    });
+  }
+
+  var sections = secSheet ? getSheetDataAsJson(secSheet) : [];
+  var banners = banSheet ? getSheetDataAsJson(banSheet) : [];
+  var media = medSheet ? getSheetDataAsJson(medSheet) : [];
+  var pages = pagSheet ? getSheetDataAsJson(pagSheet) : [];
+  var headerSeo = setSheet ? parseHeaderSeoSettings(getSheetDataAsJson(setSheet)) : {};
 
   return {
     scanned_at: new Date().toISOString(),
@@ -789,7 +1986,15 @@ function scanAllSections(ss) {
       purchases: purchases.length,
       suppliers: suppliers.length,
       agents: agents.length,
-      bill_settings: billSettings.length
+      bill_settings: billSettings.length,
+      raw_materials: rawMaterials.length,
+      services: services.length,
+      website_content: rawWc.length,
+      homepage_sections: sections.length,
+      banners: banners.length,
+      media: media.length,
+      pages: pages.length,
+      header_seo: Object.keys(headerSeo).length
     },
     data: {
       products: products,
@@ -801,7 +2006,15 @@ function scanAllSections(ss) {
       purchases: purchases,
       suppliers: suppliers,
       agents: agents,
-      bill_settings: billSettings
+      bill_settings: billSettings,
+      raw_materials: rawMaterials,
+      services: services,
+      website_content: websiteContent,
+      homepage_sections: sections,
+      banners: banners,
+      media: media,
+      pages: pages,
+      header_seo: headerSeo
     }
   };
 }
@@ -1064,10 +2277,287 @@ function syncAllMasterDataToSheets(ss, payload) {
     }
   }
 
+  // 10b. Raw Materials
+  if (payload.raw_materials && Array.isArray(payload.raw_materials) && payload.raw_materials.length > 0) {
+    var rmSheet = ss.getSheetByName("Raw Materials") || initRawMaterialsSheet(ss);
+    rmSheet.clearContents();
+    var rmHeaders = ["material_id", "name", "category", "gsm_thickness", "size_dimension", "stock_quantity", "unit", "reorder_threshold", "unit_cost", "total_valuation", "supplier_name", "health", "status", "location", "created_date", "updated_at"];
+    rmSheet.appendRow(rmHeaders);
+    formatHeaderRow(rmSheet, "#0d9488");
+    payload.raw_materials.forEach(function(rm) {
+      rmSheet.appendRow([
+        rm.material_id || rm.id || "",
+        rm.name || "",
+        rm.category || "",
+        rm.gsm_thickness || "",
+        rm.size_dimension || "",
+        Number(rm.stock_quantity || rm.stock || 0),
+        rm.unit || "Sheets",
+        Number(rm.reorder_threshold || rm.min_stock || 100),
+        Number(rm.unit_cost || rm.cost || 0),
+        Number(rm.total_valuation || ((rm.stock_quantity || 0) * (rm.unit_cost || 0))),
+        rm.supplier_name || "",
+        rm.health || "HEALTHY",
+        rm.status || "ACTIVE",
+        rm.location || "",
+        rm.created_date || Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd"),
+        rm.updated_at || Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd")
+      ]);
+    });
+    summary.push("Raw Materials synced (" + payload.raw_materials.length + ")");
+  }
+
+  // 10c. Our Services
+  if (payload.services && Array.isArray(payload.services) && payload.services.length > 0) {
+    var srvSheet = ss.getSheetByName("Our_Services") || ss.getSheetByName("Our Services") || initServicesSheet(ss);
+    srvSheet.clearContents();
+    var srvHeaders = ["service_id", "name", "description", "unit_type", "price", "status", "created_date"];
+    srvSheet.appendRow(srvHeaders);
+    formatHeaderRow(srvSheet, "#4f46e5");
+    payload.services.forEach(function(s) {
+      srvSheet.appendRow([
+        s.service_id || s.id || "",
+        s.name || "",
+        s.description || "",
+        s.unit_type || "PP",
+        Number(s.price || 0),
+        s.status || "Active",
+        s.created_date || Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd")
+      ]);
+    });
+    summary.push("Our Services synced (" + payload.services.length + ")");
+  }
+
+  // 10d. Website Content & Sections
+  if (payload.website_content && typeof payload.website_content === "object") {
+    var wcSheet = ss.getSheetByName("Website Content") || initWebsiteContentSheet(ss);
+    wcSheet.clearContents();
+    var wcHeaders = ["section_key", "section_title", "summary", "content_json", "status", "updated_at"];
+    wcSheet.appendRow(wcHeaders);
+    formatHeaderRow(wcSheet, "#6366f1");
+    var nowStr = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd HH:mm:ss");
+    var wc = payload.website_content;
+    var rowsToAppend = [];
+    if (wc.story) rowsToAppend.push(["story", wc.story.title || "Our Story & Legacy", wc.story.subtitle || "Founding & History", JSON.stringify(wc.story), "ACTIVE", nowStr]);
+    if (wc.metrics) rowsToAppend.push(["metrics", "Key Stats & Experience", "Years Experience, Projects Done, Happy Clients, Satisfied Clients", JSON.stringify(wc.metrics), "ACTIVE", nowStr]);
+    if (Array.isArray(wc.esteemed_clients)) rowsToAppend.push(["esteemed_clients", "Our Esteemed Clients & Brands", wc.esteemed_clients.length + " Client Brands", JSON.stringify(wc.esteemed_clients), "ACTIVE", nowStr]);
+    if (Array.isArray(wc.impactful_work)) rowsToAppend.push(["impactful_work", "Showcasing Our Most Impactful Work", wc.impactful_work.length + " Impactful Projects", JSON.stringify(wc.impactful_work), "ACTIVE", nowStr]);
+    if (Array.isArray(wc.specialized_divisions)) rowsToAppend.push(["specialized_divisions", "Explore Specialized Divisions", wc.specialized_divisions.length + " Specialized Divisions", JSON.stringify(wc.specialized_divisions), "ACTIVE", nowStr]);
+    if (wc.pages_seo && typeof wc.pages_seo === "object") {
+      Object.keys(wc.pages_seo).forEach(function(pk) {
+        var p = wc.pages_seo[pk];
+        rowsToAppend.push(["seo_" + pk, (p.name || pk) + " Page SEO", p.meta_title || p.url || "", JSON.stringify(p), "ACTIVE", nowStr]);
+      });
+    }
+    rowsToAppend.forEach(function(r) { wcSheet.appendRow(r); });
+    summary.push("Website Content synced (" + rowsToAppend.length + " sections)");
+  }
+
+  // 11. CMS Batch Sync (if payload has CMS data)
+  if (payload.banners || payload.sections || payload.media || payload.pages || payload.settings) {
+    var cmsSummary = syncAllCmsDataToSheets(ss, payload);
+    summary = summary.concat(cmsSummary);
+  }
+
   return summary;
 }
 
-// ── MASTER DATABASE TAB INITIALIZER (ALL 10 CORE BUSINESS TABS) ──
+// ── PARSE & SAVE HEADER, ANNOUNCEMENT BAR & SEO SETTINGS ──
+function parseHeaderSeoSettings(rows) {
+  var settings = {
+    announcement_bar: { enabled: true, text: "🎉 Special Sivakasi Factory Direct Rates on Festive Cartons & Sweet Boxes! Free Delivery on orders over ₹35,000.", link: "/pages/quotation.html", bg_color: "#1b1c1f", text_color: "#A0ED32" },
+    contact: { phone: "+91 87784 83441", email: "colourgraphiczdesigner@gmail.com", address: "381/E Amman Match Back Side TTL, Sivakasi", whatsapp: "8778483441" },
+    branding: { site_title: "Sri Mahavishnu Colour Graphicz" },
+    promo_popup: { enabled: true, title: "🔥 Ongoing Sivakasi Factory Offer!", subtitle: "Flat 15% OFF on Custom Cartons, Rigid Sweet Boxes & Commercial Offset Printing.", coupon_code: "FESTIVE15", discount_badge: "15% OFF", image_url: "/assets/images/hero-card1.webp", cta_text: "Claim Offer & Get Quote", cta_link: "/pages/quotation.html?coupon=FESTIVE15", whatsapp_link: "https://wa.me/918778483441" }
+  };
+
+  if (!Array.isArray(rows) || rows.length === 0) return settings;
+
+  rows.forEach(function(r) {
+    var key = String(r.setting_key || r.key || r[0] || "").toUpperCase().trim();
+    var val = String(r.setting_value || r.value || r[2] || "").trim();
+
+    if (key === "ANNOUNCEMENT_ENABLED") settings.announcement_bar.enabled = (val !== "false");
+    else if (key === "ANNOUNCEMENT_TEXT") settings.announcement_bar.text = val;
+    else if (key === "ANNOUNCEMENT_LINK") settings.announcement_bar.link = val;
+    else if (key === "ANNOUNCEMENT_BG_COLOR") settings.announcement_bar.bg_color = val;
+    else if (key === "ANNOUNCEMENT_TEXT_COLOR") settings.announcement_bar.text_color = val;
+    else if (key === "CONTACT_PHONE") settings.contact.phone = val;
+    else if (key === "CONTACT_WHATSAPP") settings.contact.whatsapp = val;
+    else if (key === "CONTACT_EMAIL") settings.contact.email = val;
+    else if (key === "CONTACT_ADDRESS") settings.contact.address = val;
+    else if (key === "BRAND_SITE_TITLE") settings.branding.site_title = val;
+    else if (key === "POPUP_ENABLED") settings.promo_popup.enabled = (val !== "false");
+    else if (key === "POPUP_TITLE") settings.promo_popup.title = val;
+    else if (key === "POPUP_SUBTITLE") settings.promo_popup.subtitle = val;
+    else if (key === "POPUP_COUPON_CODE") settings.promo_popup.coupon_code = val;
+    else if (key === "POPUP_DISCOUNT_BADGE") settings.promo_popup.discount_badge = val;
+    else if (key === "POPUP_IMAGE_URL") settings.promo_popup.image_url = val;
+    else if (key === "POPUP_CTA_TEXT") settings.promo_popup.cta_text = val;
+    else if (key === "POPUP_CTA_LINK") settings.promo_popup.cta_link = val;
+    else if (key === "POPUP_WA_LINK") settings.promo_popup.whatsapp_link = val;
+  });
+
+  return settings;
+}
+
+function saveHeaderSeoSettings(sheet, settings) {
+  if (!settings || typeof settings !== "object") return;
+  var bData = sheet.getDataRange().getValues();
+
+  var map = {};
+  if (settings.announcement_bar) {
+    var ann = settings.announcement_bar;
+    if (ann.enabled !== undefined) map["ANNOUNCEMENT_ENABLED"] = String(ann.enabled);
+    if (ann.text !== undefined) map["ANNOUNCEMENT_TEXT"] = String(ann.text);
+    if (ann.link !== undefined) map["ANNOUNCEMENT_LINK"] = String(ann.link);
+    if (ann.bg_color !== undefined) map["ANNOUNCEMENT_BG_COLOR"] = String(ann.bg_color);
+    if (ann.text_color !== undefined) map["ANNOUNCEMENT_TEXT_COLOR"] = String(ann.text_color);
+  }
+  if (settings.contact) {
+    var con = settings.contact;
+    if (con.phone !== undefined) map["CONTACT_PHONE"] = String(con.phone);
+    if (con.whatsapp !== undefined) map["CONTACT_WHATSAPP"] = String(con.whatsapp);
+    if (con.email !== undefined) map["CONTACT_EMAIL"] = String(con.email);
+    if (con.address !== undefined) map["CONTACT_ADDRESS"] = String(con.address);
+  }
+  if (settings.branding && settings.branding.site_title !== undefined) {
+    map["BRAND_SITE_TITLE"] = String(settings.branding.site_title);
+  }
+  if (settings.promo_popup) {
+    var pop = settings.promo_popup;
+    if (pop.enabled !== undefined) map["POPUP_ENABLED"] = String(pop.enabled);
+    if (pop.title !== undefined) map["POPUP_TITLE"] = String(pop.title);
+    if (pop.subtitle !== undefined || pop.message !== undefined) map["POPUP_SUBTITLE"] = String(pop.subtitle || pop.message);
+    if (pop.coupon_code !== undefined) map["POPUP_COUPON_CODE"] = String(pop.coupon_code);
+    if (pop.discount_badge !== undefined) map["POPUP_DISCOUNT_BADGE"] = String(pop.discount_badge);
+    if (pop.image_url !== undefined) map["POPUP_IMAGE_URL"] = String(pop.image_url);
+    if (pop.cta_text !== undefined) map["POPUP_CTA_TEXT"] = String(pop.cta_text);
+    if (pop.cta_link !== undefined) map["POPUP_CTA_LINK"] = String(pop.cta_link);
+    if (pop.whatsapp_link !== undefined) map["POPUP_WA_LINK"] = String(pop.whatsapp_link);
+  }
+
+  var nowStr = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd HH:mm:ss");
+  Object.keys(map).forEach(function(k) {
+    var matched = false;
+    for (var r = 1; r < bData.length; r++) {
+      if (String(bData[r][0]).toUpperCase().trim() === k) {
+        sheet.getRange(r + 1, 3).setValue(map[k]);
+        sheet.getRange(r + 1, 5).setValue(nowStr);
+        matched = true;
+        break;
+      }
+    }
+    if (!matched) {
+      sheet.appendRow([k, "custom", map[k], "Settings value", nowStr]);
+    }
+  });
+}
+
+function syncAllCmsDataToSheets(ss, payload) {
+  var summary = [];
+  if (payload.sections && Array.isArray(payload.sections)) {
+    var sSheet = getOrInitSectionSheet(ss, "cms_sections");
+    sSheet.clearContents();
+    sSheet.appendRow(["section_id", "order", "type", "title", "subtitle", "headline", "description", "cta_text", "cta_link", "bg_style", "status", "updated_at"]);
+    formatHeaderRow(sSheet, "#06b6d4");
+    payload.sections.forEach(function(sec, idx) {
+      sSheet.appendRow([
+        sec.id || ("sec-" + (idx + 1)),
+        Number(sec.order || (idx + 1)),
+        sec.type || "section",
+        sec.title || "",
+        sec.subtitle || "",
+        sec.headline || "",
+        sec.description || "",
+        sec.cta_text || "",
+        sec.cta_link || "",
+        sec.bg_style || "neutral",
+        sec.active !== false ? "ACTIVE" : "DISABLED",
+        sec.updated_at || Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd HH:mm:ss")
+      ]);
+    });
+    summary.push("Homepage sections synced (" + payload.sections.length + ")");
+  }
+
+  if (payload.banners && Array.isArray(payload.banners)) {
+    var bSheet = getOrInitSectionSheet(ss, "cms_banners");
+    bSheet.clearContents();
+    bSheet.appendRow(["banner_id", "order", "title", "headline", "subtitle", "desktop_img", "mobile_img", "btn_text", "btn_link", "bg_color", "bg_style", "badge_text", "click_action", "status", "active", "updated_at"]);
+    formatHeaderRow(bSheet, "#f59e0b");
+    payload.banners.forEach(function(b, idx) {
+      bSheet.appendRow([
+        b.id || ("banner-" + (idx + 1)),
+        Number(b.order || (idx + 1)),
+        b.title || "",
+        b.headline || "",
+        b.subtitle || "",
+        b.desktop_img || "",
+        b.mobile_img || "",
+        b.btn_text || "View Products",
+        b.btn_link || "/pages/all-categories.html",
+        b.bg_color || "#0f172a",
+        b.bg_style || "gradient-dark",
+        b.badge_text || "",
+        b.click_action || "banner",
+        b.status || "published",
+        (b.active !== false && b.status === "published") ? "ACTIVE" : "DRAFT",
+        b.updated_at || Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd HH:mm:ss")
+      ]);
+    });
+    summary.push("Banners synced (" + payload.banners.length + ")");
+  }
+
+  if (payload.media && Array.isArray(payload.media)) {
+    var mSheet = getOrInitSectionSheet(ss, "cms_media");
+    mSheet.clearContents();
+    mSheet.appendRow(["media_id", "title", "drive_url", "direct_url", "category", "alt_text", "created_at"]);
+    formatHeaderRow(mSheet, "#ef4444");
+    payload.media.forEach(function(m, idx) {
+      mSheet.appendRow([
+        m.id || ("media-" + (idx + 1)),
+        m.title || "Drive Asset",
+        m.drive_url || "",
+        m.direct_url || m.drive_url || "",
+        m.category || "General",
+        m.alt_text || m.title || "",
+        m.created_at || Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd")
+      ]);
+    });
+    summary.push("Media assets synced (" + payload.media.length + ")");
+  }
+
+  if (payload.pages && Array.isArray(payload.pages)) {
+    var pSheet = getOrInitSectionSheet(ss, "cms_pages");
+    pSheet.clearContents();
+    pSheet.appendRow(["page_id", "slug", "title", "meta_title", "meta_description", "content", "status", "created_at", "updated_at"]);
+    formatHeaderRow(pSheet, "#10b981");
+    payload.pages.forEach(function(p, idx) {
+      pSheet.appendRow([
+        p.id || ("page-" + (idx + 1)),
+        p.slug || ("page-" + (idx + 1)),
+        p.title || "",
+        p.meta_title || p.title || "",
+        p.meta_description || "",
+        p.content || "",
+        p.status || "published",
+        p.created_at || Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd"),
+        p.updated_at || Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd HH:mm:ss")
+      ]);
+    });
+    summary.push("Website pages synced (" + payload.pages.length + ")");
+  }
+
+  if (payload.settings) {
+    var setSheet = getOrInitSectionSheet(ss, "cms_settings");
+    saveHeaderSeoSettings(setSheet, payload.settings);
+    summary.push("Header, Ribbon & SEO settings synced");
+  }
+
+  return summary;
+}
+
+// ── MASTER DATABASE TAB INITIALIZER (ALL 15 CORE BUSINESS & CMS TABS) ──
 function setupEcommerceDatabase() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var log = [];
@@ -1101,6 +2591,30 @@ function setupEcommerceDatabase() {
 
   initBillSettingsSheet(ss);
   log.push("Bill_Settings tab ready");
+
+  initRawMaterialsSheet(ss);
+  log.push("Raw Materials inventory tab ready");
+
+  initServicesSheet(ss);
+  log.push("Our Services tab ready");
+
+  initWebsiteContentSheet(ss);
+  log.push("Website Content tab ready");
+
+  initHomepageSectionsSheet(ss);
+  log.push("Homepage Section Builder tab ready");
+
+  initBannersSheet(ss);
+  log.push("Banners & Slider Manager tab ready");
+
+  initMediaSheet(ss);
+  log.push("Google Drive Media Library tab ready");
+
+  initPagesSheet(ss);
+  log.push("Website Pages & Content tab ready");
+
+  initHeaderSeoSheet(ss);
+  log.push("Header, Announcement Bar & SEO tab ready");
 
   Logger.log("setupEcommerceDatabase complete: " + log.join(" | "));
   return log;
@@ -1263,6 +2777,212 @@ function initBillSettingsSheet(ss) {
       ["UPI_ID", "UPI VPA", "8438283441@sbi", "Instant QR and UPI payments"]
     ];
     bSettings.forEach(function(r) { sheet.appendRow(r); });
+  }
+  return sheet;
+}
+
+function initServicesSheet(ss) {
+  var sheet = ss.getSheetByName("Our_Services") || ss.getSheetByName("Services") || ss.getSheetByName("cms_services");
+  if (!sheet) {
+    sheet = ss.insertSheet("Our_Services");
+    var headers = ["service_id", "name", "description", "unit_type", "price", "status", "created_date"];
+    sheet.appendRow(headers);
+    formatHeaderRow(sheet, "#4f46e5");
+    sheet.appendRow(["SRV-001", "Digital Printing", "High-resolution digital colour printing on coated art paper & sticker sheets.", "PP", 2.00, "Active", Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd")]);
+    sheet.appendRow(["SRV-002", "Visiting Card Printing", "400 GSM Velvet-touch executive visiting cards with double-sided CMYK printing.", "Product", 150.00, "Active", Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd")]);
+    sheet.appendRow(["SRV-003", "Bulk Printing", "Commercial multi-tonnage offset sheetfed printing priced per kilogram of paper.", "Kg", 80.00, "Active", Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd")]);
+    sheet.appendRow(["SRV-004", "Offset Carton Printing", "Heidelberg 6-color full-bleed offset printing on Cyber XL mono cartons.", "PP", 4.50, "Active", Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd")]);
+    sheet.appendRow(["SRV-005", "Thermal Matte Lamination", "Scratch-resistant thermal matte lamination film application.", "PP", 1.20, "Active", Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd")]);
+    sheet.appendRow(["SRV-006", "Gold Foil Stamping", "Precision metallic hot-stamp foil application for logos and borders.", "Product", 250.00, "Active", Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd")]);
+  }
+  return sheet;
+}
+
+function initRawMaterialsSheet(ss) {
+  var sheet = ss.getSheetByName("Raw Materials") || ss.getSheetByName("Raw_Materials");
+  if (!sheet) {
+    sheet = ss.insertSheet("Raw Materials");
+    var headers = ["material_id", "name", "category", "gsm_thickness", "size_dimension", "stock_quantity", "unit", "reorder_threshold", "unit_cost", "total_valuation", "supplier_name", "health", "status", "location", "created_date", "updated_at"];
+    sheet.appendRow(headers);
+    formatHeaderRow(sheet, "#0d9488");
+    var sampleMaterials = [
+      ["RM-001", "Cyber XL Coated Duplex Board", "Paper Board", "350 GSM", "28 x 40 inches", 14500, "Sheets", 3000, 16.5, 239250, "ITC Limited Paperboards", "HEALTHY", "ACTIVE", "Godown Rack A-1", Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd"), Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd")],
+      ["RM-002", "Virgin SBS Bleached Board", "Paper Board", "300 GSM", "25 x 36 inches", 8200, "Sheets", 2500, 22.0, 180400, "Bilt Graphic Paper Products", "HEALTHY", "ACTIVE", "Godown Rack A-3", Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd"), Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd")],
+      ["RM-003", "Heavy-Duty Golden Kraft Liner", "Kraft Paper", "180 GSM", "44 inch Reel", 4200, "Kg", 1500, 42.0, 176400, "Seshasayee Paper and Boards", "HEALTHY", "ACTIVE", "Reel Yard R-02", Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd"), Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd")],
+      ["RM-004", "Imported Rigid Grey Kappa Board", "Kappa Board", "2.0 mm", "31 x 41 inches", 1200, "Sheets", 1500, 48.0, 57600, "Sivakasi Board Agency", "LOW_STOCK", "ACTIVE", "Godown Rack C-1", Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd"), Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd")],
+      ["RM-005", "Process CMYK Offset Inks Set", "Printing Ink", "--", "4 x 2.5 Kg Cans", 35, "Sets", 15, 2800.0, 98000, "Hubergroup India Pvt Ltd", "HEALTHY", "ACTIVE", "Ink Store Bay-2", Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd"), Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd")],
+      ["RM-006", "Thermal Velvet Matte Lamination Film", "Lamination Film", "24 Micron", "24 inch x 3000m", 28, "Rolls", 10, 3400.0, 95200, "Cosmo Films Limited", "HEALTHY", "ACTIVE", "Finishing Rack F-1", Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd"), Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd")],
+      ["RM-007", "Metallic Mirror Gold Stamping Foil", "Stamping Foil", "12 Micron", "640mm x 120m", 6, "Rolls", 20, 1250.0, 7500, "Madurai Foil & Holographics", "CRITICAL_LOW", "ACTIVE", "Foil Safe Vault", Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd"), Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd")],
+      ["RM-008", "High-Bond Carton Side-Seam Adhesive", "Adhesive & Glue", "Viscous PVA", "50 Kg Barrel", 8, "Barrels", 4, 4500.0, 36000, "Pidilite Industrial Division", "HEALTHY", "ACTIVE", "Chemical Bay D-4", Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd"), Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd")]
+    ];
+    sampleMaterials.forEach(function(r) { sheet.appendRow(r); });
+  }
+  return sheet;
+}
+
+// ── CMS TAB INITIALIZERS ──
+
+function initHomepageSectionsSheet(ss) {
+  var sheet = ss.getSheetByName("Homepage Section Builder");
+  if (!sheet) {
+    sheet = ss.insertSheet("Homepage Section Builder");
+    var headers = ["section_id", "order", "type", "title", "headline", "description", "cta_text", "cta_link", "bg_style", "status", "updated_at"];
+    sheet.appendRow(headers);
+    formatHeaderRow(sheet, "#06b6d4");
+    sheet.appendRow(["sec-hero", 1, "hero", "Main Hero Banner Showcase", "Crafting Exceptional Print & Packaging", "State-of-the-art multi-color offset and digital printing press based in Sivakasi.", "Order Custom Print", "/pages/quotation.html", "gradient-dark", "ACTIVE", Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd HH:mm:ss")]);
+    sheet.appendRow(["sec-promo-strip", 2, "promo_strip", "Festive Bulk Discount Strip", "Flat 10% Off on Bulk Offset Printing Orders Above ₹25,000", "Use coupon code FESTIVEPRINT at checkout or contact our sales desk.", "Inquire Now", "/pages/contact.html", "accent-coral", "ACTIVE", Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd HH:mm:ss")]);
+    sheet.appendRow(["sec-featured-cats", 3, "featured_categories", "Popular Packaging Divisions", "Explore Specialized Divisions", "Rigid boxes, corrugated shipping cartons, food packaging, and commercial brochures.", "View All Divisions", "/pages/all-categories.html", "neutral", "ACTIVE", Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd HH:mm:ss")]);
+  }
+  return sheet;
+}
+
+function initBannersSheet(ss) {
+  var sheet = ss.getSheetByName("Banners & Slider Manager");
+  if (!sheet) {
+    sheet = ss.insertSheet("Banners & Slider Manager");
+    var headers = ["banner_id", "order", "title", "headline", "subtitle", "desktop_img", "mobile_img", "btn_text", "btn_link", "bg_color", "bg_style", "badge_text", "click_action", "status", "active", "updated_at"];
+    sheet.appendRow(headers);
+    formatHeaderRow(sheet, "#f59e0b");
+    sheet.appendRow(["banner-1", 1, "Corrugated Cartons & Shipping Boxes", "Direct Sivakasi Mill Sourcing — 3, 5 & 7-Ply Cartons", "High-durability kraft corrugated shipping boxes, mailers & heavy-duty industrial master cartons with custom flexo branding.", "https://drive.google.com/file/d/1ZHJA3dHaNrW1UlOLi6ce9Ka6om-AsrxM/view?usp=sharing", "", "Explore Packaging Cartons", "/pages/all-categories.html?category=packaging", "#0f172a", "gradient-dark", "Direct Mill Sourcing", "banner", "published", "ACTIVE", Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd HH:mm:ss")]);
+    sheet.appendRow(["banner-2", 2, "Festive Sweet Box & Rigid Gift Packaging", "Embossed Gold Foil Luxury Sweet Boxes & Clasp Hampers", "Food-grade certified Cyber XL duplex board, spot gloss UV & precision laser die-cut lock bottoms for bakeries & gift houses.", "https://drive.google.com/file/d/1pgTQS6qQtfCs3VhRguHOjlDBTu2OQm8Z/view?usp=sharing", "", "Get Instant Factory Quote", "/pages/quotation.html?coupon=FESTIVE15", "#1c1917", "accent-coral", "Festive Offer 15% Off", "button", "published", "ACTIVE", Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd HH:mm:ss")]);
+    sheet.appendRow(["banner-3", 3, "Industrial BOPP Tapes & Protective Roll Solutions", "High-Tack Brown/Clear BOPP Tape & Bubble Wrap Rolls", "40 to 55 Micron industrial sealing tapes with custom company logo printing & heavy transit shock-absorbent cushioning.", "https://drive.google.com/file/d/1rjkqrFsk6iGS604e4WS5tzv6FAPHTP5r/view?usp=sharing", "", "View Industrial Tapes", "/pages/all-categories.html", "#064e3b", "teal", "48-Hour Dispatch", "banner", "published", "ACTIVE", Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd HH:mm:ss")]);
+  }
+  return sheet;
+}
+
+function initMediaSheet(ss) {
+  var sheet = ss.getSheetByName("Google Drive Media Library");
+  if (!sheet) {
+    sheet = ss.insertSheet("Google Drive Media Library");
+    var headers = ["media_id", "title", "drive_url", "direct_url", "category", "alt_text", "created_at"];
+    sheet.appendRow(headers);
+    formatHeaderRow(sheet, "#ef4444");
+    sheet.appendRow(["media-1", "Premium Packaging Sample Box", "https://drive.google.com/file/d/1ZHJA3dHaNrW1UlOLi6ce9Ka6om-AsrxM/view?usp=sharing", "https://lh3.googleusercontent.com/d/1ZHJA3dHaNrW1UlOLi6ce9Ka6om-AsrxM", "Packaging", "Custom printed corrugated box sample", Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd")]);
+    sheet.appendRow(["media-2", "Die-cut Sweet Box Golden Foil", "https://drive.google.com/file/d/1pgTQS6qQtfCs3VhRguHOjlDBTu2OQm8Z/view?usp=sharing", "https://lh3.googleusercontent.com/d/1pgTQS6qQtfCs3VhRguHOjlDBTu2OQm8Z", "Sweet Boxes", "Die-cut packaging sweet box with golden foil", Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd")]);
+    sheet.appendRow(["media-3", "Multicolor Offset Brochures", "https://drive.google.com/file/d/1rjkqrFsk6iGS604e4WS5tzv6FAPHTP5r/view?usp=sharing", "https://lh3.googleusercontent.com/d/1rjkqrFsk6iGS604e4WS5tzv6FAPHTP5r", "Commercial Print", "Tri-fold product brochures offset printed", Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd")]);
+  }
+  return sheet;
+}
+
+function initPagesSheet(ss) {
+  var sheet = ss.getSheetByName("Website Pages & Content");
+  if (!sheet) {
+    sheet = ss.insertSheet("Website Pages & Content");
+    var headers = ["page_id", "slug", "title", "meta_title", "meta_description", "content", "status", "created_at", "updated_at"];
+    sheet.appendRow(headers);
+    formatHeaderRow(sheet, "#10b981");
+    sheet.appendRow(["page-shipping", "shipping-policy", "Shipping & Transporter Policy", "Shipping & Delivery Policy | Sri Mahavishnu Colour Graphicz", "Information on Sivakasi lorry dispatch, parcel services, and doorstep freight delivery across India.", "All commercial print consignments are dispatched from our Sivakasi industrial facility via approved lorry transporters, parcel services, or express courier. Lorry Receipt (LR) tracking numbers are updated directly in your customer order invoice.", "published", Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd"), Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd HH:mm:ss")]);
+    sheet.appendRow(["page-faq", "faq", "Frequently Asked Questions", "Printing & Packaging FAQ | Sri Mahavishnu Colour Graphicz", "Frequently asked questions regarding minimum order quantities, GSM paper varieties, die-making, and plate charges.", "Q: What is the minimum quantity for custom carton boxes?\nA: For offset printed carton packaging, our standard production batch starts at 500 pieces.\n\nQ: Can you handle urgent deliveries?\nA: Yes, our 24/7 automated press floor supports expedited 48-hour turnarounds for approved digital and offset press sheets.", "published", Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd"), Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd HH:mm:ss")]);
+  }
+  return sheet;
+}
+
+function initHeaderSeoSheet(ss) {
+  var sheet = ss.getSheetByName("Header, Announcement Bar & SEO");
+  if (!sheet) {
+    sheet = ss.insertSheet("Header, Announcement Bar & SEO");
+    var headers = ["setting_key", "category", "setting_value", "description", "updated_at"];
+    sheet.appendRow(headers);
+    formatHeaderRow(sheet, "#8b5cf6");
+    var defaultSettings = [
+      ["ANNOUNCEMENT_ENABLED", "announcement_bar", "true", "Top announcement ribbon toggle", ""],
+      ["ANNOUNCEMENT_TEXT", "announcement_bar", "🎉 Special Sivakasi Factory Direct Rates on Festive Cartons & Sweet Boxes! Free Delivery on orders over ₹35,000.", "Top announcement message", ""],
+      ["ANNOUNCEMENT_LINK", "announcement_bar", "/pages/quotation.html", "Announcement destination link", ""],
+      ["ANNOUNCEMENT_BG_COLOR", "announcement_bar", "#1b1c1f", "Ribbon background color", ""],
+      ["ANNOUNCEMENT_TEXT_COLOR", "announcement_bar", "#A0ED32", "Ribbon font color", ""],
+      ["CONTACT_PHONE", "contact", "+91 87784 83441", "Official calling number", ""],
+      ["CONTACT_WHATSAPP", "contact", "8778483441", "WhatsApp order desk number", ""],
+      ["CONTACT_EMAIL", "contact", "colourgraphiczdesigner@gmail.com", "Official correspondence email", ""],
+      ["CONTACT_ADDRESS", "contact", "381/E Amman Match Back Side TTL, Sivakasi, Tamil Nadu - 626123", "Physical mill address", ""],
+      ["BRAND_SITE_TITLE", "branding", "Sri Mahavishnu Colour Graphicz", "Brand name and browser title", ""],
+      ["POPUP_ENABLED", "promo_popup", "true", "Promotional modal popup toggle", ""],
+      ["POPUP_TITLE", "promo_popup", "🔥 Ongoing Sivakasi Factory Offer!", "Popup modal header", ""],
+      ["POPUP_SUBTITLE", "promo_popup", "Flat 15% OFF on Custom Cartons, Rigid Sweet Boxes & Commercial Offset Printing.", "Popup promo subtitle", ""],
+      ["POPUP_COUPON_CODE", "promo_popup", "FESTIVE15", "Active promotional discount coupon", ""],
+      ["POPUP_DISCOUNT_BADGE", "promo_popup", "15% OFF", "Discount percentage badge", ""],
+      ["POPUP_IMAGE_URL", "promo_popup", "/assets/images/hero-card1.webp", "Popup modal illustration image", ""],
+      ["POPUP_CTA_TEXT", "promo_popup", "Claim Offer & Get Quote", "Call to action button text", ""],
+      ["POPUP_CTA_LINK", "promo_popup", "/pages/quotation.html?coupon=FESTIVE15", "Call to action link", ""],
+      ["POPUP_WA_LINK", "promo_popup", "https://wa.me/918778483441?text=Hello%20Sri%20Mahavishnu%2C%20I%20want%20to%20claim%20the%20FESTIVE15%20offer%20for%20packaging.", "Instant WhatsApp button link", ""]
+    ];
+    defaultSettings.forEach(function(row) {
+      row[4] = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd HH:mm:ss");
+      sheet.appendRow(row);
+    });
+  }
+  return sheet;
+}
+
+function initWebsiteContentSheet(ss) {
+  var sheet = ss.getSheetByName("Website Content") || ss.getSheetByName("Website_Content") || ss.getSheetByName("site_content");
+  if (!sheet) {
+    sheet = ss.insertSheet("Website Content");
+    var headers = ["section_key", "section_title", "summary", "content_json", "status", "updated_at"];
+    sheet.appendRow(headers);
+    formatHeaderRow(sheet, "#6366f1");
+    var nowStr = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd HH:mm:ss");
+
+    var sampleStory = {
+      title: "Our Story & Legacy",
+      subtitle: "Pioneering Commercial Offset & Luxury Packaging Since 2008",
+      content: "Founded in the print capital of India, Sivakasi, Sri Mahavishnu Colour Graphicz has grown from a specialized offset prepress studio into an end-to-end multi-color packaging and commercial print powerhouse. We combine high-speed German Heidelberg presses, automated carton die-cutters, thermal foil stamping, and rigorous color management to deliver flawless folding cartons, rigid luxury gift boxes, waterproof roll labels, and corporate publishing.",
+      mission: "To empower Indian enterprises and global brands with packaging and commercial print that elevates shelf presence, protects products, and drives conversions.",
+      founded_year: "2008",
+      location: "Sivakasi, Tamil Nadu, India"
+    };
+
+    var sampleMetrics = {
+      years_experience: { value: "18+", label: "Years Experience", description: "Continuous excellence in Sivakasi offset printing" },
+      projects_done: { value: "25,000+", label: "Projects Done", description: "Completed commercial packaging & print runs" },
+      happy_clients: { value: "4,200+", label: "Happy Clients", description: "Active business accounts and brands nationwide" },
+      satisfied_clients: { value: "99.4%", label: "Satisfied Clients", description: "On-time delivery and print precision rating" }
+    };
+
+    var sampleBrands = [
+      { id: "brand-1", name: "Standard Fireworks & Celebrations", logo_url: "/assets/images/logo/colour-graphicz.webp", industry: "Consumer Goods & Fireworks Packaging", description: "Premium multi-layer embossed rigid packaging and sparkler sleeve cartons.", order: 1, active: true },
+      { id: "brand-2", name: "Anil Foods & Sweets", logo_url: "/assets/images/products/custom-boxes.webp", industry: "Food & Confectionery", description: "Food-grade greaseproof sweet boxes with hot gold foil stamping and auto-bottom lock.", order: 2, active: true },
+      { id: "brand-3", name: "Ayush Pharma & Botanicals", logo_url: "/assets/images/products/custom-stickers.webp", industry: "Healthcare & Cosmetics", description: "Waterproof metallic roll labels and clinical tamper-evident mono cartons.", order: 3, active: true },
+      { id: "brand-4", name: "Heritage Textile Mill Stores", logo_url: "/assets/images/products/expo-banner.webp", industry: "Textiles & Retail Garments", description: "High-GSM garment tags, embossed retail paper bags, and display lookbooks.", order: 4, active: true },
+      { id: "brand-5", name: "Kalyan Jewellers Regional Exhibitions", logo_url: "/assets/images/products/foil-business-cards.webp", industry: "Luxury & Jewellery", description: "Velvet touch gilded business suites and showroom roll-up display signage.", order: 5, active: true }
+    ];
+
+    var sampleWork = [
+      { id: "work-1", title: "Heritage Gold Embossed Rigid Sweet Box", category: "Luxury Rigid Packaging", image_url: "/assets/images/products/custom-boxes.webp", client: "Sri Krishna Sweets Network", year: "2026", description: "Custom 2.0mm Kappa board rigid presentation box with gold foil stamping and magnetic closure.", featured: true, link: "/pages/portfolio.html" },
+      { id: "work-2", title: "Waterproof Polypropylene Cosmetic Roll Labels", category: "Roll Labels & Decals", image_url: "/assets/images/products/custom-stickers.webp", client: "Vedic Glow Essentials", year: "2026", description: "High-clarity waterproof BOPP roll labels printed on multi-color rotary flexo with cold foil.", featured: true, link: "/pages/portfolio.html" },
+      { id: "work-3", title: "Architectural Retractable Showcase Standees", category: "Signage & Expo Displays", image_url: "/assets/images/products/expo-banner.webp", client: "Southern Real Estate Expo", year: "2026", description: "Heavy-duty aluminum tear-drop base roll-up displays printed at 2400 DPI.", featured: true, link: "/pages/portfolio.html" },
+      { id: "work-4", title: "400 GSM Velvet Edge-Painted Corporate Suite", category: "Executive Stationery", image_url: "/assets/images/products/foil-business-cards.webp", client: "Venture Apex Capital", year: "2026", description: "Double-thick cotton velvet board with deep letterpress debossing, matte gold foil.", featured: true, link: "/pages/portfolio.html" }
+    ];
+
+    var sampleDivisions = [
+      { id: "div-offset", name: "High-Speed Commercial Offset", tagline: "Heidelberg 6-Color Precision Press", description: "High-volume catalogues, brochures, magazines, leaflets, and annual reports.", link: "/pages/services.html", icon: "bi-printer-fill", active: true },
+      { id: "div-packaging", name: "Custom Packaging & Folding Cartons", tagline: "Mono Cartons, Corrugated & Rigid Boxes", description: "Structural carton engineering, auto-bottom locking, Spot UV, embossing.", link: "/pages/all-categories.html?category=packaging", icon: "bi-box-seam-fill", active: true },
+      { id: "div-stickers", name: "Labels, Stickers & Decals", tagline: "Waterproof Roll & Sheet Decals", description: "Rotary die-cut labels, barcode stickers, chrome decals, and holographic stickers.", link: "/pages/all-categories.html?category=stickers", icon: "bi-tags-fill", active: true },
+      { id: "div-signage", name: "Signage & Exhibition Displays", tagline: "Retractable Standees, Acrylic & LED Frames", description: "Heavy-duty expo roll-up banners, acrylic front-lit displays, vinyl wall graphics.", link: "/pages/all-categories.html?category=signage", icon: "bi-easel-fill", active: true }
+    ];
+
+    var samplePages = {
+      about: { page_id: "about", name: "About Us", url: "/pages/about.html", meta_title: "About Us | Sri Mahavishnu Colour Graphicz - Sivakasi Printing Press", meta_description: "Learn about Sri Mahavishnu Colour Graphicz: 18+ years of premier Heidelberg offset printing and packaging.", meta_keywords: "Sivakasi printing press, offset printers Sivakasi", hero_title: "18+ Years of Sivakasi Printing & Packaging Mastery", hero_subtitle: "State-of-the-art German offset presses and factory-direct wholesale pricing.", cta_text: "Explore Our Press", cta_link: "/pages/services.html" },
+      services: { page_id: "services", name: "Services", url: "/pages/services.html", meta_title: "Printing & Packaging Services | Sri Mahavishnu Colour Graphicz", meta_description: "Explore commercial offset printing, mono cartons, roll labels, book publishing, Spot UV.", meta_keywords: "printing services Sivakasi, carton box printing", hero_title: "Engineered Print Solutions for Growing Brands", hero_subtitle: "From prototype sample boxes to million-run packaging batches.", cta_text: "View Our Services Catalogue", cta_link: "/pages/services.html" },
+      portfolio: { page_id: "portfolio", name: "Portfolio", url: "/pages/portfolio.html", meta_title: "Showcase of Work & Portfolio | Sri Mahavishnu Colour Graphicz", meta_description: "Browse our portfolio of award-winning mono cartons, sweet boxes, and labels.", meta_keywords: "printing portfolio Sivakasi, carton samples", hero_title: "Showcasing Our Most Impactful Work", hero_subtitle: "A visual showcase of precision craftsmanship and luxury embellishments.", cta_text: "Request a Sample Kit", cta_link: "/pages/quotation.html" },
+      gallery: { page_id: "gallery", name: "Gallery", url: "/pages/gallery.html", meta_title: "Print & Facility Gallery | Sri Mahavishnu Colour Graphicz", meta_description: "Photo tour inside our Sivakasi manufacturing facility: Heidelberg offset presses and folder gluers.", meta_keywords: "press gallery, printing machine photos Sivakasi", hero_title: "Inside the Press Floor & Production Gallery", hero_subtitle: "Witness the technology and artisan precision behind every run.", cta_text: "Visit Our Facility", cta_link: "/pages/contact.html" },
+      contact: { page_id: "contact", name: "Contact Us", url: "/pages/contact.html", meta_title: "Contact Us & Factory Inquiries | Sri Mahavishnu Colour Graphicz", meta_description: "Get in touch with Sri Mahavishnu Colour Graphicz in Sivakasi. Instant WhatsApp quotes.", meta_keywords: "contact Sivakasi printer, Colour Graphicz phone number", hero_title: "Let's Print Something Extraordinary Together", hero_subtitle: "Instant quotes, material guidance, and freight dispatch support.", cta_text: "Chat on WhatsApp", cta_link: "https://wa.me/918778483441" },
+      categories: { page_id: "categories", name: "All Categories", url: "/pages/all-categories.html", meta_title: "All Categories & Products | Sri Mahavishnu Colour Graphicz", meta_description: "Explore packaging cartons, roll labels, luxury cards, signage banners, and books.", meta_keywords: "product catalogue Sivakasi, all printing categories", hero_title: "Complete Print & Packaging Catalogue", hero_subtitle: "Browse by substrate, GSM, and finishing with real-time pricing.", cta_text: "Browse All Products", cta_link: "/pages/all-categories.html" }
+    };
+
+    var rows = [
+      ["story", "Our Story & Legacy", "Pioneering Commercial Offset & Luxury Packaging Since 2008", JSON.stringify(sampleStory), "ACTIVE", nowStr],
+      ["metrics", "Key Stats & Experience", "18+ Years, 25000+ Projects, 4200+ Clients, 99.4% Rating", JSON.stringify(sampleMetrics), "ACTIVE", nowStr],
+      ["esteemed_clients", "Our Esteemed Clients & Brands", "5 Featured Client Brands", JSON.stringify(sampleBrands), "ACTIVE", nowStr],
+      ["impactful_work", "Showcasing Our Most Impactful Work", "4 Featured Showcase Projects", JSON.stringify(sampleWork), "ACTIVE", nowStr],
+      ["specialized_divisions", "Explore Specialized Divisions", "4 Core Specialized Divisions", JSON.stringify(sampleDivisions), "ACTIVE", nowStr]
+    ];
+
+    Object.keys(samplePages).forEach(function(pk) {
+      var p = samplePages[pk];
+      rows.push(["seo_" + pk, p.name + " Page SEO", p.meta_title, JSON.stringify(p), "ACTIVE", nowStr]);
+    });
+
+    rows.forEach(function(r) { sheet.appendRow(r); });
   }
   return sheet;
 }
@@ -1573,6 +3293,20 @@ function getSheetDataAsJson(sheet) {
       var under = low.replace(/[\s\-]+/g, "_");
       obj[under] = val;
     }
+
+    // Cross-domain ID and attribute normalizations for CMS and business stores
+    if (!obj.id) {
+      obj.id = obj.section_id || obj.banner_id || obj.media_id || obj.page_id || obj.product_id || obj.item_code || obj.order_id || obj.customer_id || obj.supplier_id || obj.agent_id || obj.purchase_id || obj.setting_key || obj.key || "";
+    }
+    if (obj.key === undefined && obj.setting_key !== undefined) obj.key = obj.setting_key;
+    if (obj.value === undefined && obj.setting_value !== undefined) obj.value = obj.setting_value;
+    if (obj.active === undefined) {
+      if (obj.status !== undefined) {
+        var st = String(obj.status).toLowerCase();
+        obj.active = (st === "active" || st === "published" || st === "true");
+      }
+    }
+    if (obj.order !== undefined) obj.order = Number(obj.order) || 1;
 
     records.push(obj);
   }

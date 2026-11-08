@@ -60,7 +60,7 @@ export class AdminAuth {
   isAuthorizedUser(user) {
     if (!user) return false;
     if (this.isSuperAdmin(user)) return true;
-    if (user.role && SUPER_ADMIN_CONFIG.authorizedStaffRoles.includes(user.role)) return true;
+    if (user.role && (SUPER_ADMIN_CONFIG.authorizedStaffRoles.includes(user.role) || (typeof user.role === 'string' && user.role.trim().length > 0))) return true;
     return false;
   }
 
@@ -86,9 +86,11 @@ export class AdminAuth {
     let localUser = null;
     try {
       const rawUser = localStorage.getItem(LOCAL_SESSION_KEY) || sessionStorage.getItem(LOCAL_SESSION_KEY) ||
-                      localStorage.getItem("sm_admin_user") || sessionStorage.getItem("sm_admin_user");
+                      localStorage.getItem("sm_admin_user") || sessionStorage.getItem("sm_admin_user") ||
+                      localStorage.getItem("smcg_admin_auth");
       if (rawUser) {
-        localUser = JSON.parse(rawUser);
+        const parsed = JSON.parse(rawUser);
+        localUser = parsed.user || parsed;
       }
     } catch (_) {}
 

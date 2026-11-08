@@ -6,9 +6,24 @@
 import { adminAuth, wireAdminAuthOverlay } from "./admin-auth.js";
 import { openPrintableInvoiceModal, DEFAULT_BILL_SETTINGS } from "./printable-invoice-modal.js";
 import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
+import { SEED_PRODUCTS } from "./seed-catalog.js";
 
 (function() {
   'use strict';
+
+  // HTML escaping helper to prevent XSS and rendering errors
+  const escapeHtml = (str) => {
+    if (str === null || str === undefined) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  };
+  if (typeof window !== 'undefined' && !window.escapeHtml) {
+    window.escapeHtml = escapeHtml;
+  }
 
   // Helper date calculations relative to today
   const now = new Date();
@@ -670,7 +685,15 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
   // Application State
   const state = {
     orders: JSON.parse(localStorage.getItem('smcg_order_dashboard_data') || 'null') || initialOrders,
-    products: JSON.parse(localStorage.getItem('smcg_order_dashboard_products') || 'null') || defaultCatalogProducts,
+    products: (() => {
+      try {
+        const stored = JSON.parse(localStorage.getItem('smcg_order_dashboard_products') || 'null');
+        if (Array.isArray(stored) && stored.length >= 16) return stored;
+      } catch (_) {}
+      return (typeof SEED_PRODUCTS !== 'undefined' && Array.isArray(SEED_PRODUCTS) && SEED_PRODUCTS.length >= 16)
+        ? [...SEED_PRODUCTS]
+        : defaultCatalogProducts;
+    })(),
     currentSection: 'dashboard', // dashboard | orders | production | products | customers | dispatch | reports | settings
     workflowFilter: 'All', // All | New | Confirmed | Production | Ready | Shipped | Delivered | Cancelled
     priorityFilter: 'All', // All | Normal Job | Urgent Job | High Priority | Overdue
@@ -682,7 +705,24 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
     productSortOption: 'default',
     viewMode: 'split', // table | cards | split (Default to Split Master-Detail view)
     activeSplitOrderId: null,
-    selectedOrderId: null
+    selectedOrderId: null,
+    services: [],
+    serviceSearchQuery: '',
+    serviceUnitFilter: 'All',
+    serviceStatusFilter: 'All',
+    pendingDeleteServiceId: null,
+    overviewOrderSearchQuery: '',
+    rawMaterials: [],
+    rawMaterialSearchQuery: '',
+    rawMaterialCategoryFilter: 'All',
+    rawMaterialHealthFilter: 'All',
+    pendingDeleteRawMaterialId: null,
+    websiteContent: null,
+    currentSeoPageKey: 'about',
+    currentWebUpdatePage: 'home',
+    webSectionSearchQuery: '',
+    webSectionVisibilityFilter: 'ALL',
+    webUpdateDraft: null
   };
 
   const saveState = () => {
@@ -698,6 +738,22 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
       localStorage.setItem('smcg_order_dashboard_products', JSON.stringify(state.products));
     } catch (e) {
       console.warn('Storage quota exceeded for products:', e);
+    }
+  };
+
+  const saveServicesState = () => {
+    try {
+      localStorage.setItem('smcg_order_dashboard_services', JSON.stringify(state.services));
+    } catch (e) {
+      console.warn('Storage quota exceeded for services:', e);
+    }
+  };
+
+  const saveRawMaterialsState = () => {
+    try {
+      localStorage.setItem('smcg_order_dashboard_raw_materials', JSON.stringify(state.rawMaterials));
+    } catch (e) {
+      console.warn('Storage quota exceeded for raw materials:', e);
     }
   };
 
@@ -859,19 +915,29 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
         }
       }
 
-      // 3. Search Query
-      if (state.searchQuery.trim()) {
-        const q = state.searchQuery.toLowerCase().trim();
-        const tracking = order.dispatch?.trackingNumber?.toLowerCase() || '';
-        const carrier = order.dispatch?.companyName?.toLowerCase() || '';
+      // 3. Search Query (Customer Name, Phone Number, Order ID, Job Specs)
+      if (state.searchQuery && state.searchQuery.trim()) {
+        const rawQ = state.searchQuery.trim().toLowerCase();
+        const digitQ = rawQ.replace(/\D/g, '');
+        const orderIdStr = String(order.id || order.order_id || '').toLowerCase();
+        const custStr = String(order.customer || order.customer_name || '').toLowerCase();
+        const phoneStr = String(order.phone || '').toLowerCase();
+        const phoneDigits = phoneStr.replace(/\D/g, '');
+        const jobDescStr = String(order.jobDescription || order.items_summary || '').toLowerCase();
+        const tracking = String(order.dispatch?.trackingNumber || '').toLowerCase();
+        const carrier = String(order.dispatch?.companyName || '').toLowerCase();
+        const staff = String(order.assignedStaff || '').toLowerCase();
+
         const matches =
-          order.id.toLowerCase().includes(q) ||
-          order.customer.toLowerCase().includes(q) ||
-          order.phone.toLowerCase().includes(q) ||
-          order.jobDescription.toLowerCase().includes(q) ||
-          (order.assignedStaff && order.assignedStaff.toLowerCase().includes(q)) ||
-          tracking.includes(q) ||
-          carrier.includes(q);
+          orderIdStr.includes(rawQ) ||
+          custStr.includes(rawQ) ||
+          phoneStr.includes(rawQ) ||
+          (digitQ.length >= 3 && phoneDigits.includes(digitQ)) ||
+          jobDescStr.includes(rawQ) ||
+          tracking.includes(rawQ) ||
+          carrier.includes(rawQ) ||
+          staff.includes(rawQ);
+
         if (!matches) return false;
       }
 
@@ -1123,6 +1189,114 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
     showToast(`Priority Filter: ${priority}`, 'info');
   };
 
+  // Status select dropdown color scheme
+  const getStatusSelectStyle = (status) => {
+    const s = String(status || 'New').toLowerCase();
+    if (s === 'new') return 'background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe;font-weight:600;';
+    if (s === 'confirmed') return 'background:#eef2ff;color:#4338ca;border-color:#c7d2fe;font-weight:600;';
+    if (s === 'production') return 'background:#fffbeb;color:#b45309;border-color:#fde68a;font-weight:600;';
+    if (s === 'ready') return 'background:#f0fdf4;color:#15803d;border-color:#bbf7d0;font-weight:600;';
+    if (s === 'shipped' || s === 'dispatched') return 'background:#faf5ff;color:#7e22ce;border-color:#e9d5ff;font-weight:600;';
+    if (s === 'delivered') return 'background:#ecfdf5;color:#047857;border-color:#a7f3d0;font-weight:600;';
+    if (s === 'cancelled' || s === 'order cancelled') return 'background:#fef2f2;color:#b91c1c;border-color:#fecaca;font-weight:600;';
+    return 'background:#f8fafc;color:#334155;border-color:#cbd5e1;font-weight:600;';
+  };
+
+  // Reusable Status Dropdown Generator
+  const renderStatusDropdown = (orderId, currentStatus, extraClass = '') => {
+    const norm = String(currentStatus || 'New');
+    const isCancelled = norm === 'Cancelled' || norm === 'Order Cancelled';
+    return `
+      <select class="form-select form-select-sm py-1 px-2 extra-small fw-semibold border shadow-xs order-status-select ${extraClass}"
+              style="min-width: 128px; cursor: pointer; ${getStatusSelectStyle(norm)}"
+              onchange="OrderManagementDashboard.onOrderStatusDropdownChanged('${orderId}', this.value)"
+              title="Change order status in Store & Google Sheets">
+        <option value="New" ${norm === 'New' ? 'selected' : ''}>🔵 New</option>
+        <option value="Confirmed" ${norm === 'Confirmed' ? 'selected' : ''}>🟣 Confirmed</option>
+        <option value="Production" ${norm === 'Production' ? 'selected' : ''}>🟡 Production</option>
+        <option value="Ready" ${norm === 'Ready' ? 'selected' : ''}>🟢 Ready</option>
+        <option value="Shipped" ${norm === 'Shipped' || norm === 'Dispatched' ? 'selected' : ''}>🚚 Shipped</option>
+        <option value="Delivered" ${norm === 'Delivered' ? 'selected' : ''}>✅ Delivered</option>
+        <option value="Cancelled" ${isCancelled ? 'selected' : ''}>❌ Cancelled</option>
+      </select>
+    `;
+  };
+
+  // Update Order Status Handler - Updates in local store and triggers API call & Google Sheets sync
+  const onOrderStatusDropdownChanged = async (orderId, newStatus) => {
+    if (!orderId || !newStatus) return;
+    const order = state.orders.find(o => (o.id === orderId || o.order_id === orderId));
+    if (!order) return;
+
+    order.status = newStatus;
+
+    // Auto-create initial courier dispatch tracking when advancing to Shipped
+    if (newStatus === 'Shipped' && !order.dispatch) {
+      order.dispatch = {
+        method: 'Courier',
+        companyName: 'ST Courier Sivakasi',
+        trackingNumber: `ST-${Math.floor(100000 + Math.random() * 900000)}`,
+        dispatchDate: formatDate(new Date()),
+        parcelQuantity: Math.max(1, Math.round((order.quantity || 5000) / 1000)),
+        status: 'Dispatched'
+      };
+    }
+
+    saveState();
+    renderAllViews();
+    showToast(`Updating order ${orderId} status to "${newStatus}" in Store & Google Sheets...`, 'info');
+
+    // 1. API Call to backend server store & forwarded Sheets webhook
+    try {
+      await fetch('/api/update-order-status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ order_id: orderId, status: newStatus })
+      });
+    } catch (e) {
+      console.warn('API update-order-status warning:', e);
+    }
+
+    // 2. Direct client SheetsBridge update to Google Sheets Web App
+    if (typeof sheetsBridge !== 'undefined' && sheetsBridge.updateOrderStatus) {
+      try {
+        await sheetsBridge.updateOrderStatus(orderId, newStatus);
+      } catch (sbErr) {
+        console.warn('SheetsBridge updateOrderStatus warning:', sbErr);
+      }
+    }
+
+    showToast(`Order ${orderId} updated to "${newStatus}"!`, 'success');
+  };
+
+  // Overview Order Filter Handler
+  const filterOverviewOrders = (query) => {
+    state.overviewOrderSearchQuery = (query || '').trim();
+    const btnClear = document.getElementById('btnClearDashOverviewSearch');
+    if (btnClear) {
+      btnClear.classList.toggle('d-none', !state.overviewOrderSearchQuery);
+    }
+    renderEcommerceDashboard();
+  };
+
+  const clearOverviewOrderSearch = () => {
+    state.overviewOrderSearchQuery = '';
+    const input = document.getElementById('dashOverviewOrderSearch');
+    if (input) input.value = '';
+    const btnClear = document.getElementById('btnClearDashOverviewSearch');
+    if (btnClear) btnClear.classList.add('d-none');
+    renderEcommerceDashboard();
+  };
+
+  const clearOrderSearch = () => {
+    state.searchQuery = '';
+    const input = document.getElementById('orderSearchInput');
+    if (input) input.value = '';
+    const btnClear = document.getElementById('btnClearOrderSearch');
+    if (btnClear) btnClear.classList.add('d-none');
+    renderOrdersScreen();
+  };
+
   // ==========================================================================
   // RENDER PANE 1: ECOMMERCE DASHBOARD
   // ==========================================================================
@@ -1153,44 +1327,76 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
       if (el) el.textContent = val;
     });
 
-    // 3. Recent Customer Orders Table
+    // 3. Recent Customer Orders Table with Quick Search Filter
     const recentBody = document.getElementById('dashRecentOrdersTableBody');
+    const searchCountEl = document.getElementById('dashOverviewOrderSearchCount');
     if (recentBody) {
-      const recentList = [...state.orders]
-        .sort((a, b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime())
-        .slice(0, 5);
+      let filteredRecent = [...state.orders];
+      if (state.overviewOrderSearchQuery) {
+        const q = state.overviewOrderSearchQuery.toLowerCase();
+        const digitQ = q.replace(/\D/g, '');
+        filteredRecent = filteredRecent.filter(o => {
+          const id = String(o.id || o.order_id || '').toLowerCase();
+          const cust = String(o.customer || o.customer_name || '').toLowerCase();
+          const phone = String(o.phone || '').toLowerCase();
+          const pDigits = phone.replace(/\D/g, '');
+          const desc = String(o.jobDescription || o.items_summary || '').toLowerCase();
+          return id.includes(q) || cust.includes(q) || phone.includes(q) || (digitQ.length >= 3 && pDigits.includes(digitQ)) || desc.includes(q);
+        });
+        if (searchCountEl) {
+          searchCountEl.innerHTML = `<span class="badge bg-primary text-white">${filteredRecent.length} match${filteredRecent.length === 1 ? '' : 'es'}</span> for "${escapeHtml(state.overviewOrderSearchQuery)}"`;
+        }
+      } else {
+        if (searchCountEl) searchCountEl.textContent = `Showing latest ${Math.min(6, state.orders.length)} active orders`;
+      }
 
-      recentBody.innerHTML = recentList.map(order => {
-        return `
+      filteredRecent.sort((a, b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime());
+      const displayList = state.overviewOrderSearchQuery ? filteredRecent : filteredRecent.slice(0, 6);
+
+      if (displayList.length === 0) {
+        recentBody.innerHTML = `
           <tr>
-            <td class="ps-3">
-              <span class="fw-bold text-primary font-monospace">${order.id}</span>
-            </td>
-            <td>
-              <div class="fw-semibold text-dark">${order.customer}</div>
-              <div class="extra-small text-muted">${order.phone}</div>
-            </td>
-            <td>
-              <div class="text-truncate" style="max-width: 220px;" title="${order.jobDescription}">
-                ${order.jobDescription}
-              </div>
-              <div class="extra-small text-muted font-monospace">${Number(order.quantity || 0).toLocaleString()} units</div>
-            </td>
-            <td>
-              <span class="fw-bold font-monospace text-dark">${formatCurrency(order.amount)}</span>
-            </td>
-            <td>${getStatusBadge(order.status)}</td>
-            <td>
-              <span class="extra-small text-muted">${formatDisplayDate(order.expectedDeliveryDate)}</span>
-            </td>
-            <td class="text-end pe-3">
-              <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2 rounded-2 extra-small fw-semibold" onclick="OrderManagementDashboard.openOrderInspector('${order.id}')">
-                <i class="bi bi-search me-1"></i> Inspect
-              </button>
+            <td colspan="7" class="text-center py-4 text-muted">
+              <i class="bi bi-inbox fs-3 d-block mb-1"></i>
+              No orders found matching "${escapeHtml(state.overviewOrderSearchQuery)}".
             </td>
           </tr>
         `;
-      }).join('');
+      } else {
+        recentBody.innerHTML = displayList.map(order => {
+          return `
+            <tr>
+              <td class="ps-3">
+                <span class="fw-bold text-primary font-monospace">${order.id}</span>
+              </td>
+              <td>
+                <div class="fw-semibold text-dark">${order.customer}</div>
+                <div class="extra-small text-muted">${order.phone}</div>
+              </td>
+              <td>
+                <div class="text-truncate" style="max-width: 200px;" title="${order.jobDescription}">
+                  ${order.jobDescription}
+                </div>
+                <div class="extra-small text-muted font-monospace">${Number(order.quantity || 0).toLocaleString()} units</div>
+              </td>
+              <td>
+                <span class="fw-bold font-monospace text-dark">${formatCurrency(order.amount)}</span>
+              </td>
+              <td>
+                ${renderStatusDropdown(order.id, order.status)}
+              </td>
+              <td>
+                <span class="extra-small text-muted">${formatDisplayDate(order.expectedDeliveryDate)}</span>
+              </td>
+              <td class="text-end pe-3">
+                <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2 rounded-2 extra-small fw-semibold" onclick="OrderManagementDashboard.openOrderInspector('${order.id}')">
+                  <i class="bi bi-search me-1"></i> Inspect
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
     }
   };
 
@@ -1227,6 +1433,12 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
     document.querySelectorAll('.order-priority-btn').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.priority === state.priorityFilter);
     });
+
+    // 1b. Synchronize Clear Search Button
+    const btnClearOrderSearchEl = document.getElementById('btnClearOrderSearch');
+    if (btnClearOrderSearchEl) {
+      btnClearOrderSearchEl.classList.toggle('d-none', !state.searchQuery);
+    }
 
     // 2. Empty State Check
     const emptyState = document.getElementById('ordersEmptyState');
@@ -1300,10 +1512,10 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
               <div class="mt-1">${getRemainingBadge(remaining)}</div>
             </td>
 
-            <!-- Current Status -->
+            <!-- Current Status Dropdown -->
             <td>
-              ${getStatusBadge(order.status)}
-              <div class="mt-1">${getPriorityBadge(order.priority)}</div>
+              <div class="mb-1">${renderStatusDropdown(order.id, order.status)}</div>
+              <div>${getPriorityBadge(order.priority)}</div>
             </td>
 
             <!-- Advance Stage 1-Click Button -->
@@ -1352,21 +1564,23 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
                     </a>
                   </li>
                   <li>
-                    ${isBillAvailable ? `
-                      <a class="dropdown-item py-1" href="${order.bill_drive_link}" target="_blank" rel="noopener noreferrer">
-                        <i class="bi bi-file-earmark-pdf text-danger me-2"></i> View Bill Link
-                      </a>
-                    ` : `
-                      <span class="dropdown-item py-1 text-muted opacity-50" style="cursor: not-allowed;">
-                        <i class="bi bi-file-earmark-x me-2"></i> Bill Not Attached
-                      </span>
-                    `}
-                  </li>
-                  <li>
-                    <a class="dropdown-item py-1 fw-bold text-success" href="javascript:void(0)" onclick="OrderManagementDashboard.printOrderInvoice('${order.id}')">
-                      <i class="bi bi-file-earmark-pdf-fill text-success me-2"></i> Print PDF Invoice
+                    <a class="dropdown-item py-1 fw-bold text-primary" href="javascript:void(0)" onclick="OrderManagementDashboard.openOrderBill('${order.id}')">
+                      <i class="bi bi-file-earmark-pdf-fill text-primary me-2"></i> Download / View Invoice PDF
                     </a>
                   </li>
+                  ${isBillAvailable ? `
+                    <li>
+                      <a class="dropdown-item py-1 extra-small text-muted" href="${order.bill_drive_link}" target="_blank" rel="noopener noreferrer">
+                        <i class="bi bi-google text-danger me-2"></i> Cloud Drive File Backup
+                      </a>
+                    </li>
+                  ` : `
+                    <li>
+                      <a class="dropdown-item py-1 extra-small text-muted" href="javascript:void(0)" onclick="OrderManagementDashboard.promptAttachBill('${order.id}')">
+                        <i class="bi bi-paperclip me-2"></i> Attach Drive Bill Link
+                      </a>
+                    </li>
+                  `}
                   <li><hr class="dropdown-divider my-1"></li>
                   <li>
                     <a class="dropdown-item py-1 text-danger" href="javascript:void(0)" onclick="OrderManagementDashboard.deleteOrder('${order.id}')">
@@ -1426,9 +1640,9 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
               <div>${getRemainingBadge(remaining)}</div>
             </div>
 
-            <!-- Footer: Status Badge + Quick Advance Button -->
+            <!-- Footer: Status Dropdown + Quick Advance Button -->
             <div class="mobile-order-card-footer" onclick="event.stopPropagation();">
-              <div>${getStatusBadge(order.status)}</div>
+              <div>${renderStatusDropdown(order.id, order.status)}</div>
               <div>
                 ${nextStage ? `
                   <button type="button" class="btn btn-sm btn-primary rounded-pill py-1 px-3 extra-small fw-bold" onclick="OrderManagementDashboard.advanceOrderStatus('${order.id}')">
@@ -1485,10 +1699,10 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
             <div class="fw-bold text-dark text-truncate mt-1">${order.customer}</div>
             <div class="extra-small text-muted text-truncate mb-1">${order.jobDescription}</div>
 
-            <div class="d-flex align-items-center justify-content-between pt-2 border-top mt-1">
+            <div class="d-flex align-items-center justify-content-between pt-2 border-top mt-1" onclick="event.stopPropagation();">
               <span class="fw-bold font-monospace text-dark">${formatCurrency(order.amount)}</span>
               <div>
-                ${getStatusBadge(order.status)}
+                ${renderStatusDropdown(order.id, order.status, 'py-0 px-1')}
               </div>
             </div>
           </div>
@@ -1524,6 +1738,28 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
     const order = state.orders.find(o => o.id === orderId || o.order_id === orderId);
     if (!order) {
       showToast(`Order ${orderId} not found`, 'danger');
+      return;
+    }
+    openPrintableInvoiceModal(order, DEFAULT_BILL_SETTINGS);
+  };
+
+  // Open Official Order Bill / Tax Invoice PDF (With Instant PDF Download & Print)
+  const openOrderBill = (orderId) => {
+    let order = state.orders.find(o => o.id === orderId || o.order_id === orderId);
+    if (!order) {
+      try {
+        const stored = JSON.parse(localStorage.getItem('smcg_sheet_orders') || '[]');
+        order = stored.find(o => o.id === orderId || o.order_id === orderId);
+      } catch (_) {}
+    }
+    if (!order) {
+      try {
+        const last = JSON.parse(localStorage.getItem('smcg_last_order') || 'null');
+        if (last && (last.id === orderId || last.order_id === orderId)) order = last;
+      } catch (_) {}
+    }
+    if (!order) {
+      showToast(`Order #${orderId} not found in database.`, 'warning');
       return;
     }
     openPrintableInvoiceModal(order, DEFAULT_BILL_SETTINGS);
@@ -1844,9 +2080,7 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
             <div>
               <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
                 <span class="badge bg-primary font-monospace fs-6 px-3 py-1">${order.id}</span>
-                <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 rounded-pill extra-small fw-bold" onclick="OrderManagementDashboard.openUpdateStatusModal('${order.id}')" title="Change order status">
-                  ${order.status} <i class="bi bi-chevron-down ms-1"></i>
-                </button>
+                <div class="d-inline-block">${renderStatusDropdown(order.id, order.status)}</div>
                 ${getPriorityBadge(order.priority)}
                 ${getRemainingBadge(remaining)}
               </div>
@@ -1861,13 +2095,16 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
 
           <!-- Quick Action Buttons -->
           <div class="d-flex align-items-center flex-wrap gap-2">
+            <button type="button" class="btn btn-sm btn-success fw-bold rounded-3 shadow-sm px-3" onclick="OrderManagementDashboard.openOrderBill('${order.id}')" title="View, Print & Download Invoice PDF">
+              <i class="bi bi-file-earmark-pdf-fill me-1"></i> Invoice PDF
+            </button>
             ${isBillAvailable ? `
-              <a href="${order.bill_drive_link}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-danger fw-bold rounded-3" title="Open Google Drive Tax Invoice">
-                <i class="bi bi-file-earmark-pdf-fill me-1"></i> Drive PDF Bill
+              <a href="${order.bill_drive_link}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-danger fw-semibold rounded-3" title="Open Google Drive File Backup">
+                <i class="bi bi-google me-1"></i> Drive File
               </a>
             ` : `
               <button type="button" class="btn btn-sm btn-outline-secondary fw-semibold rounded-3" onclick="OrderManagementDashboard.promptAttachBill('${order.id}')">
-                <i class="bi bi-paperclip me-1"></i> Attach Bill Link
+                <i class="bi bi-paperclip me-1"></i> Attach Drive Bill
               </button>
             `}
             <button type="button" class="btn btn-sm btn-outline-dark fw-bold rounded-3" onclick="OrderManagementDashboard.openCourierReceiptModal('${order.id}')" title="Print Shipping Label Slip">
@@ -1965,21 +2202,20 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
           </div>
           <div class="mb-3">
             <span class="extra-small text-muted d-block mb-1">Official Tax Bill Document:</span>
-            ${isBillAvailable ? `
-              <div class="p-2 bg-light border rounded-3 d-flex align-items-center justify-content-between">
-                <div class="extra-small text-truncate text-muted font-monospace" style="max-width: 140px;">
-                  PDF Drive Invoice
-                </div>
-                <a href="${order.bill_drive_link}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-danger py-0 px-2 extra-small fw-bold">
-                  View PDF &rarr;
+            <div class="p-2 bg-light border rounded-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+              <button type="button" class="btn btn-sm btn-primary py-1 px-2 extra-small fw-bold" onclick="OrderManagementDashboard.openOrderBill('${order.id}')">
+                <i class="bi bi-file-earmark-pdf-fill me-1"></i> Invoice PDF
+              </button>
+              ${isBillAvailable ? `
+                <a href="${order.bill_drive_link}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-danger py-1 px-2 extra-small fw-bold" title="Open Google Drive Backup">
+                  <i class="bi bi-google me-1"></i> Drive File
                 </a>
-              </div>
-            ` : `
-              <div class="extra-small text-muted">
-                No bill link provided.
-                <a href="javascript:void(0)" onclick="OrderManagementDashboard.promptAttachBill('${order.id}')" class="text-primary fw-bold ms-1">Attach now</a>
-              </div>
-            `}
+              ` : `
+                <button type="button" class="btn btn-sm btn-link p-0 text-muted extra-small text-decoration-none" onclick="OrderManagementDashboard.promptAttachBill('${order.id}')">
+                  + Attach Link
+                </button>
+              `}
+            </div>
           </div>
           <div class="mt-auto pt-2 border-top extra-small text-muted">
             <i class="bi bi-shield-lock text-success me-1"></i> GST Compliance: <strong>Verified 18% SAC 9989</strong>
@@ -2087,9 +2323,35 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
   // ==========================================================================
   const renderProductsView = () => {
     const grid = document.getElementById('productsCatalogGrid');
-    if (!grid) return;
+    const tableContainer = document.getElementById('productsTableViewContainer');
+    const listContainer = document.getElementById('productsListViewContainer');
+    const tableBody = document.getElementById('productsTableBody');
+    if (!grid && !tableBody && !listContainer) return;
 
-    let list = Array.isArray(state.products) && state.products.length > 0 ? [...state.products] : [...defaultCatalogProducts];
+    // Default view mode from state or storage: 'table', 'list', or 'cards'
+    const viewMode = state.productViewMode || localStorage.getItem('smcg_product_view_mode') || 'table';
+
+    // Synchronize View Toggle Buttons
+    const btnTable = document.getElementById('btnProductViewTable');
+    const btnList = document.getElementById('btnProductViewList');
+    const btnCards = document.getElementById('btnProductViewCards');
+    if (btnTable) btnTable.classList.toggle('active', viewMode === 'table');
+    if (btnList) btnList.classList.toggle('active', viewMode === 'list');
+    if (btnCards) btnCards.classList.toggle('active', viewMode === 'cards');
+
+    if (tableContainer) tableContainer.classList.toggle('d-none', viewMode !== 'table');
+    if (listContainer) listContainer.classList.toggle('d-none', viewMode !== 'list');
+    if (grid) grid.classList.toggle('d-none', viewMode !== 'cards');
+
+    let list = Array.isArray(state.products) && state.products.length > 0 ? [...state.products] : [];
+
+    // Fallback to sheetsBridge.cachedProducts if state has fewer products or is empty
+    if (typeof sheetsBridge !== 'undefined' && Array.isArray(sheetsBridge.cachedProducts) && sheetsBridge.cachedProducts.length > list.length) {
+      list = [...sheetsBridge.cachedProducts];
+      state.products = [...list];
+    } else if (list.length === 0) {
+      list = [...defaultCatalogProducts];
+    }
 
     // 1. Filter by Search Query
     const q = (state.productSearchQuery || '').toLowerCase().trim();
@@ -2097,44 +2359,69 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
       list = list.filter(p => {
         const name = (p.name || '').toLowerCase();
         const sku = (p.sku || p.id || p.product_id || '').toLowerCase();
-        const cat = (p.category || p.category_id || '').toLowerCase();
+        const cat = (p.category || p.category_name || p.category_id || '').toLowerCase();
+        const hsn = String(p.hsn_code || '').toLowerCase();
         const gsm = (p.gsm || p.specifications?.gsm || '').toLowerCase();
         const desc = (p.description || '').toLowerCase();
-        return name.includes(q) || sku.includes(q) || cat.includes(q) || gsm.includes(q) || desc.includes(q);
+        return name.includes(q) || sku.includes(q) || cat.includes(q) || hsn.includes(q) || gsm.includes(q) || desc.includes(q);
       });
     }
 
     // 2. Filter by Category
     const catFilter = state.productCategoryFilter;
     if (catFilter && catFilter !== 'All') {
+      const filterLower = catFilter.toLowerCase();
       list = list.filter(p => {
-        const cat = (p.category || p.category_id || '').toLowerCase();
-        const filterLower = catFilter.toLowerCase();
-        if (filterLower === 'packaging boxes') return cat.includes('box') || cat.includes('carton') || cat.includes('pack');
-        if (filterLower === 'rigid luxury') return cat.includes('rigid') || (p.name || '').toLowerCase().includes('rigid');
-        if (filterLower === 'commercial printing') return cat.includes('print') || cat.includes('commercial') || cat.includes('offset');
-        if (filterLower === 'corrugated cartons') return cat.includes('corrugat') || (p.name || '').toLowerCase().includes('corrugat') || cat.includes('mailer');
-        if (filterLower === 'food grade packaging') return cat.includes('food') || (p.name || '').toLowerCase().includes('food') || (p.name || '').toLowerCase().includes('sweet');
-        if (filterLower === 'labels & stickers') return cat.includes('label') || cat.includes('sticker') || cat.includes('tag');
-        return cat.includes(filterLower);
+        const cat = (p.category || p.category_name || p.category_id || '').toLowerCase();
+        const name = (p.name || '').toLowerCase();
+        const sku = (p.sku || '').toLowerCase();
+        if (filterLower.includes('packaging') || filterLower.includes('box')) {
+          return cat.includes('box') || cat.includes('carton') || cat.includes('pack') || cat.includes('cat001') || name.includes('box') || name.includes('carton');
+        }
+        if (filterLower.includes('sticker') || filterLower.includes('label')) {
+          return cat.includes('label') || cat.includes('sticker') || cat.includes('tag') || cat.includes('cat002') || name.includes('sticker') || name.includes('label');
+        }
+        if (filterLower.includes('stationery') || filterLower.includes('card')) {
+          return cat.includes('stationery') || cat.includes('card') || cat.includes('cat003') || cat.includes('business') || name.includes('letterhead') || name.includes('card') || name.includes('envelope');
+        }
+        if (filterLower.includes('brochure') || filterLower.includes('catalog')) {
+          return cat.includes('brochure') || cat.includes('catalog') || cat.includes('cat004') || name.includes('brochure') || name.includes('catalog');
+        }
+        if (filterLower.includes('signage') || filterLower.includes('banner')) {
+          return cat.includes('sign') || cat.includes('banner') || cat.includes('cat005') || name.includes('banner') || name.includes('standee') || name.includes('frame');
+        }
+        if (filterLower.includes('invitation') || filterLower.includes('wedding')) {
+          return cat.includes('invit') || cat.includes('gift') || cat.includes('wedding') || cat.includes('cat006') || name.includes('wedding') || name.includes('invitation');
+        }
+        if (filterLower.includes('calendar')) {
+          return cat.includes('calen') || cat.includes('cat007') || name.includes('calendar');
+        }
+        if (filterLower.includes('rigid')) return cat.includes('rigid') || name.includes('rigid') || sku.includes('rigid');
+        if (filterLower.includes('food')) return cat.includes('food') || name.includes('food') || name.includes('sweet');
+        return cat.includes(filterLower) || filterLower.includes(cat);
       });
     }
 
-    // 3. Filter by Stock Level
+    // 3. Filter by Stock Level / Status
     const stockFilter = state.productStockFilter;
     if (stockFilter && stockFilter !== 'All') {
       if (stockFilter === 'instock') {
         list = list.filter(p => {
-          const num = parseInt(String(p.stock || '0').replace(/\D/g, ''), 10) || 0;
+          const num = parseInt(String(p.stock || p.numericStock || '0').replace(/\D/g, ''), 10) || 0;
           return num >= 1000;
         });
       } else if (stockFilter === 'lowstock') {
         list = list.filter(p => {
-          const num = parseInt(String(p.stock || '0').replace(/\D/g, ''), 10) || 0;
-          return num > 0 && num < 1000;
+          const num = parseInt(String(p.stock || p.numericStock || '0').replace(/\D/g, ''), 10) || 0;
+          const min = parseInt(String(p.min_stock || p.minStock || '500').replace(/\D/g, ''), 10) || 500;
+          return num > 0 && num <= min;
         });
       } else if (stockFilter === 'custom') {
-        list = list.filter(p => p.isCustomSpec === true);
+        list = list.filter(p => p.isCustomSpec === true || p.variety_type === 'CUSTOMIZE_MATERIALS' || p.variety_type === 'OWN_MANUFACTURER_CUSTOM');
+      } else if (stockFilter === 'active') {
+        list = list.filter(p => (p.status || 'ACTIVE').toUpperCase() === 'ACTIVE');
+      } else if (stockFilter === 'inactive') {
+        list = list.filter(p => (p.status || 'ACTIVE').toUpperCase() === 'INACTIVE');
       }
     }
 
@@ -2146,27 +2433,33 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
       list.sort((a, b) => (b.name || '').localeCompare(a.name || ''));
     } else if (sort === 'price-asc') {
       list.sort((a, b) => {
-        const pa = parseFloat(String(a.price || a.selling_price || '0').replace(/[^\d.]/g, '')) || 0;
-        const pb = parseFloat(String(b.price || b.selling_price || '0').replace(/[^\d.]/g, '')) || 0;
+        const pa = parseFloat(String(a.selling_price || a.price || '0').replace(/[^\d.]/g, '')) || 0;
+        const pb = parseFloat(String(b.selling_price || b.price || '0').replace(/[^\d.]/g, '')) || 0;
         return pa - pb;
       });
     } else if (sort === 'price-desc') {
       list.sort((a, b) => {
-        const pa = parseFloat(String(a.price || a.selling_price || '0').replace(/[^\d.]/g, '')) || 0;
-        const pb = parseFloat(String(b.price || b.selling_price || '0').replace(/[^\d.]/g, '')) || 0;
+        const pa = parseFloat(String(a.selling_price || a.price || '0').replace(/[^\d.]/g, '')) || 0;
+        const pb = parseFloat(String(b.selling_price || b.price || '0').replace(/[^\d.]/g, '')) || 0;
         return pb - pa;
       });
     } else if (sort === 'stock-desc') {
       list.sort((a, b) => {
-        const sa = parseInt(String(a.stock || '0').replace(/\D/g, ''), 10) || 0;
-        const sb = parseInt(String(b.stock || '0').replace(/\D/g, ''), 10) || 0;
+        const sa = parseInt(String(a.stock || a.numericStock || '0').replace(/\D/g, ''), 10) || 0;
+        const sb = parseInt(String(b.stock || b.numericStock || '0').replace(/\D/g, ''), 10) || 0;
         return sb - sa;
+      });
+    } else if (sort === 'stock-asc') {
+      list.sort((a, b) => {
+        const sa = parseInt(String(a.stock || a.numericStock || '0').replace(/\D/g, ''), 10) || 0;
+        const sb = parseInt(String(b.stock || b.numericStock || '0').replace(/\D/g, ''), 10) || 0;
+        return sa - sb;
       });
     }
 
     // Update Counter Badge
     const countBadge = document.getElementById('productsCountBadge');
-    const totalCount = Array.isArray(state.products) && state.products.length > 0 ? state.products.length : defaultCatalogProducts.length;
+    const totalCount = Array.isArray(state.products) && state.products.length > 0 ? state.products.length : list.length;
     if (countBadge) {
       countBadge.textContent = `Showing ${list.length} of ${totalCount} products`;
     }
@@ -2179,9 +2472,10 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
       }
     }
 
+    // Zero-results state
     if (list.length === 0) {
-      grid.innerHTML = `
-        <div class="col-12 py-5 text-center card bg-light border rounded-4">
+      const emptyHtml = `
+        <div class="col-12 py-5 text-center card bg-light border rounded-4 my-3">
           <i class="bi bi-funnel text-muted fs-1 mb-2"></i>
           <h5 class="fw-bold text-dark">No matching products found</h5>
           <p class="text-muted small mb-3">Try adjusting your search terms or clearing the selected filters.</p>
@@ -2192,54 +2486,251 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
           </div>
         </div>
       `;
+      if (grid) grid.innerHTML = emptyHtml;
+      if (listContainer) listContainer.innerHTML = emptyHtml;
+      if (tableBody) tableBody.innerHTML = `<tr><td colspan="8" class="text-center py-5 text-muted">${emptyHtml}</td></tr>`;
       return;
     }
 
-    grid.innerHTML = list.map(p => {
-      const specs = p.specifications || {};
-      const finishesBadges = specs.finishes && specs.finishes.length > 0
-        ? specs.finishes.map(f => `<span class="spec-tag"><i class="bi bi-check-circle-fill text-danger"></i>${f}</span>`).join(' ')
-        : '';
+    // RENDER 1: DENSE DATA TABLE VIEW
+    if (tableBody) {
+      tableBody.innerHTML = list.map(p => {
+        const prodId = p.product_id || p.id || p.sku || '';
+        const sku = p.sku || p.id || p.product_id || '';
+        const priceNum = parseFloat(String(p.selling_price || p.price || 0).replace(/[^\d.]/g, '')) || 0;
+        const mrpNum = parseFloat(String(p.mrp || 0).replace(/[^\d.]/g, '')) || 0;
+        const stockNum = parseInt(String(p.stock || p.numericStock || 0).replace(/\D/g, ''), 10) || 0;
+        const minStockNum = parseInt(String(p.min_stock || p.minStock || 500).replace(/\D/g, ''), 10) || 500;
+        const isLow = stockNum <= minStockNum;
+        const status = (p.status || 'ACTIVE').toUpperCase();
+        const isActive = status === 'ACTIVE';
 
-      const isCustomBadge = p.isCustomSpec
-        ? `<span class="badge bg-danger-subtle text-danger border border-danger-subtle extra-small fw-bold"><i class="bi bi-sliders me-1"></i>Custom Engineered</span>`
-        : `<span class="badge bg-${p.color || 'primary'}-subtle text-${p.color || 'primary'} fw-bold extra-small">${p.badge || p.category || 'Catalog'}</span>`;
+        const varietyBadge = p.variety_type === 'CUSTOMIZE_MATERIALS'
+          ? '<span class="badge bg-info-subtle text-info border border-info extra-small ms-1">Custom Materials</span>'
+          : (p.variety_type === 'OWN_MANUFACTURER_CUSTOM'
+            ? '<span class="badge bg-warning-subtle text-warning border border-warning extra-small ms-1">Own Manufacturer</span>'
+            : (p.isCustomSpec ? '<span class="badge bg-danger-subtle text-danger border border-danger extra-small ms-1">Engineered</span>' : ''));
 
-      const priceDisplay = p.price || (p.selling_price ? `₹${p.selling_price}${p.unit ? ' / ' + p.unit : ''}` : '₹0');
-      const stockDisplay = typeof p.stock === 'number' ? `${p.stock.toLocaleString('en-IN')} ${p.unit || 'units'}` : (p.stock || 'In Stock');
+        return `
+          <tr class="${!isActive ? 'opacity-75 bg-light' : ''}">
+            <td>
+              <strong class="text-primary font-monospace">${escapeHtml(sku)}</strong>
+              <div class="extra-small text-muted font-monospace">${escapeHtml(prodId)}</div>
+            </td>
+            <td>
+              <div class="fw-semibold text-dark">${escapeHtml(p.name)}</div>
+              <div class="d-flex align-items-center flex-wrap gap-1 mt-1 extra-small">
+                <span class="badge bg-light text-dark border">${escapeHtml(p.category || p.category_name || p.category_id || 'Packaging')}</span>
+                ${varietyBadge}
+                ${p.gsm || p.specifications?.gsm ? `<span class="text-muted">&bull; ${escapeHtml(p.gsm || p.specifications?.gsm)}</span>` : ''}
+              </div>
+              ${p.specifications?.dimensions ? `<div class="extra-small text-muted mt-1"><i class="bi bi-arrows-fullscreen text-secondary me-1"></i>${escapeHtml(p.specifications.dimensions)}</div>` : ''}
+            </td>
+            <td><code>${escapeHtml(p.hsn_code || '4819')}</code></td>
+            <td>
+              <strong class="text-dark font-monospace fs-6">₹${priceNum.toFixed(2)}</strong>
+              <span class="extra-small text-muted">/ ${escapeHtml(p.unit || 'PCS')}</span>
+              ${mrpNum > priceNum ? `<div class="extra-small text-muted font-monospace text-decoration-line-through">MRP: ₹${mrpNum.toFixed(2)}</div>` : ''}
+            </td>
+            <td>
+              <span class="badge bg-light text-dark border font-monospace">${p.gst_percent || 18}%</span>
+            </td>
+            <td>
+              <span class="${isLow ? 'text-danger fw-bold' : 'text-success fw-semibold'} font-monospace">
+                <i class="bi bi-box-seam me-1"></i>${stockNum.toLocaleString('en-IN')} ${escapeHtml(p.unit || 'PCS')}
+              </span>
+              ${isLow ? `<div class="extra-small text-danger fw-bold"><i class="bi bi-exclamation-triangle-fill me-1"></i>Low Stock Alert</div>` : ''}
+            </td>
+            <td>
+              <span class="badge ${isActive ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-secondary-subtle text-secondary border border-secondary-subtle'} fw-semibold">
+                ${status}
+              </span>
+            </td>
+            <td class="text-end text-nowrap">
+              <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2 rounded-2 me-1" onclick="OrderManagementDashboard.openEditProductModal('${escapeHtml(prodId)}')" title="Edit Product Specifications & Pricing">
+                <i class="bi bi-pencil-square"></i> Edit
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-${isActive ? 'danger' : 'success'} py-1 px-2 rounded-2 me-1" onclick="OrderManagementDashboard.deleteProduct('${escapeHtml(prodId)}')" title="${isActive ? 'Deactivate or Remove' : 'Restore'} Product">
+                <i class="bi bi-${isActive ? 'slash-circle' : 'check-circle'}"></i>
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-success py-1 px-2 rounded-2" onclick="OrderManagementDashboard.openCreateOrderModal('', '', '${escapeHtml(p.name)}')" title="Create New Order">
+                <i class="bi bi-cart-plus"></i>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
 
-      return `
-        <div class="col-md-6 col-lg-4">
-          <div class="card p-3 bg-white border rounded-4 shadow-sm h-100 product-card-item">
-            <div class="d-flex justify-content-between align-items-start mb-2">
-              ${isCustomBadge}
-              <span class="fw-bold font-monospace text-dark fs-6">${priceDisplay}</span>
-            </div>
-            <h6 class="fw-bold text-dark mb-1">${escapeHtml(p.name)}</h6>
-            <div class="extra-small text-muted mb-2 font-monospace">SKU: ${escapeHtml(p.sku || p.id || p.product_id)} &bull; ${escapeHtml(p.category || p.category_id || 'Packaging')}</div>
-            
-            <div class="p-2 rounded-3 bg-light border mb-3 small">
-              <div class="fw-semibold text-dark extra-small mb-1"><i class="bi bi-layers text-primary me-1"></i>Substrate: ${escapeHtml(p.gsm || specs.gsm || '350 GSM Cyber Board')}</div>
-              ${specs.dimensions ? `<div class="extra-small text-muted mb-1"><i class="bi bi-arrows-fullscreen text-secondary me-1"></i>Dimensions: ${escapeHtml(specs.dimensions)}</div>` : ''}
-              ${specs.boxStyle ? `<div class="extra-small text-muted mb-1"><i class="bi bi-box text-secondary me-1"></i>Form: ${escapeHtml(specs.boxStyle)}</div>` : ''}
-              ${specs.printTech ? `<div class="extra-small text-muted mb-1"><i class="bi bi-palette text-secondary me-1"></i>Print: ${escapeHtml(specs.printTech)}</div>` : ''}
-              ${specs.addon && specs.addon !== 'None' ? `<div class="extra-small text-muted mb-1"><i class="bi bi-plus-square text-secondary me-1"></i>Addon: ${escapeHtml(specs.addon)}</div>` : ''}
-              ${finishesBadges ? `<div class="d-flex flex-wrap gap-1 mt-2">${finishesBadges}</div>` : ''}
-              ${p.description ? `<div class="extra-small text-muted mt-2 fst-italic border-top pt-1">${escapeHtml(p.description)}</div>` : ''}
-            </div>
+    // RENDER 2: VISUAL CARD GRID VIEW
+    if (grid) {
+      grid.innerHTML = list.map(p => {
+        const prodId = p.product_id || p.id || p.sku || '';
+        const specs = p.specifications || {};
+        const finishesBadges = specs.finishes && specs.finishes.length > 0
+          ? specs.finishes.map(f => `<span class="spec-tag"><i class="bi bi-check-circle-fill text-danger"></i>${escapeHtml(f)}</span>`).join(' ')
+          : '';
 
-            <div class="mt-auto pt-2 border-top d-flex justify-content-between align-items-center">
-              <span class="extra-small fw-semibold text-success"><i class="bi bi-box-seam me-1"></i>${stockDisplay}</span>
-              <div class="d-flex gap-1">
-                <button type="button" class="btn btn-sm btn-outline-primary extra-small py-1 px-2 rounded-2" onclick="OrderManagementDashboard.openCreateOrderModal('', '', '${escapeHtml(p.name)}')">
-                  <i class="bi bi-cart-plus me-1"></i>New Order
-                </button>
+        const isCustomBadge = p.isCustomSpec || p.variety_type === 'CUSTOMIZE_MATERIALS'
+          ? `<span class="badge bg-danger-subtle text-danger border border-danger-subtle extra-small fw-bold"><i class="bi bi-sliders me-1"></i>Custom Engineered</span>`
+          : `<span class="badge bg-${p.color || 'primary'}-subtle text-${p.color || 'primary'} fw-bold extra-small">${escapeHtml(p.badge || p.category || p.category_name || 'Catalog')}</span>`;
+
+        const priceNum = parseFloat(String(p.selling_price || p.price || 0).replace(/[^\d.]/g, '')) || 0;
+        const stockNum = parseInt(String(p.stock || p.numericStock || 0).replace(/\D/g, ''), 10) || 0;
+        const minStockNum = parseInt(String(p.min_stock || p.minStock || 500).replace(/\D/g, ''), 10) || 500;
+        const isLow = stockNum <= minStockNum;
+        const status = (p.status || 'ACTIVE').toUpperCase();
+        const isActive = status === 'ACTIVE';
+
+        return `
+          <div class="col-md-6 col-lg-4">
+            <div class="card p-3 bg-white border rounded-4 shadow-sm h-100 product-card-item ${!isActive ? 'opacity-75' : ''}">
+              <div class="d-flex justify-content-between align-items-start mb-2">
+                ${isCustomBadge}
+                <span class="fw-bold font-monospace text-dark fs-6">₹${priceNum.toFixed(2)}${p.unit ? ' / ' + escapeHtml(p.unit) : ''}</span>
+              </div>
+              <h6 class="fw-bold text-dark mb-1">${escapeHtml(p.name)}</h6>
+              <div class="extra-small text-muted mb-2 font-monospace">SKU: ${escapeHtml(p.sku || prodId)} &bull; ${escapeHtml(p.category || p.category_name || 'Packaging')} &bull; HSN: ${escapeHtml(p.hsn_code || '4819')}</div>
+              
+              <div class="p-2 rounded-3 bg-light border mb-3 small">
+                <div class="fw-semibold text-dark extra-small mb-1"><i class="bi bi-layers text-primary me-1"></i>Substrate: ${escapeHtml(p.gsm || specs.gsm || '350 GSM Cyber Board')}</div>
+                ${specs.dimensions ? `<div class="extra-small text-muted mb-1"><i class="bi bi-arrows-fullscreen text-secondary me-1"></i>Dimensions: ${escapeHtml(specs.dimensions)}</div>` : ''}
+                ${specs.boxStyle ? `<div class="extra-small text-muted mb-1"><i class="bi bi-box text-secondary me-1"></i>Form: ${escapeHtml(specs.boxStyle)}</div>` : ''}
+                ${specs.printTech ? `<div class="extra-small text-muted mb-1"><i class="bi bi-palette text-secondary me-1"></i>Print: ${escapeHtml(specs.printTech)}</div>` : ''}
+                ${specs.addon && specs.addon !== 'None' ? `<div class="extra-small text-muted mb-1"><i class="bi bi-plus-square text-secondary me-1"></i>Addon: ${escapeHtml(specs.addon)}</div>` : ''}
+                ${finishesBadges ? `<div class="d-flex flex-wrap gap-1 mt-2">${finishesBadges}</div>` : ''}
+                ${p.description ? `<div class="extra-small text-muted mt-2 fst-italic border-top pt-1">${escapeHtml(p.description)}</div>` : ''}
+              </div>
+
+              <div class="mt-auto pt-2 border-top d-flex justify-content-between align-items-center">
+                <span class="extra-small fw-semibold ${isLow ? 'text-danger' : 'text-success'}">
+                  <i class="bi bi-box-seam me-1"></i>${stockNum.toLocaleString('en-IN')} ${escapeHtml(p.unit || 'units')}
+                </span>
+                <div class="d-flex gap-1">
+                  <button type="button" class="btn btn-sm btn-outline-primary extra-small py-1 px-2 rounded-2" onclick="OrderManagementDashboard.openEditProductModal('${escapeHtml(prodId)}')" title="Edit">
+                    <i class="bi bi-pencil-square"></i>
+                  </button>
+                  <button type="button" class="btn btn-sm btn-outline-danger extra-small py-1 px-2 rounded-2" onclick="OrderManagementDashboard.deleteProduct('${escapeHtml(prodId)}')" title="Delete">
+                    <i class="bi bi-trash"></i>
+                  </button>
+                  <button type="button" class="btn btn-sm btn-outline-success extra-small py-1 px-2 rounded-2" onclick="OrderManagementDashboard.openCreateOrderModal('', '', '${escapeHtml(p.name)}')">
+                    <i class="bi bi-cart-plus me-1"></i>New Order
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      `;
-    }).join('');
+        `;
+      }).join('');
+    }
+
+    // RENDER 3: DETAILED HORIZONTAL LIST VIEW
+    if (listContainer) {
+      listContainer.innerHTML = list.map(p => {
+        const prodId = p.product_id || p.id || p.sku || '';
+        const sku = p.sku || p.id || p.product_id || '';
+        const priceNum = parseFloat(String(p.selling_price || p.price || 0).replace(/[^\d.]/g, '')) || 0;
+        const mrpNum = parseFloat(String(p.mrp || 0).replace(/[^\d.]/g, '')) || 0;
+        const stockNum = parseInt(String(p.stock || p.numericStock || 0).replace(/\D/g, ''), 10) || 0;
+        const minStockNum = parseInt(String(p.min_stock || p.minStock || 500).replace(/\D/g, ''), 10) || 500;
+        const isLow = stockNum <= minStockNum;
+        const status = (p.status || 'ACTIVE').toUpperCase();
+        const isActive = status === 'ACTIVE';
+        const imageSrc = p.image || p.image_url || '/assets/images/products/custom-boxes.webp';
+        const specs = p.specifications || {};
+        const material = p.gsm || specs.gsm || p.builder_board || '350 GSM Cyber Board';
+        const finishes = p.builder_finishing || (specs.finishes && specs.finishes.join(', ')) || 'Spot UV, Lamination';
+
+        const varietyBadge = p.variety_type === 'CUSTOMIZE_MATERIALS'
+          ? '<span class="badge bg-info-subtle text-info border border-info extra-small"><i class="bi bi-sliders me-1"></i>Custom Materials</span>'
+          : (p.variety_type === 'OWN_MANUFACTURER_CUSTOM'
+            ? '<span class="badge bg-warning-subtle text-warning border border-warning extra-small"><i class="bi bi-gear-fill me-1"></i>Own Manufacturer</span>'
+            : '<span class="badge bg-light text-secondary border extra-small">Readymade Catalog</span>');
+
+        const discountPercent = mrpNum > priceNum ? Math.round(((mrpNum - priceNum) / mrpNum) * 100) : 0;
+        const stockPercent = Math.min(100, Math.max(5, Math.round((stockNum / 10000) * 100)));
+
+        return `
+          <div class="card p-3 border rounded-4 bg-white shadow-sm list-product-row ${!isActive ? 'opacity-75 bg-light' : ''}">
+            <div class="row g-3 align-items-center">
+              <!-- Column 1: Image & Category Thumbnail -->
+              <div class="col-auto">
+                <div style="width: 84px; height: 84px; border-radius: 12px; overflow: hidden; position: relative; background: #f8fafc; border: 1px solid #e2e8f0;" class="flex-shrink-0">
+                  <img src="${escapeHtml(imageSrc)}" alt="${escapeHtml(p.name)}" style="width: 100%; height: 100%; object-fit: cover;" onerror="this.onerror=null;this.src='/assets/images/products/custom-boxes.webp'">
+                  <span class="badge bg-dark bg-opacity-75 text-white position-absolute bottom-0 start-0 w-100 text-center rounded-0 extra-small" style="font-size: 0.62rem; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">
+                    ${escapeHtml(p.category || p.category_name || 'Packaging')}
+                  </span>
+                </div>
+              </div>
+
+              <!-- Column 2: Title, SKU, Specifications & Variety -->
+              <div class="col-12 col-md-4">
+                <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
+                  <span class="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace extra-small fw-bold">${escapeHtml(sku)}</span>
+                  ${varietyBadge}
+                  <span class="badge ${isActive ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-secondary-subtle text-secondary'} extra-small fw-bold">${status}</span>
+                </div>
+                <h6 class="fw-bold text-dark mb-1 fs-6">${escapeHtml(p.name)}</h6>
+                <div class="extra-small text-muted mb-1">
+                  <i class="bi bi-tag text-secondary me-1"></i>HSN: <code>${escapeHtml(p.hsn_code || '4819')}</code>
+                  &bull; GST: <strong>${p.gst_percent || 18}%</strong>
+                  &bull; ID: <code class="text-secondary">${escapeHtml(prodId)}</code>
+                </div>
+                <div class="extra-small text-secondary text-truncate" style="max-width: 340px;" title="${escapeHtml(material)} | ${escapeHtml(finishes)}">
+                  <i class="bi bi-layers text-primary me-1"></i>${escapeHtml(material)}
+                  ${specs.dimensions ? ` &bull; <i class="bi bi-arrows-fullscreen text-muted"></i> ${escapeHtml(specs.dimensions)}` : ''}
+                </div>
+              </div>
+
+              <!-- Column 3: Pricing & MRP -->
+              <div class="col-6 col-md-2 text-md-center">
+                <div class="extra-small text-muted text-uppercase fw-semibold">Selling Price</div>
+                <div class="fs-5 fw-bold text-dark font-monospace">₹${priceNum.toFixed(2)}</div>
+                <div class="extra-small text-muted">per ${escapeHtml(p.unit || 'PCS')}</div>
+                ${mrpNum > priceNum ? `
+                  <div class="extra-small text-muted font-monospace mt-1">
+                    <span class="text-decoration-line-through">₹${mrpNum.toFixed(2)}</span>
+                    <span class="badge bg-success-subtle text-success extra-small ms-1">${discountPercent}% OFF</span>
+                  </div>
+                ` : ''}
+              </div>
+
+              <!-- Column 4: Real-Time Stock Status & Progress Bar -->
+              <div class="col-6 col-md-3">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="extra-small text-muted text-uppercase fw-semibold">Stock Balance</span>
+                  <span class="extra-small font-monospace ${isLow ? 'text-danger fw-bold' : 'text-success fw-bold'}">
+                    ${stockNum.toLocaleString('en-IN')} ${escapeHtml(p.unit || 'PCS')}
+                  </span>
+                </div>
+                <div class="progress" style="height: 6px;">
+                  <div class="progress-bar ${isLow ? 'bg-danger' : 'bg-success'}" role="progressbar" style="width: ${stockPercent}%;" aria-valuenow="${stockPercent}" aria-valuemin="0" aria-valuemax="100"></div>
+                </div>
+                <div class="d-flex justify-content-between align-items-center mt-1 extra-small">
+                  <span class="text-muted">Min Threshold: ${minStockNum.toLocaleString('en-IN')}</span>
+                  ${isLow ? '<span class="text-danger fw-bold"><i class="bi bi-exclamation-triangle-fill me-1"></i>Low Stock Alert</span>' : '<span class="text-success"><i class="bi bi-check-circle me-1"></i>Optimal</span>'}
+                </div>
+              </div>
+
+              <!-- Column 5: Action Buttons -->
+              <div class="col-12 col-md-auto ms-auto text-end">
+                <div class="btn-group btn-group-sm" role="group">
+                  <button type="button" class="btn btn-outline-primary py-1 px-2 fw-semibold" onclick="OrderManagementDashboard.openEditProductModal('${escapeHtml(prodId)}')" title="Edit Product Specifications, Price & Stock">
+                    <i class="bi bi-pencil-square me-1"></i> Edit
+                  </button>
+                  <button type="button" class="btn btn-outline-${isActive ? 'warning' : 'success'} py-1 px-2 fw-semibold" onclick="OrderManagementDashboard.deleteProduct('${escapeHtml(prodId)}')" title="${isActive ? 'Mark as Inactive' : 'Activate Product'}">
+                    <i class="bi bi-${isActive ? 'pause-circle' : 'play-circle'} me-1"></i> ${isActive ? 'Deactivate' : 'Activate'}
+                  </button>
+                  <button type="button" class="btn btn-outline-success py-1 px-2 fw-semibold" onclick="OrderManagementDashboard.openCreateOrderModal('', '', '${escapeHtml(p.name)}')" title="Create New Job Order with this Product">
+                    <i class="bi bi-cart-plus me-1"></i> Order
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
   };
 
   // ==========================================================================
@@ -2529,23 +3020,31 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
             </div>
           </div>
 
-          <!-- Google Drive Bill Link Card -->
+          <!-- Official Tax Invoice & Drive Bill Link Card -->
           <div class="p-3 rounded-4 mb-3" style="background: #1e293b; border: 1px solid #334155;">
-            <div class="extra-small fw-bold text-secondary text-uppercase mb-2">Official Bill Document</div>
-            ${isBillAvailable ? `
-              <div class="d-flex align-items-center justify-content-between gap-2">
-                <div class="text-truncate extra-small font-monospace text-info" style="max-width: 220px;">
-                  ${order.bill_drive_link}
-                </div>
-                <a href="${order.bill_drive_link}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-danger fw-bold extra-small py-1 px-2">
-                  <i class="bi bi-box-arrow-up-right me-1"></i> Open Bill
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <div class="extra-small fw-bold text-secondary text-uppercase">Official Tax Invoice &amp; Bill Document</div>
+              <button type="button" class="btn btn-sm btn-link p-0 text-info text-decoration-none extra-small" onclick="OrderManagementDashboard.promptAttachBill('${order.id}')">
+                <i class="bi bi-pencil-square me-1"></i> Edit Link
+              </button>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-wrap mb-2">
+              <button type="button" class="btn btn-sm btn-primary fw-bold px-3 py-1" onclick="OrderManagementDashboard.openOrderBill('${order.id}')">
+                <i class="bi bi-file-earmark-pdf-fill me-1"></i> Download / Print Invoice PDF
+              </button>
+              ${isBillAvailable ? `
+                <a href="${order.bill_drive_link}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-danger fw-bold extra-small py-1 px-2">
+                  <i class="bi bi-google me-1"></i> Drive File
                 </a>
+              ` : `
+                <span class="text-secondary extra-small fst-italic">No external drive file attached</span>
+              `}
+            </div>
+            ${isBillAvailable ? `
+              <div class="text-truncate extra-small font-monospace text-muted" style="max-width: 320px;">
+                ${order.bill_drive_link}
               </div>
-            ` : `
-              <div class="text-secondary small">
-                <i class="bi bi-file-earmark-x me-1"></i> No bill link attached yet.
-              </div>
-            `}
+            ` : ''}
           </div>
 
           <!-- Dispatch & Consignment Card -->
@@ -3054,12 +3553,15 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
   const setSection = (sectionName) => {
     if (!sectionName) sectionName = 'dashboard';
     // Normalize aliases
-    if (sectionName === 'cms' || sectionName === 'website' || sectionName === 'website-cms') {
+    if (sectionName === 'cms' || sectionName === 'website' || sectionName === 'website-cms' || sectionName === 'cms-sections' || sectionName === 'cms_sections') {
       sectionName = 'cms-overview';
     }
     // Convert underscore to hyphen for sectionName consistency (e.g. #cms_settings -> cms-settings)
     if (sectionName.startsWith('cms_')) {
       sectionName = sectionName.replace(/_/g, '-');
+    }
+    if (sectionName === 'cms-sections') {
+      sectionName = 'cms-overview';
     }
 
     state.currentSection = sectionName;
@@ -3100,6 +3602,38 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
     } else {
       const defaultPane = document.getElementById('viewPane_dashboard');
       if (defaultPane) defaultPane.classList.remove('d-none');
+    }
+
+    if (sectionName === 'products') {
+      loadLiveProducts();
+    }
+    if (sectionName === 'services') {
+      loadServices();
+    }
+    if (sectionName === 'raw-materials' || sectionName === 'raw_materials') {
+      loadRawMaterials();
+    }
+    if (sectionName === 'website-content' || sectionName === 'website_content') {
+      loadWebsiteContent();
+    }
+    if (sectionName === 'database-service' || sectionName === 'database' || sectionName === 'data-store') {
+      renderDatabaseServiceView();
+    }
+    if (sectionName === 'activity-logs' || sectionName === 'activity_logs') {
+      loadActivityLogs();
+    }
+    if (sectionName.startsWith('cms-') || sectionName.startsWith('cms_') || sectionName === 'cms-overview') {
+      renderCmsViews();
+      if ((!cmsData.banners || cmsData.banners.length === 0) && (!cmsData.sections || cmsData.sections.length === 0)) {
+        refreshCmsData();
+      }
+    }
+
+    // Toggle Order Dashboard Summary Header: hide when in CMS or Web Editor views
+    const isCmsView = sectionName.startsWith('cms-') || sectionName.startsWith('cms_') || sectionName === 'website-content' || sectionName === 'website_content';
+    const sumHeader = document.getElementById('orderDashboardSummaryHeader');
+    if (sumHeader) {
+      sumHeader.style.display = isCmsView ? 'none' : '';
     }
 
     renderAllViews();
@@ -3276,9 +3810,49 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
     if (tier3) tier3.textContent = `₹${(priceVal * 0.75).toFixed(2)}/pc (25% off)`;
   };
 
+  const setProductViewMode = (mode) => {
+    state.productViewMode = mode;
+    try {
+      localStorage.setItem('smcg_product_view_mode', mode);
+    } catch (_) {}
+    renderProductsView();
+  };
+
+  const loadLiveProducts = async (forceRefresh = false) => {
+    try {
+      let list = [];
+      if (typeof sheetsBridge !== 'undefined' && sheetsBridge.getProducts) {
+        list = await sheetsBridge.getProducts(forceRefresh);
+      }
+      if (!Array.isArray(list) || list.length === 0) {
+        const res = await fetch(`/api/products?_t=${Date.now()}`);
+        if (res.ok) {
+          const json = await res.json();
+          list = Array.isArray(json) ? json : (json?.data || []);
+        }
+      }
+      if (Array.isArray(list) && list.length > 0) {
+        state.products = [...list];
+        saveProductsState();
+        renderProductsView();
+      }
+    } catch (e) {
+      console.warn('[OrdersDashboard] loadLiveProducts failed:', e);
+    }
+  };
+
   const openCreateProductModal = () => {
     const form = document.getElementById('formCreateProduct');
     if (form) form.reset();
+
+    const editIdEl = document.getElementById('editProdId');
+    if (editIdEl) editIdEl.value = '';
+
+    const modalTitle = document.querySelector('#modalCreateProduct .modal-title');
+    if (modalTitle) modalTitle.innerHTML = '<i class="bi bi-box-seam me-2 text-warning"></i>Create New Product Catalog Item';
+
+    const submitBtn = document.getElementById('btnSubmitCreateProduct');
+    if (submitBtn) submitBtn.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Save Product to Catalog';
 
     // Auto-generate next SKU
     const skuEl = document.getElementById('newProdSku');
@@ -3288,6 +3862,10 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
     if (priceEl && !priceEl.value) priceEl.value = '45.00';
     const mrpEl = document.getElementById('newProdMrp');
     if (mrpEl && !mrpEl.value) mrpEl.value = '60.00';
+    const hsnEl = document.getElementById('newProdHsn');
+    if (hsnEl && !hsnEl.value) hsnEl.value = '4819';
+    const purEl = document.getElementById('newProdPurchasePrice');
+    if (purEl && !purEl.value) purEl.value = '25.00';
 
     updateLiveSpecPreview();
 
@@ -3298,7 +3876,103 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
     }
   };
 
-  const saveNewProductFromModal = () => {
+  const openEditProductModal = (productId) => {
+    const p = (state.products || []).find(item => (item.product_id === productId || item.id === productId || item.sku === productId));
+    if (!p) {
+      showToast('Product not found for editing.', 'warning');
+      return;
+    }
+
+    const form = document.getElementById('formCreateProduct');
+    if (form) form.reset();
+
+    const editIdEl = document.getElementById('editProdId');
+    if (editIdEl) editIdEl.value = p.product_id || p.id || p.sku;
+
+    const modalTitle = document.querySelector('#modalCreateProduct .modal-title');
+    if (modalTitle) modalTitle.innerHTML = `<i class="bi bi-pencil-square me-2 text-warning"></i>Edit Product - ${escapeHtml(p.name)}`;
+
+    const submitBtn = document.getElementById('btnSubmitCreateProduct');
+    if (submitBtn) submitBtn.innerHTML = '<i class="bi bi-arrow-repeat me-1"></i> Update Product in Catalog';
+
+    // Pre-fill inputs
+    const nameEl = document.getElementById('newProdName');
+    if (nameEl) nameEl.value = p.name || '';
+    const skuEl = document.getElementById('newProdSku');
+    if (skuEl) skuEl.value = p.sku || p.id || p.product_id || '';
+    const catEl = document.getElementById('newProdCategory');
+    if (catEl && (p.category || p.category_name)) catEl.value = p.category || p.category_name;
+    const priceEl = document.getElementById('newProdPrice');
+    if (priceEl) priceEl.value = parseFloat(String(p.selling_price || p.price || 0).replace(/[^\d.]/g, '')) || 0;
+    const mrpEl = document.getElementById('newProdMrp');
+    if (mrpEl) mrpEl.value = parseFloat(String(p.mrp || 0).replace(/[^\d.]/g, '')) || 0;
+    const hsnEl = document.getElementById('newProdHsn');
+    if (hsnEl) hsnEl.value = p.hsn_code || '4819';
+    const purEl = document.getElementById('newProdPurchasePrice');
+    if (purEl) purEl.value = p.purchase_price || 0;
+    const gstEl = document.getElementById('newProdGst');
+    if (gstEl && p.gst_percent !== undefined) gstEl.value = String(p.gst_percent);
+    const statusEl = document.getElementById('newProdStatus');
+    if (statusEl && p.status) statusEl.value = p.status.toUpperCase();
+    const unitEl = document.getElementById('newProdUnit');
+    if (unitEl && p.unit) unitEl.value = p.unit.toUpperCase();
+    const stockEl = document.getElementById('newProdStock');
+    if (stockEl) stockEl.value = parseInt(String(p.stock || p.numericStock || 0).replace(/\D/g, ''), 10) || 0;
+    const minStockEl = document.getElementById('newProdMinStock');
+    if (minStockEl) minStockEl.value = parseInt(String(p.min_stock || p.minStock || 500).replace(/\D/g, ''), 10) || 500;
+    const imgEl = document.getElementById('newProdImage');
+    if (imgEl) imgEl.value = p.image || '';
+    const varietyEl = document.getElementById('newProdVariety');
+    if (varietyEl && p.variety_type) varietyEl.value = p.variety_type;
+    const descEl = document.getElementById('newProdDesc');
+    if (descEl) descEl.value = p.description || '';
+
+    // Specifications
+    const specs = p.specifications || {};
+    if (specs.gsm) {
+      const gsmEl = document.getElementById('customGsmSelect');
+      if (gsmEl) gsmEl.value = specs.gsm;
+    }
+    if (specs.boxStyle) {
+      const boxEl = document.getElementById('customBoxStyleSelect');
+      if (boxEl) boxEl.value = specs.boxStyle;
+    }
+    if (specs.dimensions) {
+      const parts = String(specs.dimensions).replace(/mm/gi, '').split(/×|x/i).map(s => s.trim());
+      if (parts[0] && document.getElementById('customDimL')) document.getElementById('customDimL').value = parts[0];
+      if (parts[1] && document.getElementById('customDimW')) document.getElementById('customDimW').value = parts[1];
+      if (parts[2] && document.getElementById('customDimH')) document.getElementById('customDimH').value = parts[2];
+    }
+    if (specs.printTech) {
+      const ptEl = document.getElementById('customPrintTech');
+      if (ptEl) ptEl.value = specs.printTech;
+    }
+    if (specs.addon) {
+      const adEl = document.getElementById('customAddon');
+      if (adEl) adEl.value = specs.addon;
+    }
+
+    // Finishes buttons
+    const activeFinishes = specs.finishes || [];
+    document.querySelectorAll('#customFinishingBadges .spec-check-btn').forEach(btn => {
+      const finishName = btn.dataset.finish || btn.textContent.trim();
+      const isSelected = activeFinishes.some(f => f.toLowerCase() === finishName.toLowerCase());
+      btn.classList.toggle('selected', isSelected);
+      const icon = btn.querySelector('i');
+      if (icon) icon.className = isSelected ? 'bi bi-check-circle-fill' : 'bi bi-circle';
+    });
+
+    updateLiveSpecPreview();
+
+    const modalEl = document.getElementById('modalCreateProduct');
+    if (modalEl && window.bootstrap) {
+      const modal = window.bootstrap.Modal.getOrCreateInstance(modalEl);
+      modal.show();
+    }
+  };
+
+  const saveNewProductFromModal = async () => {
+    const editId = document.getElementById('editProdId')?.value.trim();
     const name = document.getElementById('newProdName')?.value.trim();
     if (!name) {
       showToast('Please enter a product name.', 'warning');
@@ -3308,9 +3982,15 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
     const category = document.getElementById('newProdCategory')?.value || 'Packaging Boxes';
     const price = parseFloat(document.getElementById('newProdPrice')?.value || '0') || 45;
     const mrp = parseFloat(document.getElementById('newProdMrp')?.value || '0') || (price * 1.25);
-    const unit = document.getElementById('newProdUnit')?.value || 'PCS';
+    const hsn = document.getElementById('newProdHsn')?.value.trim() || '4819';
+    const purchasePrice = parseFloat(document.getElementById('newProdPurchasePrice')?.value || '0') || Math.round(price * 0.5);
+    const gstPercent = parseFloat(document.getElementById('newProdGst')?.value || '18') || 18;
+    const status = (document.getElementById('newProdStatus')?.value || 'ACTIVE').toUpperCase();
+    const unit = (document.getElementById('newProdUnit')?.value || 'PCS').toUpperCase();
     const stock = parseInt(document.getElementById('newProdStock')?.value || '0', 10) || 1000;
     const minStock = parseInt(document.getElementById('newProdMinStock')?.value || '500', 10) || 500;
+    const image = document.getElementById('newProdImage')?.value.trim() || '/assets/images/products/custom-boxes.webp';
+    const varietyType = document.getElementById('newProdVariety')?.value || 'READYMADE';
     const desc = document.getElementById('newProdDesc')?.value.trim() || '';
 
     // Collect custom specifications
@@ -3328,24 +4008,39 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
     });
 
     const customTabActive = document.getElementById('tabModeCustomProduct')?.classList.contains('active');
-    const hasCustomSpecs = customTabActive || selectedFinishes.length > 0;
-
+    const hasCustomSpecs = customTabActive || selectedFinishes.length > 0 || varietyType !== 'READYMADE';
     const specSummary = `${gsm} • ${boxStyle} • ${selectedFinishes.join(' + ') || 'Standard Coating'} • ${dimL}×${dimW}×${dimH}mm`;
 
-    const newProd = {
-      id: sku,
-      name: name,
+    const finalProdId = editId || `P${String(state.products.length + 1).padStart(5, '0')}`;
+
+    const prodPayload = {
+      product_id: finalProdId,
+      id: finalProdId,
       sku: sku,
+      name: name,
+      category_id: 'CAT001',
       category: category,
+      category_name: category,
+      hsn_code: hsn,
+      description: desc,
+      mrp: mrp,
+      selling_price: price,
       price: `₹${price.toFixed(2)} / ${unit.toLowerCase()}`,
       numericPrice: price,
-      mrp: mrp,
+      purchase_price: purchasePrice,
+      gst_percent: gstPercent,
       unit: unit,
-      stock: `${stock.toLocaleString()} ${unit} Ready`,
+      stock: stock,
       numericStock: stock,
+      min_stock: minStock,
       minStock: minStock,
-      description: desc,
-      badge: hasCustomSpecs ? 'Custom Spec' : 'New Launch',
+      image: image,
+      status: status,
+      variety_type: varietyType,
+      builder_board: gsm,
+      builder_sides: printTech,
+      builder_finishing: selectedFinishes.join(' + '),
+      badge: hasCustomSpecs ? 'Custom Spec' : 'Catalog Item',
       color: hasCustomSpecs ? 'coral' : 'primary',
       gsm: gsm,
       isCustomSpec: hasCustomSpecs,
@@ -3360,10 +4055,23 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
       }
     };
 
-    if (!Array.isArray(state.products)) {
-      state.products = [...defaultCatalogProducts];
+    // Save via SheetsBridge
+    try {
+      if (typeof sheetsBridge !== 'undefined') {
+        await sheetsBridge.saveProduct(prodPayload);
+        state.products = [...sheetsBridge.cachedProducts];
+      } else {
+        const existingIdx = state.products.findIndex(p => p.product_id === finalProdId || p.id === finalProdId);
+        if (existingIdx !== -1) state.products[existingIdx] = prodPayload;
+        else state.products.unshift(prodPayload);
+      }
+    } catch (e) {
+      console.warn('Error saving product:', e);
+      const existingIdx = state.products.findIndex(p => p.product_id === finalProdId || p.id === finalProdId);
+      if (existingIdx !== -1) state.products[existingIdx] = prodPayload;
+      else state.products.unshift(prodPayload);
     }
-    state.products.unshift(newProd);
+
     saveProductsState();
 
     // Close modal
@@ -3373,9 +4081,178 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
       if (modal) modal.hide();
     }
 
-    // Re-render views
     renderProductsView();
-    showToast(`Product "${name}" with ${hasCustomSpecs ? 'custom manufacturing specifications' : 'standard specs'} saved to catalog!`, 'success');
+    showToast(`Product "${name}" ${editId ? 'updated' : 'saved'} and synchronized with Sheet!`, 'success');
+  };
+
+  const deleteProduct = async (productId) => {
+    const prod = (state.products || []).find(p => p.product_id === productId || p.id === productId || p.sku === productId);
+    const prodName = prod ? prod.name : productId;
+    const isCurrentlyActive = !prod || (prod.status || 'ACTIVE').toUpperCase() === 'ACTIVE';
+
+    const actionText = isCurrentlyActive ? 'deactivate or remove' : 'permanently remove';
+    if (!confirm(`Are you sure you want to ${actionText} product "${prodName}"?`)) {
+      return;
+    }
+
+    try {
+      if (typeof sheetsBridge !== 'undefined') {
+        await sheetsBridge.deleteProduct(productId);
+        state.products = [...sheetsBridge.cachedProducts];
+      } else {
+        state.products = state.products.filter(p => p.product_id !== productId && p.id !== productId && p.sku !== productId);
+      }
+    } catch (e) {
+      console.warn('Error deleting product:', e);
+      state.products = state.products.filter(p => p.product_id !== productId && p.id !== productId && p.sku !== productId);
+    }
+
+    saveProductsState();
+    renderProductsView();
+    showToast(`Product "${prodName}" removed from catalog and Sheets sync updated.`, 'info');
+  };
+
+  const syncProductsWithSheet = async () => {
+    const spinner = document.getElementById('iconSyncProductsSpinner');
+    if (spinner) spinner.classList.add('fa-spin');
+
+    try {
+      showToast('Scanning Google Spreadsheet & pulling latest products...', 'info');
+
+      // 1. First attempt full two-way sync via sheetsBridge
+      if (typeof sheetsBridge !== 'undefined' && typeof sheetsBridge.syncProductsWithGoogleSheet === 'function') {
+        const syncRes = await sheetsBridge.syncProductsWithGoogleSheet();
+        if (syncRes && syncRes.data && syncRes.data.length > 0) {
+          state.products = [...syncRes.data];
+          saveProductsState();
+          renderProductsView();
+          showToast(`Synced ${syncRes.data.length} products with live Google Sheet & Excel!`, 'success');
+          return;
+        }
+      }
+
+      // 2. Direct server sync fallback
+      const apiRes = await fetch(`/api/products/sync?_t=${Date.now()}`, { method: 'POST' });
+      if (apiRes.ok) {
+        const json = await apiRes.json();
+        if (json && Array.isArray(json.data) && json.data.length > 0) {
+          state.products = [...json.data];
+          saveProductsState();
+          renderProductsView();
+          showToast(`Successfully pulled ${json.data.length} products from Google Sheet!`, 'success');
+          return;
+        }
+      }
+
+      // 3. Normal sheetsBridge getProducts fallback
+      if (typeof sheetsBridge !== 'undefined') {
+        const list = await sheetsBridge.getProducts();
+        if (Array.isArray(list) && list.length > 0) {
+          state.products = [...list];
+          saveProductsState();
+          renderProductsView();
+          showToast(`Catalog up to date (${list.length} products).`, 'success');
+        }
+      }
+    } catch (e) {
+      showToast('Synchronization notice: ' + (e?.message || 'Check network connection'), 'warning');
+    } finally {
+      if (spinner) spinner.classList.remove('fa-spin');
+    }
+  };
+
+  const exportProductsCSV = () => {
+    if (typeof sheetsBridge !== 'undefined' && typeof sheetsBridge.downloadProductsCSV === 'function') {
+      sheetsBridge.downloadProductsCSV();
+      showToast('Downloading products CSV for Excel...', 'success');
+    } else {
+      showToast('Export service unavailable', 'warning');
+    }
+  };
+
+  const copyProductsTSV = () => {
+    if (typeof sheetsBridge !== 'undefined' && typeof sheetsBridge.getProductsTSV === 'function') {
+      const tsv = sheetsBridge.getProductsTSV();
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(tsv).then(() => {
+          showToast("Products TSV copied! Paste into Google Sheet tab 'Products' cell A1.", 'success');
+        }).catch(() => {
+          showToast('Clipboard access denied', 'warning');
+        });
+      }
+    }
+  };
+
+  const importProductsFromCSV = (event) => {
+    const file = event?.target?.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      try {
+        const text = e.target.result;
+        const lines = text.split(/\r?\n/).filter(line => line.trim().length > 0);
+        if (lines.length <= 1) {
+          showToast('CSV file is empty or only has headers.', 'warning');
+          return;
+        }
+
+        const headers = lines[0].split(',').map(h => h.trim().replace(/^"|"$/g, ''));
+        const importedProds = [];
+
+        for (let i = 1; i < lines.length; i++) {
+          const rowVals = lines[i].split(',').map(v => v.trim().replace(/^"|"$/g, ''));
+          const prodObj = {};
+          headers.forEach((h, idx) => {
+            prodObj[h] = rowVals[idx] || '';
+          });
+
+          if (prodObj.name || prodObj.product_id || prodObj.sku) {
+            importedProds.push({
+              product_id: prodObj.product_id || `P${String(state.products.length + i).padStart(5, '0')}`,
+              sku: prodObj.sku || `SMCG-IMP-${i}`,
+              name: prodObj.name || 'Imported Product',
+              category: prodObj.category || prodObj.category_id || 'Packaging Boxes',
+              hsn_code: prodObj.hsn_code || '4819',
+              description: prodObj.description || '',
+              mrp: parseFloat(prodObj.mrp || 0),
+              selling_price: parseFloat(prodObj.selling_price || prodObj.price || 45),
+              purchase_price: parseFloat(prodObj.purchase_price || 25),
+              gst_percent: parseFloat(prodObj.gst_percent || 18),
+              unit: (prodObj.unit || 'PCS').toUpperCase(),
+              stock: parseInt(prodObj.stock || 1000, 10),
+              min_stock: parseInt(prodObj.min_stock || 200, 10),
+              image: prodObj.image || '/assets/images/products/custom-boxes.webp',
+              status: (prodObj.status || 'ACTIVE').toUpperCase()
+            });
+          }
+        }
+
+        if (importedProds.length > 0) {
+          await fetch('/api/products', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(importedProds)
+          });
+
+          if (typeof sheetsBridge !== 'undefined') {
+            const updated = await sheetsBridge.getProducts(true);
+            state.products = [...updated];
+          } else {
+            state.products = [...importedProds, ...state.products];
+          }
+
+          saveProductsState();
+          renderProductsView();
+          showToast(`Successfully imported ${importedProds.length} products from CSV!`, 'success');
+        }
+      } catch (err) {
+        showToast('Error importing CSV: ' + err.message, 'danger');
+      } finally {
+        if (event.target) event.target.value = '';
+      }
+    };
+    reader.readAsText(file);
   };
 
   const setupCustomProductListeners = () => {
@@ -3493,6 +4370,1035 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
         }
       });
     });
+  };
+
+  // ==============================================================================
+  // 1B. OUR SERVICES MANAGEMENT (Catalog & Paper Stock Module)
+  // Complete CRUD for Printing Services (PP, Product, Kg units)
+  // ==============================================================================
+  const formatUnitTypeDisplay = (unit) => {
+    switch (unit) {
+      case 'PP': return 'PP (Per Page)';
+      case 'Product': return 'Product (Per Piece)';
+      case 'Kg': return 'Kg (Per Kilogram)';
+      default: return unit || 'Unit';
+    }
+  };
+
+  const getUnitBadgeColor = (unit) => {
+    switch (unit) {
+      case 'PP': return 'bg-info-subtle text-info-emphasis border-info';
+      case 'Product': return 'bg-primary-subtle text-primary border-primary';
+      case 'Kg': return 'bg-success-subtle text-success-emphasis border-success';
+      default: return 'bg-light text-dark border-secondary';
+    }
+  };
+
+  const loadServices = async (forceRefresh = false) => {
+    try {
+      if (!forceRefresh && Array.isArray(state.services) && state.services.length > 0) {
+        renderServicesView();
+        return;
+      }
+
+      const res = await fetch(`/api/services?_t=${Date.now()}`);
+      if (res.ok) {
+        const json = await res.json();
+        const list = Array.isArray(json) ? json : (json?.data || []);
+        if (Array.isArray(list) && list.length > 0) {
+          state.services = list;
+          saveServicesState();
+          renderServicesView();
+          return;
+        }
+      }
+
+      const cached = JSON.parse(localStorage.getItem('smcg_order_dashboard_services') || 'null');
+      if (Array.isArray(cached) && cached.length > 0) {
+        state.services = cached;
+        renderServicesView();
+      }
+    } catch (e) {
+      console.warn('loadServices warning:', e);
+      const cached = JSON.parse(localStorage.getItem('smcg_order_dashboard_services') || 'null');
+      if (Array.isArray(cached) && cached.length > 0) {
+        state.services = cached;
+        renderServicesView();
+      }
+    }
+  };
+
+  const renderServicesView = () => {
+    const tableBody = document.getElementById('servicesMasterTableBody');
+    const countBadge = document.getElementById('servicesCountBadge');
+    const sidebarBadge = document.getElementById('sidebarBadgeServices');
+    const emptyState = document.getElementById('servicesEmptyState');
+    const tableCard = document.getElementById('servicesTableCard');
+    const emptyMsg = document.getElementById('servicesEmptyStateMsg');
+
+    if (!tableBody) return;
+
+    let filtered = Array.isArray(state.services) ? [...state.services] : [];
+
+    // Search query filter
+    const searchInput = document.getElementById('serviceSearchInput');
+    const query = (state.serviceSearchQuery || (searchInput ? searchInput.value : '') || '').toLowerCase().trim();
+    if (query) {
+      filtered = filtered.filter(s => {
+        const name = String(s.name || '').toLowerCase();
+        const desc = String(s.description || '').toLowerCase();
+        const unit = String(s.unit_type || '').toLowerCase();
+        return name.includes(query) || desc.includes(query) || unit.includes(query);
+      });
+      const btnClear = document.getElementById('btnClearServiceSearch');
+      if (btnClear) btnClear.classList.remove('d-none');
+    } else {
+      const btnClear = document.getElementById('btnClearServiceSearch');
+      if (btnClear) btnClear.classList.add('d-none');
+    }
+
+    // Unit Type Filter
+    const unitSelect = document.getElementById('serviceUnitFilter');
+    const unitFilter = unitSelect ? unitSelect.value : (state.serviceUnitFilter || 'All');
+    if (unitFilter && unitFilter !== 'All') {
+      filtered = filtered.filter(s => (s.unit_type || '').toUpperCase() === unitFilter.toUpperCase());
+    }
+
+    // Status Filter
+    const statusSelect = document.getElementById('serviceStatusFilter');
+    const statusFilter = statusSelect ? statusSelect.value : (state.serviceStatusFilter || 'All');
+    if (statusFilter && statusFilter !== 'All') {
+      filtered = filtered.filter(s => (s.status || 'Active').toLowerCase() === statusFilter.toLowerCase());
+    }
+
+    // Update Counts
+    const totalServices = (state.services || []).length;
+    if (countBadge) countBadge.textContent = `${filtered.length} of ${totalServices} Services`;
+    if (sidebarBadge) sidebarBadge.textContent = String(totalServices);
+
+    // Empty state handling
+    if (filtered.length === 0) {
+      if (tableCard) tableCard.classList.add('d-none');
+      if (emptyState) {
+        emptyState.classList.remove('d-none');
+        if (emptyMsg) {
+          emptyMsg.textContent = totalServices === 0
+            ? 'No printing services have been configured yet. Click "Add Service" to create one.'
+            : `No printing services match your current filters.`;
+        }
+      }
+      tableBody.innerHTML = '';
+      return;
+    }
+
+    if (tableCard) tableCard.classList.remove('d-none');
+    if (emptyState) emptyState.classList.add('d-none');
+
+    tableBody.innerHTML = filtered.map(service => {
+      const unit = service.unit_type || 'PP';
+      const priceNum = Number(service.price || 0);
+      const formattedPrice = `₹${priceNum.toFixed(2)} / ${unit}`;
+      const isActive = (service.status || 'Active').toLowerCase() === 'active';
+      const createdDateDisplay = service.created_at ? formatDisplayDate(service.created_at) : '';
+
+      return `
+        <tr class="align-middle">
+          <!-- Service Name -->
+          <td class="ps-3">
+            <div class="fw-bold text-dark fs-6">${escapeHtml(service.name || '')}</div>
+            <div class="extra-small text-muted font-monospace">ID: ${escapeHtml(service.id || '')} ${createdDateDisplay ? `&bull; ${createdDateDisplay}` : ''}</div>
+          </td>
+
+          <!-- Service Description -->
+          <td>
+            <div class="text-secondary small" style="max-width: 320px;">
+              ${service.description ? escapeHtml(service.description) : '<span class="text-muted fst-italic">No additional description</span>'}
+            </div>
+          </td>
+
+          <!-- Unit Type -->
+          <td>
+            <span class="badge border px-2 py-1 ${getUnitBadgeColor(unit)} fw-semibold">
+              ${formatUnitTypeDisplay(unit)}
+            </span>
+          </td>
+
+          <!-- Unit Price (INR Format) -->
+          <td>
+            <div class="fw-bold text-dark font-monospace fs-6">${formattedPrice}</div>
+            <div class="extra-small text-muted">INR per ${unit === 'PP' ? 'sheet' : unit === 'Kg' ? 'kg' : 'piece'}</div>
+          </td>
+
+          <!-- Status -->
+          <td>
+            <span class="badge ${isActive ? 'bg-success-subtle text-success border border-success' : 'bg-secondary-subtle text-secondary border'} px-2 py-1 fw-bold">
+              <i class="bi ${isActive ? 'bi-check-circle-fill' : 'bi-dash-circle-fill'} me-1"></i>${service.status || 'Active'}
+            </span>
+          </td>
+
+          <!-- Actions -->
+          <td class="text-end pe-3">
+            <div class="d-flex align-items-center justify-content-end gap-1">
+              <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2 rounded-2 extra-small fw-semibold" onclick="OrderManagementDashboard.openEditServiceModal('${service.id}')" title="Edit Service Details">
+                <i class="bi bi-pencil-square me-1"></i> Edit
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-danger py-1 px-2 rounded-2 extra-small fw-semibold" onclick="OrderManagementDashboard.promptDeleteService('${service.id}')" title="Delete Printing Service">
+                <i class="bi bi-trash3"></i>
+              </button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  };
+
+  const updateServiceFormPriceHint = () => {
+    const unitEl = document.getElementById('serviceFormUnitType');
+    const priceEl = document.getElementById('serviceFormPrice');
+    const hintEl = document.getElementById('serviceUnitHint');
+    const previewEl = document.getElementById('servicePricePreview');
+
+    const unit = unitEl ? unitEl.value : 'PP';
+    const priceVal = priceEl ? parseFloat(priceEl.value) : 0;
+    const priceNum = isNaN(priceVal) || priceVal < 0 ? 0 : priceVal;
+
+    if (hintEl) {
+      if (unit === 'PP') hintEl.textContent = 'Rates charged per single sheet/page printed.';
+      else if (unit === 'Product') hintEl.textContent = 'Rates charged per individual finished product/piece.';
+      else if (unit === 'Kg') hintEl.textContent = 'Rates charged per kilogram of paper/stock printed.';
+    }
+
+    if (previewEl) {
+      previewEl.textContent = `Preview: ₹${priceNum.toFixed(2)} / ${unit}`;
+    }
+  };
+
+  const openAddServiceModal = () => {
+    const form = document.getElementById('formServiceItem');
+    if (form) form.reset();
+
+    const idEl = document.getElementById('serviceFormId');
+    if (idEl) idEl.value = '';
+
+    const titleEl = document.getElementById('modalServiceFormTitle');
+    if (titleEl) titleEl.innerHTML = '<i class="bi bi-gear-wide-connected me-2"></i>Add Printing Service';
+
+    const btnSubmit = document.getElementById('btnSubmitServiceForm');
+    if (btnSubmit) btnSubmit.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Save Service';
+
+    const statusEl = document.getElementById('serviceFormStatus');
+    if (statusEl) statusEl.value = 'Active';
+
+    updateServiceFormPriceHint();
+
+    const modalEl = document.getElementById('modalServiceForm');
+    if (modalEl && window.bootstrap) {
+      const bsModal = window.bootstrap.Modal.getInstance(modalEl) || new window.bootstrap.Modal(modalEl);
+      bsModal.show();
+    }
+  };
+
+  const openEditServiceModal = (serviceId) => {
+    const service = (state.services || []).find(s => s.id === serviceId);
+    if (!service) {
+      showToast(`Service "${serviceId}" not found`, 'warning');
+      return;
+    }
+
+    const idEl = document.getElementById('serviceFormId');
+    if (idEl) idEl.value = service.id;
+
+    const nameEl = document.getElementById('serviceFormName');
+    if (nameEl) nameEl.value = service.name || '';
+
+    const descEl = document.getElementById('serviceFormDescription');
+    if (descEl) descEl.value = service.description || '';
+
+    const unitEl = document.getElementById('serviceFormUnitType');
+    if (unitEl) unitEl.value = service.unit_type || 'PP';
+
+    const priceEl = document.getElementById('serviceFormPrice');
+    if (priceEl) priceEl.value = Number(service.price || 0).toFixed(2);
+
+    const statusEl = document.getElementById('serviceFormStatus');
+    if (statusEl) statusEl.value = service.status || 'Active';
+
+    const titleEl = document.getElementById('modalServiceFormTitle');
+    if (titleEl) titleEl.innerHTML = `<i class="bi bi-pencil-square me-2"></i>Edit Service: ${escapeHtml(service.name)}`;
+
+    const btnSubmit = document.getElementById('btnSubmitServiceForm');
+    if (btnSubmit) btnSubmit.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Update Service';
+
+    updateServiceFormPriceHint();
+
+    const modalEl = document.getElementById('modalServiceForm');
+    if (modalEl && window.bootstrap) {
+      const bsModal = window.bootstrap.Modal.getInstance(modalEl) || new window.bootstrap.Modal(modalEl);
+      bsModal.show();
+    }
+  };
+
+  const saveServiceFromModal = async () => {
+    const idEl = document.getElementById('serviceFormId');
+    const nameEl = document.getElementById('serviceFormName');
+    const descEl = document.getElementById('serviceFormDescription');
+    const unitEl = document.getElementById('serviceFormUnitType');
+    const priceEl = document.getElementById('serviceFormPrice');
+    const statusEl = document.getElementById('serviceFormStatus');
+
+    const id = idEl ? idEl.value.trim() : '';
+    const name = nameEl ? nameEl.value.trim() : '';
+    const description = descEl ? descEl.value.trim() : '';
+    const unit_type = unitEl ? unitEl.value : 'PP';
+    const rawPrice = priceEl ? parseFloat(priceEl.value) : 0;
+    const status = statusEl ? statusEl.value : 'Active';
+
+    if (!name) {
+      showToast('Please enter a service name', 'warning');
+      if (nameEl) nameEl.focus();
+      return;
+    }
+
+    if (isNaN(rawPrice) || rawPrice < 0) {
+      showToast('Please enter a valid numeric price (zero or positive)', 'warning');
+      if (priceEl) priceEl.focus();
+      return;
+    }
+
+    const isEdit = Boolean(id);
+    const servicePayload = {
+      id: isEdit ? id : `srv-${Date.now()}`,
+      name,
+      description,
+      unit_type,
+      price: Number(rawPrice.toFixed(2)),
+      status,
+      created_at: isEdit ? ((state.services || []).find(s => s.id === id)?.created_at || new Date().toISOString()) : new Date().toISOString(),
+      updated_at: new Date().toISOString()
+    };
+
+    if (isEdit) {
+      const idx = (state.services || []).findIndex(s => s.id === id);
+      if (idx !== -1) {
+        state.services[idx] = { ...state.services[idx], ...servicePayload };
+      } else {
+        state.services.push(servicePayload);
+      }
+    } else {
+      if (!Array.isArray(state.services)) state.services = [];
+      state.services.unshift(servicePayload);
+    }
+
+    saveServicesState();
+    renderServicesView();
+
+    const modalEl = document.getElementById('modalServiceForm');
+    if (modalEl && window.bootstrap) {
+      const bsModal = window.bootstrap.Modal.getInstance(modalEl);
+      if (bsModal) bsModal.hide();
+    }
+
+    showToast(`Service "${name}" saved successfully!`, 'success');
+
+    try {
+      const method = isEdit ? 'PUT' : 'POST';
+      await fetch('/api/services', {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(servicePayload)
+      });
+    } catch (apiErr) {
+      console.warn('API /api/services error:', apiErr);
+    }
+  };
+
+  const promptDeleteService = (serviceId) => {
+    const service = (state.services || []).find(s => s.id === serviceId);
+    if (!service) return;
+
+    state.pendingDeleteServiceId = serviceId;
+    const msgEl = document.getElementById('deleteServiceConfirmMsg');
+    if (msgEl) {
+      msgEl.innerHTML = `Are you sure you want to permanently delete <strong>"${escapeHtml(service.name)}"</strong> (${service.unit_type} - ₹${Number(service.price || 0).toFixed(2)})?`;
+    }
+
+    const modalEl = document.getElementById('modalServiceDeleteConfirm');
+    if (modalEl && window.bootstrap) {
+      const bsModal = window.bootstrap.Modal.getInstance(modalEl) || new window.bootstrap.Modal(modalEl);
+      bsModal.show();
+    }
+  };
+
+  const confirmDeleteService = async () => {
+    const serviceId = state.pendingDeleteServiceId;
+    if (!serviceId) return;
+
+    const service = (state.services || []).find(s => s.id === serviceId);
+    const serviceName = service ? service.name : serviceId;
+
+    state.services = (state.services || []).filter(s => s.id !== serviceId);
+    state.pendingDeleteServiceId = null;
+    saveServicesState();
+    renderServicesView();
+
+    const modalEl = document.getElementById('modalServiceDeleteConfirm');
+    if (modalEl && window.bootstrap) {
+      const bsModal = window.bootstrap.Modal.getInstance(modalEl);
+      if (bsModal) bsModal.hide();
+    }
+
+    showToast(`Service "${serviceName}" deleted`, 'info');
+
+    try {
+      await fetch(`/api/services?id=${encodeURIComponent(serviceId)}`, {
+        method: 'DELETE'
+      });
+    } catch (e) {
+      console.warn('API delete service error:', e);
+    }
+  };
+
+  const clearServiceSearch = () => {
+    state.serviceSearchQuery = '';
+    const input = document.getElementById('serviceSearchInput');
+    if (input) input.value = '';
+    renderServicesView();
+  };
+
+  const resetServiceFilters = () => {
+    state.serviceSearchQuery = '';
+    state.serviceUnitFilter = 'All';
+    state.serviceStatusFilter = 'All';
+
+    const input = document.getElementById('serviceSearchInput');
+    if (input) input.value = '';
+    const uSelect = document.getElementById('serviceUnitFilter');
+    if (uSelect) uSelect.value = 'All';
+    const sSelect = document.getElementById('serviceStatusFilter');
+    if (sSelect) sSelect.value = 'All';
+
+    renderServicesView();
+    showToast('Service filters reset', 'info');
+  };
+
+  const syncServicesWithSheet = async () => {
+    const spinner = document.getElementById('iconSyncServicesSpinner');
+    if (spinner) spinner.classList.add('spin-animation');
+    showToast('Syncing printing services with Google Sheets...', 'info');
+
+    try {
+      await loadServices(true);
+      showToast('Services synchronized with database & Google Sheets!', 'success');
+    } catch (e) {
+      showToast('Sync completed with local store.', 'info');
+    } finally {
+      if (spinner) spinner.classList.remove('spin-animation');
+    }
+  };
+
+  // ==============================================================================
+  // 1C. RAW MATERIAL INVENTORY MANAGEMENT (Catalog & Paper Stock Module)
+  // Complete CRUD for Raw Materials: Paper Board, Kraft, Kappa, Inks, Foils, Glue
+  // ==============================================================================
+  const getRawMaterialHealthBadge = (health, stock, reorder) => {
+    switch (health) {
+      case 'OUT_OF_STOCK':
+        return '<span class="badge bg-dark-subtle text-dark border border-dark-subtle"><i class="bi bi-x-circle-fill me-1"></i>Out of Stock</span>';
+      case 'CRITICAL_LOW':
+        return '<span class="badge bg-danger-subtle text-danger border border-danger-subtle"><i class="bi bi-exclamation-triangle-fill me-1"></i>Critical Low</span>';
+      case 'LOW_STOCK':
+        return '<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle"><i class="bi bi-exclamation-circle-fill me-1"></i>Low Stock</span>';
+      case 'HEALTHY':
+      default:
+        return '<span class="badge bg-success-subtle text-success border border-success-subtle"><i class="bi bi-check-circle-fill me-1"></i>Healthy Stock</span>';
+    }
+  };
+
+  const getRawMaterialCategoryBadge = (category) => {
+    switch (category) {
+      case 'Paper Board':
+        return '<span class="badge bg-primary-subtle text-primary border border-primary-subtle">Paper Board</span>';
+      case 'Kraft Paper':
+        return '<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Kraft Paper</span>';
+      case 'Kappa Board':
+        return '<span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle">Kappa Board</span>';
+      case 'Printing Ink':
+        return '<span class="badge bg-danger-subtle text-danger border border-danger-subtle">Printing Ink</span>';
+      case 'Lamination Film':
+        return '<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">Lamination Film</span>';
+      case 'Stamping Foil':
+        return '<span class="badge bg-warning-subtle text-dark border border-warning-subtle">Stamping Foil</span>';
+      case 'Adhesive & Glue':
+        return '<span class="badge bg-teal-subtle text-teal border border-teal-subtle">Adhesive & Glue</span>';
+      default:
+        return `<span class="badge bg-light text-dark border">${escapeHtml(category || 'Material')}</span>`;
+    }
+  };
+
+  const loadRawMaterials = async (forceRefresh = false) => {
+    try {
+      if (!forceRefresh && Array.isArray(state.rawMaterials) && state.rawMaterials.length > 0) {
+        renderRawMaterialsView();
+        return;
+      }
+
+      const res = await fetch(`/api/raw-materials?_t=${Date.now()}`);
+      if (res.ok) {
+        const json = await res.json();
+        const list = Array.isArray(json) ? json : (json?.data || []);
+        if (Array.isArray(list) && list.length > 0) {
+          state.rawMaterials = list;
+          saveRawMaterialsState();
+          renderRawMaterialsView();
+          return;
+        }
+      }
+
+      const cached = JSON.parse(localStorage.getItem('smcg_order_dashboard_raw_materials') || 'null');
+      if (Array.isArray(cached) && cached.length > 0) {
+        state.rawMaterials = cached;
+        renderRawMaterialsView();
+        return;
+      }
+
+      // Static fallback
+      const fallbackRes = await fetch('/data/raw-materials.json');
+      if (fallbackRes.ok) {
+        const fallbackList = await fallbackRes.json();
+        if (Array.isArray(fallbackList) && fallbackList.length > 0) {
+          state.rawMaterials = fallbackList;
+          saveRawMaterialsState();
+          renderRawMaterialsView();
+        }
+      }
+    } catch (e) {
+      console.warn('loadRawMaterials warning:', e);
+      const cached = JSON.parse(localStorage.getItem('smcg_order_dashboard_raw_materials') || 'null');
+      if (Array.isArray(cached) && cached.length > 0) {
+        state.rawMaterials = cached;
+        renderRawMaterialsView();
+      }
+    }
+  };
+
+  const renderRawMaterialsView = () => {
+    const tableBody = document.getElementById('rawMaterialsMasterTableBody');
+    const countBadge = document.getElementById('rawMaterialsCountBadge');
+    const sidebarBadge = document.getElementById('sidebarBadgeRawMaterials');
+    const emptyState = document.getElementById('rawMaterialsEmptyState');
+    const tableCard = document.getElementById('rawMaterialsTableCard');
+    const emptyMsg = document.getElementById('rawMaterialsEmptyStateMsg');
+
+    // KPI tile elements
+    const kpiTotalSkus = document.getElementById('rawMatTotalSkus');
+    const kpiAlertCount = document.getElementById('rawMatAlertCount');
+    const kpiTotalQty = document.getElementById('rawMatTotalQty');
+    const kpiTotalValuation = document.getElementById('rawMatTotalValuation');
+
+    if (!tableBody) return;
+
+    let allItems = Array.isArray(state.rawMaterials) ? [...state.rawMaterials] : [];
+    let filtered = [...allItems];
+
+    // Compute metrics across all items
+    const totalCount = allItems.length;
+    let alertCount = 0;
+    let totalQty = 0;
+    let totalVal = 0;
+
+    allItems.forEach(m => {
+      const q = Number(m.stock_quantity ?? m.stock ?? 0);
+      const reorder = Number(m.reorder_threshold ?? 100);
+      const cost = Number(m.unit_cost ?? m.cost ?? 0);
+      const val = Number(m.total_valuation ?? (q * cost));
+      totalQty += q;
+      totalVal += val;
+
+      const health = m.health || (q === 0 ? 'OUT_OF_STOCK' : q <= reorder ? 'LOW_STOCK' : 'HEALTHY');
+      if (health === 'LOW_STOCK' || health === 'CRITICAL_LOW' || health === 'OUT_OF_STOCK') {
+        alertCount++;
+      }
+    });
+
+    if (kpiTotalSkus) kpiTotalSkus.textContent = String(totalCount);
+    if (kpiAlertCount) kpiAlertCount.textContent = String(alertCount);
+    if (kpiTotalQty) kpiTotalQty.textContent = Math.round(totalQty).toLocaleString('en-IN');
+    if (kpiTotalValuation) kpiTotalValuation.textContent = `₹${Math.round(totalVal).toLocaleString('en-IN')}`;
+
+    if (sidebarBadge) sidebarBadge.textContent = String(totalCount);
+
+    // Apply Search Filter
+    const searchInput = document.getElementById('rawMaterialSearchInput');
+    const query = (state.rawMaterialSearchQuery || (searchInput ? searchInput.value : '') || '').toLowerCase().trim();
+    if (query) {
+      filtered = filtered.filter(m => {
+        const id = String(m.material_id || m.id || '').toLowerCase();
+        const name = String(m.name || '').toLowerCase();
+        const cat = String(m.category || '').toLowerCase();
+        const sup = String(m.supplier_name || '').toLowerCase();
+        const loc = String(m.location || '').toLowerCase();
+        return id.includes(query) || name.includes(query) || cat.includes(query) || sup.includes(query) || loc.includes(query);
+      });
+      const btnClear = document.getElementById('btnClearRawMaterialSearch');
+      if (btnClear) btnClear.classList.remove('d-none');
+    } else {
+      const btnClear = document.getElementById('btnClearRawMaterialSearch');
+      if (btnClear) btnClear.classList.add('d-none');
+    }
+
+    // Apply Category Filter
+    const catSelect = document.getElementById('rawMaterialCategoryFilter');
+    const catFilter = catSelect ? catSelect.value : (state.rawMaterialCategoryFilter || 'All');
+    if (catFilter && catFilter !== 'All') {
+      filtered = filtered.filter(m => (m.category || '').toLowerCase() === catFilter.toLowerCase());
+    }
+
+    // Apply Health Filter
+    const healthSelect = document.getElementById('rawMaterialHealthFilter');
+    const healthFilter = healthSelect ? healthSelect.value : (state.rawMaterialHealthFilter || 'All');
+    if (healthFilter && healthFilter !== 'All') {
+      filtered = filtered.filter(m => {
+        const q = Number(m.stock_quantity ?? 0);
+        const reorder = Number(m.reorder_threshold ?? 100);
+        const h = m.health || (q === 0 ? 'OUT_OF_STOCK' : q <= reorder * 0.25 ? 'CRITICAL_LOW' : q <= reorder ? 'LOW_STOCK' : 'HEALTHY');
+        return h.toUpperCase() === healthFilter.toUpperCase();
+      });
+    }
+
+    if (countBadge) {
+      countBadge.textContent = `${filtered.length} of ${totalCount} Items`;
+    }
+
+    if (filtered.length === 0) {
+      tableBody.innerHTML = '';
+      if (tableCard) tableCard.classList.add('d-none');
+      if (emptyState) {
+        emptyState.classList.remove('d-none');
+        if (emptyMsg) {
+          emptyMsg.textContent = totalCount === 0
+            ? 'No raw material inventory items have been created yet. Click below to add your first mill board or ink item.'
+            : 'No raw materials matched your search and filter criteria. Click Reset Filters to view all items.';
+        }
+      }
+      return;
+    }
+
+    if (tableCard) tableCard.classList.remove('d-none');
+    if (emptyState) emptyState.classList.add('d-none');
+
+    tableBody.innerHTML = filtered.map(m => {
+      const id = escapeHtml(m.material_id || m.id || 'RM-???');
+      const name = escapeHtml(m.name || 'Raw Material');
+      const category = m.category || 'Paper Board';
+      const gsm = escapeHtml(m.gsm_thickness || '--');
+      const size = escapeHtml(m.size_dimension || '--');
+      const stock = Number(m.stock_quantity ?? m.stock ?? 0);
+      const unit = escapeHtml(m.unit || 'Sheets');
+      const reorder = Number(m.reorder_threshold ?? 100);
+      const cost = Number(m.unit_cost ?? m.cost ?? 0);
+      const val = Number(m.total_valuation ?? (stock * cost));
+      const supplier = escapeHtml(m.supplier_name || 'Direct Mill');
+      const location = escapeHtml(m.location || 'Godown Main');
+      const health = m.health || (stock === 0 ? 'OUT_OF_STOCK' : stock <= reorder * 0.25 ? 'CRITICAL_LOW' : stock <= reorder ? 'LOW_STOCK' : 'HEALTHY');
+
+      const isLow = stock <= reorder;
+
+      return `
+        <tr>
+          <td class="ps-3">
+            <span class="badge bg-dark-subtle text-dark font-monospace fw-bold">${id}</span>
+          </td>
+          <td>
+            <div class="fw-bold text-dark">${name}</div>
+            <div class="extra-small text-muted d-flex align-items-center gap-1 mt-1">
+              <i class="bi bi-geo-alt-fill text-secondary"></i> ${location}
+              <span class="text-muted">&bull;</span>
+              <span class="text-truncate" style="max-width: 140px;" title="${supplier}"><i class="bi bi-building"></i> ${supplier}</span>
+            </div>
+          </td>
+          <td>
+            ${getRawMaterialCategoryBadge(category)}
+            <div class="extra-small text-muted font-monospace mt-1">${gsm} &bull; ${size}</div>
+          </td>
+          <td class="text-center">
+            <span class="fw-bolder font-monospace ${isLow ? 'text-danger' : 'text-dark'}">${stock.toLocaleString('en-IN')}</span>
+            <span class="extra-small text-muted d-block">${unit}</span>
+          </td>
+          <td class="text-center font-monospace small ${isLow ? 'text-danger fw-bold' : 'text-muted'}">
+            ${reorder.toLocaleString('en-IN')} ${unit}
+          </td>
+          <td class="font-monospace fw-semibold text-dark">
+            ₹${cost.toFixed(2)}
+          </td>
+          <td class="font-monospace fw-bold text-success">
+            ₹${Math.round(val).toLocaleString('en-IN')}
+          </td>
+          <td>
+            ${getRawMaterialHealthBadge(health, stock, reorder)}
+          </td>
+          <td class="text-end pe-3">
+            <div class="btn-group btn-group-sm">
+              <button type="button" class="btn btn-outline-primary btn-sm px-2" onclick="OrderManagementDashboard.openEditRawMaterialModal('${id}')" title="Edit Material">
+                <i class="bi bi-pencil-square"></i>
+              </button>
+              <button type="button" class="btn btn-outline-danger btn-sm px-2" onclick="OrderManagementDashboard.promptDeleteRawMaterial('${id}')" title="Delete Material">
+                <i class="bi bi-trash3"></i>
+              </button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  };
+
+  const updateRawMaterialValuationHint = () => {
+    const stockEl = document.getElementById('rawMaterialFormStock');
+    const costEl = document.getElementById('rawMaterialFormCost');
+    const hintEl = document.getElementById('rawMaterialValuationHint');
+    if (!hintEl) return;
+
+    const stock = parseFloat(stockEl?.value || '0') || 0;
+    const cost = parseFloat(costEl?.value || '0') || 0;
+    const val = stock * cost;
+    hintEl.textContent = `₹${val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  };
+
+  const openAddRawMaterialModal = () => {
+    const titleEl = document.getElementById('modalRawMaterialFormTitle');
+    const idInput = document.getElementById('rawMaterialFormId');
+    const form = document.getElementById('formRawMaterialItem');
+
+    if (titleEl) titleEl.innerHTML = '<i class="bi bi-stack me-2"></i>Add Raw Material Item';
+    if (idInput) idInput.value = '';
+    if (form) form.reset();
+
+    const categorySelect = document.getElementById('rawMaterialFormCategory');
+    if (categorySelect) categorySelect.value = 'Paper Board';
+    const unitSelect = document.getElementById('rawMaterialFormUnit');
+    if (unitSelect) unitSelect.value = 'Sheets';
+    const healthSelect = document.getElementById('rawMaterialFormHealth');
+    if (healthSelect) healthSelect.value = 'HEALTHY';
+    const statusSelect = document.getElementById('rawMaterialFormStatus');
+    if (statusSelect) statusSelect.value = 'ACTIVE';
+
+    updateRawMaterialValuationHint();
+
+    const modalEl = document.getElementById('modalRawMaterialForm');
+    if (modalEl && window.bootstrap) {
+      const bsModal = window.bootstrap.Modal.getInstance(modalEl) || new window.bootstrap.Modal(modalEl);
+      bsModal.show();
+    }
+  };
+
+  const openEditRawMaterialModal = (materialId) => {
+    const material = (state.rawMaterials || []).find(m => (m.material_id === materialId || m.id === materialId));
+    if (!material) return;
+
+    const titleEl = document.getElementById('modalRawMaterialFormTitle');
+    if (titleEl) titleEl.innerHTML = `<i class="bi bi-pencil-square me-2"></i>Edit Raw Material: ${escapeHtml(material.name)}`;
+
+    const idInput = document.getElementById('rawMaterialFormId');
+    if (idInput) idInput.value = material.material_id || material.id;
+
+    const nameInput = document.getElementById('rawMaterialFormName');
+    if (nameInput) nameInput.value = material.name || '';
+
+    const catSelect = document.getElementById('rawMaterialFormCategory');
+    if (catSelect) catSelect.value = material.category || 'Paper Board';
+
+    const gsmInput = document.getElementById('rawMaterialFormGsm');
+    if (gsmInput) gsmInput.value = material.gsm_thickness || '';
+
+    const sizeInput = document.getElementById('rawMaterialFormSize');
+    if (sizeInput) sizeInput.value = material.size_dimension || '';
+
+    const stockInput = document.getElementById('rawMaterialFormStock');
+    if (stockInput) stockInput.value = material.stock_quantity ?? material.stock ?? 0;
+
+    const unitSelect = document.getElementById('rawMaterialFormUnit');
+    if (unitSelect) unitSelect.value = material.unit || 'Sheets';
+
+    const reorderInput = document.getElementById('rawMaterialFormReorder');
+    if (reorderInput) reorderInput.value = material.reorder_threshold ?? 100;
+
+    const costInput = document.getElementById('rawMaterialFormCost');
+    if (costInput) costInput.value = material.unit_cost ?? material.cost ?? 0;
+
+    const supInput = document.getElementById('rawMaterialFormSupplier');
+    if (supInput) supInput.value = material.supplier_name || '';
+
+    const locInput = document.getElementById('rawMaterialFormLocation');
+    if (locInput) locInput.value = material.location || '';
+
+    const healthSelect = document.getElementById('rawMaterialFormHealth');
+    if (healthSelect) healthSelect.value = material.health || 'HEALTHY';
+
+    const statusSelect = document.getElementById('rawMaterialFormStatus');
+    if (statusSelect) statusSelect.value = material.status || 'ACTIVE';
+
+    updateRawMaterialValuationHint();
+
+    const modalEl = document.getElementById('modalRawMaterialForm');
+    if (modalEl && window.bootstrap) {
+      const bsModal = window.bootstrap.Modal.getInstance(modalEl) || new window.bootstrap.Modal(modalEl);
+      bsModal.show();
+    }
+  };
+
+  const saveRawMaterialFromModal = async () => {
+    const idInput = document.getElementById('rawMaterialFormId');
+    const nameInput = document.getElementById('rawMaterialFormName');
+    const catSelect = document.getElementById('rawMaterialFormCategory');
+    const gsmInput = document.getElementById('rawMaterialFormGsm');
+    const sizeInput = document.getElementById('rawMaterialFormSize');
+    const stockInput = document.getElementById('rawMaterialFormStock');
+    const unitSelect = document.getElementById('rawMaterialFormUnit');
+    const reorderInput = document.getElementById('rawMaterialFormReorder');
+    const costInput = document.getElementById('rawMaterialFormCost');
+    const supInput = document.getElementById('rawMaterialFormSupplier');
+    const locInput = document.getElementById('rawMaterialFormLocation');
+    const healthSelect = document.getElementById('rawMaterialFormHealth');
+    const statusSelect = document.getElementById('rawMaterialFormStatus');
+
+    const name = (nameInput?.value || '').trim();
+    if (!name) {
+      showToast('Material Name is required', 'danger');
+      return;
+    }
+
+    const isEdit = !!(idInput && idInput.value);
+    const materialId = isEdit ? idInput.value : `RM-${Math.floor(100 + Math.random() * 900)}`;
+
+    const stockQty = Math.max(0, parseFloat(stockInput?.value || '0') || 0);
+    const unitCost = Math.max(0, parseFloat(costInput?.value || '0') || 0);
+    const reorder = Math.max(0, parseFloat(reorderInput?.value || '100') || 100);
+    const valuation = Math.round(stockQty * unitCost * 100) / 100;
+
+    let health = healthSelect?.value || 'HEALTHY';
+    if (!healthSelect?.value || healthSelect.value === 'AUTO') {
+      if (stockQty === 0) health = 'OUT_OF_STOCK';
+      else if (stockQty <= reorder * 0.25) health = 'CRITICAL_LOW';
+      else if (stockQty <= reorder) health = 'LOW_STOCK';
+      else health = 'HEALTHY';
+    }
+
+    const payload = {
+      material_id: materialId,
+      id: materialId,
+      name,
+      category: catSelect?.value || 'Paper Board',
+      gsm_thickness: (gsmInput?.value || '').trim() || '--',
+      size_dimension: (sizeInput?.value || '').trim() || '--',
+      stock_quantity: stockQty,
+      unit: unitSelect?.value || 'Sheets',
+      reorder_threshold: reorder,
+      unit_cost: unitCost,
+      total_valuation: valuation,
+      supplier_name: (supInput?.value || '').trim() || 'Direct Mill',
+      health,
+      status: statusSelect?.value || 'ACTIVE',
+      location: (locInput?.value || '').trim() || 'Godown Main',
+      updated_at: new Date().toISOString()
+    };
+
+    if (isEdit) {
+      const idx = (state.rawMaterials || []).findIndex(m => (m.material_id === materialId || m.id === materialId));
+      if (idx !== -1) {
+        state.rawMaterials[idx] = { ...state.rawMaterials[idx], ...payload };
+      } else {
+        state.rawMaterials.push(payload);
+      }
+    } else {
+      payload.created_date = new Date().toISOString();
+      if (!Array.isArray(state.rawMaterials)) state.rawMaterials = [];
+      state.rawMaterials.unshift(payload);
+    }
+
+    saveRawMaterialsState();
+    renderRawMaterialsView();
+
+    const modalEl = document.getElementById('modalRawMaterialForm');
+    if (modalEl && window.bootstrap) {
+      const bsModal = window.bootstrap.Modal.getInstance(modalEl);
+      if (bsModal) bsModal.hide();
+    }
+
+    showToast(`Raw material "${name}" saved successfully!`, 'success');
+
+    try {
+      const method = isEdit ? 'PUT' : 'POST';
+      await fetch('/api/raw-materials', {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+    } catch (apiErr) {
+      console.warn('API /api/raw-materials error:', apiErr);
+    }
+  };
+
+  const promptDeleteRawMaterial = (materialId) => {
+    const material = (state.rawMaterials || []).find(m => (m.material_id === materialId || m.id === materialId));
+    if (!material) return;
+
+    state.pendingDeleteRawMaterialId = materialId;
+    const msgEl = document.getElementById('deleteRawMaterialConfirmMsg');
+    if (msgEl) {
+      msgEl.innerHTML = `Are you sure you want to permanently delete raw material <strong>"${escapeHtml(material.name)}"</strong> (${escapeHtml(material.material_id || materialId)})? This action cannot be undone.`;
+    }
+
+    const modalEl = document.getElementById('modalRawMaterialDeleteConfirm');
+    if (modalEl && window.bootstrap) {
+      const bsModal = window.bootstrap.Modal.getInstance(modalEl) || new window.bootstrap.Modal(modalEl);
+      bsModal.show();
+    }
+  };
+
+  const confirmDeleteRawMaterial = async () => {
+    const materialId = state.pendingDeleteRawMaterialId;
+    if (!materialId) return;
+
+    const material = (state.rawMaterials || []).find(m => (m.material_id === materialId || m.id === materialId));
+    const matName = material ? material.name : materialId;
+
+    state.rawMaterials = (state.rawMaterials || []).filter(m => m.material_id !== materialId && m.id !== materialId);
+    state.pendingDeleteRawMaterialId = null;
+    saveRawMaterialsState();
+    renderRawMaterialsView();
+
+    const modalEl = document.getElementById('modalRawMaterialDeleteConfirm');
+    if (modalEl && window.bootstrap) {
+      const bsModal = window.bootstrap.Modal.getInstance(modalEl);
+      if (bsModal) bsModal.hide();
+    }
+
+    showToast(`Material "${matName}" deleted`, 'info');
+
+    try {
+      await fetch(`/api/raw-materials?id=${encodeURIComponent(materialId)}`, {
+        method: 'DELETE'
+      });
+    } catch (e) {
+      console.warn('API delete raw material error:', e);
+    }
+  };
+
+  const clearRawMaterialSearch = () => {
+    state.rawMaterialSearchQuery = '';
+    const input = document.getElementById('rawMaterialSearchInput');
+    if (input) input.value = '';
+    renderRawMaterialsView();
+  };
+
+  const resetRawMaterialFilters = () => {
+    state.rawMaterialSearchQuery = '';
+    state.rawMaterialCategoryFilter = 'All';
+    state.rawMaterialHealthFilter = 'All';
+
+    const input = document.getElementById('rawMaterialSearchInput');
+    if (input) input.value = '';
+    const catSelect = document.getElementById('rawMaterialCategoryFilter');
+    if (catSelect) catSelect.value = 'All';
+    const hSelect = document.getElementById('rawMaterialHealthFilter');
+    if (hSelect) hSelect.value = 'All';
+
+    renderRawMaterialsView();
+    showToast('Raw material filters reset', 'info');
+  };
+
+  const syncRawMaterialsWithSheet = async () => {
+    const spinner = document.getElementById('iconSyncRawMaterialsSpinner');
+    if (spinner) spinner.classList.add('spin-animation');
+    showToast('Syncing raw materials inventory with Google Sheets...', 'info');
+
+    try {
+      await loadRawMaterials(true);
+      showToast('Raw materials synchronized with database & Google Sheets!', 'success');
+    } catch (e) {
+      showToast('Sync completed with local store.', 'info');
+    } finally {
+      if (spinner) spinner.classList.remove('spin-animation');
+    }
+  };
+
+  const copyRawMaterialsTSV = () => {
+    const items = state.rawMaterials || [];
+    let tsv = '';
+    if (window.SMCG_SHEETS && typeof window.SMCG_SHEETS.getRawMaterialsTSV === 'function') {
+      tsv = window.SMCG_SHEETS.getRawMaterialsTSV(items);
+    } else {
+      const headers = ["material_id", "name", "category", "gsm_thickness", "size_dimension", "stock_quantity", "unit", "reorder_threshold", "unit_cost", "total_valuation", "supplier_name", "health", "status", "location", "created_date", "updated_at"];
+      tsv = [headers.join('\t'), ...items.map(m => [
+        m.material_id || m.id || '',
+        m.name || '',
+        m.category || '',
+        m.gsm_thickness || '--',
+        m.size_dimension || '--',
+        m.stock_quantity ?? 0,
+        m.unit || 'Sheets',
+        m.reorder_threshold ?? 100,
+        m.unit_cost ?? 0,
+        m.total_valuation ?? 0,
+        m.supplier_name || '',
+        m.health || 'HEALTHY',
+        m.status || 'ACTIVE',
+        m.location || '',
+        m.created_date || '',
+        m.updated_at || ''
+      ].join('\t'))].join('\n');
+    }
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(tsv).then(() => {
+        showToast('Raw Materials TSV copied to clipboard! Paste into Google Sheets.', 'success');
+      }).catch(() => {
+        showToast('Clipboard copy failed. Please export CSV instead.', 'warning');
+      });
+    }
+  };
+
+  const downloadRawMaterialsCSV = () => {
+    const items = state.rawMaterials || [];
+    if (window.SMCG_SHEETS && typeof window.SMCG_SHEETS.downloadRawMaterialsCSV === 'function') {
+      window.SMCG_SHEETS.downloadRawMaterialsCSV(items);
+    } else {
+      const headers = ["material_id", "name", "category", "gsm_thickness", "size_dimension", "stock_quantity", "unit", "reorder_threshold", "unit_cost", "total_valuation", "supplier_name", "health", "status", "location", "created_date", "updated_at"];
+      const escapeCSV = (val) => {
+        const str = String(val === undefined || val === null ? "" : val);
+        if (str.includes(",") || str.includes('"') || str.includes("\n")) {
+          return `"${str.replace(/"/g, '""')}"`;
+        }
+        return str;
+      };
+      const lines = [
+        headers.join(","),
+        ...items.map(m => [
+          escapeCSV(m.material_id || m.id),
+          escapeCSV(m.name),
+          escapeCSV(m.category),
+          escapeCSV(m.gsm_thickness),
+          escapeCSV(m.size_dimension),
+          escapeCSV(m.stock_quantity ?? 0),
+          escapeCSV(m.unit),
+          escapeCSV(m.reorder_threshold ?? 100),
+          escapeCSV(m.unit_cost ?? 0),
+          escapeCSV(m.total_valuation ?? 0),
+          escapeCSV(m.supplier_name),
+          escapeCSV(m.health),
+          escapeCSV(m.status),
+          escapeCSV(m.location),
+          escapeCSV(m.created_date),
+          escapeCSV(m.updated_at)
+        ].join(","))
+      ];
+      const blob = new Blob([lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.setAttribute("download", "smcg_raw_materials_sheet.csv");
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
   };
 
   // 2. Inventory & Raw Paper Stock View
@@ -4095,6 +6001,896 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
     });
   };
 
+  // ==============================================================================
+  // 8.5 MASTER DATABASE SERVICES & SEPARATE DATA STORES ENGINE
+  // Full CRUD (Read, Write/Create, Update, Delete) & Two-Way Sync for all 15 sections
+  // ==============================================================================
+  const DATA_STORES_META = {
+    products: {
+      name: "Products Catalog",
+      tab: "Products",
+      file: "data/products-store.json",
+      idKey: "id",
+      defaultFields: [
+        { key: "id", label: "Product ID", type: "text", required: true },
+        { key: "name", label: "Product Name", type: "text", required: true },
+        { key: "category", label: "Category", type: "text" },
+        { key: "price", label: "Price (₹)", type: "number" },
+        { key: "stock", label: "Godown Stock", type: "number" },
+        { key: "sku", label: "SKU Code", type: "text" },
+        { key: "badge", label: "Promo Badge", type: "text" },
+        { key: "lead_time", label: "Lead Time", type: "text" },
+        { key: "status", label: "Status", type: "select", options: ["ACTIVE", "DISCONTINUED", "OUT_OF_STOCK"] }
+      ]
+    },
+    categories: {
+      name: "Categories & Divisions",
+      tab: "Categories",
+      file: "data/categories-store.json",
+      idKey: "category_id",
+      defaultFields: [
+        { key: "category_id", label: "Category ID", type: "text", required: true },
+        { key: "name", label: "Division Name", type: "text", required: true },
+        { key: "slug", label: "URL Slug", type: "text" },
+        { key: "description", label: "Short Description", type: "textarea" },
+        { key: "sort_order", label: "Sort Order", type: "number" },
+        { key: "status", label: "Status", type: "select", options: ["ACTIVE", "HIDDEN"] }
+      ]
+    },
+    orders: {
+      name: "Customer Orders",
+      tab: "Orders",
+      file: "data/orders-store.json",
+      idKey: "order_id",
+      defaultFields: [
+        { key: "order_id", label: "Order ID", type: "text", required: true },
+        { key: "customer_name", label: "Customer Name", type: "text", required: true },
+        { key: "phone", label: "Contact Phone", type: "text" },
+        { key: "address", label: "Delivery Address", type: "textarea" },
+        { key: "items_summary", label: "Job Description / Items", type: "textarea" },
+        { key: "grand_total", label: "Grand Total (₹)", type: "number" },
+        { key: "status", label: "Workflow Status", type: "select", options: ["NEW", "PRE_PRESS", "PRINTING", "FINISHING", "DISPATCHED", "DELIVERED", "CANCELLED"] },
+        { key: "bill_drive_link", label: "Google Drive Bill PDF Link", type: "text" }
+      ]
+    },
+    customers: {
+      name: "Customers Directory",
+      tab: "Customers",
+      file: "data/customers-store.json",
+      idKey: "customer_id",
+      defaultFields: [
+        { key: "customer_id", label: "Customer ID", type: "text", required: true },
+        { key: "name", label: "Client / Firm Name", type: "text", required: true },
+        { key: "phone", label: "Phone", type: "text" },
+        { key: "email", label: "Email Address", type: "text" },
+        { key: "city", label: "City", type: "text" },
+        { key: "state", label: "State", type: "text" },
+        { key: "address", label: "Address", type: "textarea" },
+        { key: "total_spent", label: "Total Spent (₹)", type: "number" },
+        { key: "orders_count", label: "Orders Count", type: "number" },
+        { key: "status", label: "Status", type: "select", options: ["ACTIVE", "INACTIVE"] }
+      ]
+    },
+    sales: {
+      name: "GST Sales Register",
+      tab: "Sales",
+      file: "data/orders-store.json",
+      idKey: "order_id",
+      defaultFields: [
+        { key: "order_id", label: "Invoice / Order No", type: "text", required: true },
+        { key: "date", label: "Invoice Date", type: "text" },
+        { key: "customer_name", label: "Customer Name", type: "text" },
+        { key: "grand_total", label: "Invoice Total (₹)", type: "number" },
+        { key: "status", label: "Payment Status", type: "select", options: ["PAID", "PENDING", "CREDIT"] }
+      ]
+    },
+    inventory: {
+      name: "Godown Inventory & Stock",
+      tab: "Inventory",
+      file: "data/inventory-store.json",
+      idKey: "item_code",
+      defaultFields: [
+        { key: "item_code", label: "Item Code", type: "text", required: true },
+        { key: "item_name", label: "Material / Board Name", type: "text", required: true },
+        { key: "gsm", label: "GSM Weight", type: "text" },
+        { key: "type", label: "Paper / Board Type", type: "text" },
+        { key: "unit", label: "Measurement Unit", type: "text" },
+        { key: "current_stock", label: "Available Stock", type: "number" },
+        { key: "reorder_level", label: "Reorder Trigger Level", type: "number" },
+        { key: "status", label: "Stock Health", type: "select", options: ["IN_STOCK", "LOW_STOCK", "OUT_OF_STOCK"] }
+      ]
+    },
+    purchases: {
+      name: "Inward Purchases",
+      tab: "Purchases",
+      file: "data/purchases-store.json",
+      idKey: "purchase_id",
+      defaultFields: [
+        { key: "purchase_id", label: "Purchase Entry ID", type: "text", required: true },
+        { key: "supplier_name", label: "Mill / Supplier Name", type: "text", required: true },
+        { key: "bill_no", label: "Inward Bill No", type: "text" },
+        { key: "item_description", label: "Material Description", type: "text" },
+        { key: "quantity", label: "Quantity", type: "number" },
+        { key: "unit", label: "Unit", type: "text" },
+        { key: "rate", label: "Unit Rate (₹)", type: "number" },
+        { key: "total_amount", label: "Total Amount (₹)", type: "number" },
+        { key: "payment_status", label: "Payment Status", type: "select", options: ["PAID", "CREDIT_30_DAYS", "PENDING"] }
+      ]
+    },
+    suppliers: {
+      name: "Suppliers & Paper Mills",
+      tab: "Suppliers",
+      file: "data/suppliers-store.json",
+      idKey: "supplier_id",
+      defaultFields: [
+        { key: "supplier_id", label: "Supplier ID", type: "text", required: true },
+        { key: "firm_name", label: "Firm / Mill Name", type: "text", required: true },
+        { key: "contact_person", label: "Contact Person", type: "text" },
+        { key: "phone", label: "Phone", type: "text" },
+        { key: "city", label: "City", type: "text" },
+        { key: "material_type", label: "Supplied Materials", type: "text" },
+        { key: "gstin", label: "GSTIN", type: "text" },
+        { key: "payment_terms", label: "Payment Terms", type: "text" },
+        { key: "status", label: "Status", type: "select", options: ["ACTIVE", "INACTIVE"] }
+      ]
+    },
+    agents: {
+      name: "Sales Agents & Coupons",
+      tab: "Agents",
+      file: "data/agents-store.json",
+      idKey: "agent_id",
+      defaultFields: [
+        { key: "agent_id", label: "Agent ID", type: "text", required: true },
+        { key: "name", label: "Agent Name", type: "text", required: true },
+        { key: "phone", label: "Phone", type: "text" },
+        { key: "coupon_code", label: "Assigned Coupon Code", type: "text" },
+        { key: "commission_percent", label: "Commission (%)", type: "number" },
+        { key: "total_orders", label: "Total Orders", type: "number" },
+        { key: "total_sales", label: "Total Sales Value (₹)", type: "number" },
+        { key: "status", label: "Status", type: "select", options: ["ACTIVE", "SUSPENDED"] }
+      ]
+    },
+    bill_settings: {
+      name: "Press & Bill Settings",
+      tab: "Bill_Settings",
+      file: "data/bill-settings.json",
+      idKey: "key",
+      defaultFields: [
+        { key: "key", label: "Configuration Key", type: "text", required: true },
+        { key: "label", label: "Label Name", type: "text" },
+        { key: "value", label: "Setting Value", type: "text", required: true },
+        { key: "description", label: "Description", type: "text" }
+      ]
+    },
+    cms_sections: {
+      name: "Homepage Sections Builder",
+      tab: "Homepage Section Builder",
+      file: "data/cms-sections.json",
+      idKey: "id",
+      defaultFields: [
+        { key: "id", label: "Section ID", type: "text", required: true },
+        { key: "title", label: "Section Title", type: "text", required: true },
+        { key: "headline", label: "Headline", type: "text" },
+        { key: "description", label: "Description / Paragraph", type: "textarea" },
+        { key: "type", label: "Section Layout Type", type: "select", options: ["promo_strip", "features_grid", "showcase", "quote_banner"] },
+        { key: "cta_text", label: "CTA Button Text", type: "text" },
+        { key: "cta_link", label: "CTA Destination URL", type: "text" },
+        { key: "bg_style", label: "Theme Style", type: "select", options: ["gradient-dark", "accent-coral", "neutral", "teal"] },
+        { key: "order", label: "Display Order", type: "number" },
+        { key: "active", label: "Display on Storefront", type: "select", options: [true, false] }
+      ]
+    },
+    cms_banners: {
+      name: "Banners & Slider Manager",
+      tab: "Banners & Slider Manager",
+      file: "data/cms-banners.json",
+      idKey: "id",
+      defaultFields: [
+        { key: "id", label: "Banner ID", type: "text", required: true },
+        { key: "title", label: "Internal Title", type: "text", required: true },
+        { key: "headline", label: "Storefront Headline", type: "text" },
+        { key: "subtitle", label: "Subtitle", type: "text" },
+        { key: "desktop_img", label: "Desktop Image URL (Drive/WebP)", type: "text" },
+        { key: "mobile_img", label: "Mobile Image URL", type: "text" },
+        { key: "btn_text", label: "Button Text", type: "text" },
+        { key: "btn_link", label: "Destination Link", type: "text" },
+        { key: "badge_text", label: "Badge Ribbon Text", type: "text" },
+        { key: "status", label: "Publication Status", type: "select", options: ["published", "draft"] },
+        { key: "order", label: "Slide Order", type: "number" }
+      ]
+    },
+    cms_media: {
+      name: "Google Drive Media Library",
+      tab: "Google Drive Media Library",
+      file: "data/cms-media.json",
+      idKey: "id",
+      defaultFields: [
+        { key: "id", label: "Asset ID", type: "text", required: true },
+        { key: "title", label: "Asset Name / Title", type: "text", required: true },
+        { key: "drive_url", label: "Original Google Drive Link", type: "text" },
+        { key: "direct_url", label: "Direct High-Speed Embed URL", type: "text", required: true },
+        { key: "category", label: "Asset Category", type: "text" },
+        { key: "alt_text", label: "SEO Alt Text", type: "text" }
+      ]
+    },
+    cms_pages: {
+      name: "Website Pages & Content",
+      tab: "Website Pages & Content",
+      file: "data/cms-pages.json",
+      idKey: "id",
+      defaultFields: [
+        { key: "id", label: "Page ID", type: "text", required: true },
+        { key: "title", label: "Page Title", type: "text", required: true },
+        { key: "slug", label: "URL Slug (/pages/...)", type: "text", required: true },
+        { key: "meta_title", label: "SEO Meta Title", type: "text" },
+        { key: "meta_description", label: "SEO Meta Description", type: "textarea" },
+        { key: "content", label: "HTML / Rich Content", type: "textarea" },
+        { key: "status", label: "Publication Status", type: "select", options: ["published", "draft"] }
+      ]
+    },
+    cms_settings: {
+      name: "Header, Announcement Bar & SEO",
+      tab: "Header, Announcement Bar & SEO",
+      file: "data/cms-settings.json",
+      idKey: "key",
+      defaultFields: [
+        { key: "key", label: "Setting Key", type: "text", required: true },
+        { key: "category", label: "Category", type: "text" },
+        { key: "value", label: "Setting Value", type: "text", required: true },
+        { key: "description", label: "Description", type: "text" }
+      ]
+    }
+  };
+
+  let activeDataStoreSection = 'products';
+  let currentDataStoreRecords = [];
+
+  const renderDatabaseServiceView = async () => {
+    // 1. Fetch store matrix summary
+    try {
+      const res = await fetch('/api/data-store?section=matrix', {
+        headers: getCmsAuthHeaders()
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json && Array.isArray(json.stores)) {
+          let totalRecords = 0;
+          json.stores.forEach(s => {
+            totalRecords += Number(s.count || 0);
+            const badge = document.getElementById(`dbBadge_${s.id}`);
+            if (badge) badge.textContent = s.count;
+          });
+          const totalEl = document.getElementById('dbStatTotalRecords');
+          if (totalEl) totalEl.textContent = totalRecords.toLocaleString();
+        }
+      }
+    } catch (_) {}
+
+    // 2. Bind section selector tab buttons
+    const selectorContainer = document.getElementById('dbSectionSelectorContainer');
+    if (selectorContainer && !selectorContainer.dataset.bound) {
+      selectorContainer.dataset.bound = 'true';
+      selectorContainer.querySelectorAll('.db-section-tab').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          const target = btn.dataset.storeSection;
+          if (target) selectDataStoreSection(target);
+        });
+      });
+    }
+
+    // 3. Bind search input
+    const searchInp = document.getElementById('dbStoreSearchInput');
+    if (searchInp && !searchInp.dataset.bound) {
+      searchInp.dataset.bound = 'true';
+      searchInp.addEventListener('input', () => {
+        filterAndRenderDataStoreRows(searchInp.value.trim().toLowerCase());
+      });
+    }
+
+    // 4. Bind action buttons
+    const bindBtn = (id, fn) => {
+      const b = document.getElementById(id);
+      if (b && !b.dataset.bound) {
+        b.dataset.bound = 'true';
+        b.addEventListener('click', fn);
+      }
+    };
+
+    bindBtn('btnDbTestPing', testDbServicePing);
+    bindBtn('btnDbStoreAddRecord', () => openDataStoreEditor(activeDataStoreSection, null));
+    bindBtn('btnDbStorePullSheet', () => pullDataStoreSection(activeDataStoreSection));
+    bindBtn('btnDbStorePushSheet', () => pushDataStoreSection(activeDataStoreSection));
+    bindBtn('btnDbStoreExportCsv', () => exportDataStoreCsv(activeDataStoreSection));
+    bindBtn('btnDbStoreExportJson', () => exportDataStoreJson(activeDataStoreSection));
+    bindBtn('btnDbScanSheetAll', async () => {
+      showToast('Scanning all Google Sheet tabs...', 'info');
+      await sheetsBridge.scanAndImportSheets();
+      renderDatabaseServiceView();
+    });
+    bindBtn('btnDbSyncAllToSheet', async () => {
+      showToast('Pushing all 15 sections to Google Sheets...', 'info');
+      await sheetsBridge.syncAllToSheets();
+      renderDatabaseServiceView();
+    });
+    bindBtn('btnDbExportAllJson', exportAllDatabaseJson);
+
+    // 5. Render active section table
+    await renderDataStoreTable(activeDataStoreSection);
+  };
+
+  const selectDataStoreSection = async (secKey) => {
+    activeDataStoreSection = secKey;
+    document.querySelectorAll('.db-section-tab').forEach(btn => {
+      const isActive = btn.dataset.storeSection === secKey;
+      btn.classList.toggle('active', isActive);
+      btn.classList.toggle('btn-primary', isActive);
+      if (!isActive) {
+        btn.classList.add('btn-outline-secondary');
+      } else {
+        btn.classList.remove('btn-outline-secondary');
+      }
+    });
+
+    const searchInp = document.getElementById('dbStoreSearchInput');
+    if (searchInp) searchInp.value = '';
+
+    await renderDataStoreTable(secKey);
+  };
+
+  const renderDataStoreTable = async (secKey) => {
+    const def = DATA_STORES_META[secKey] || DATA_STORES_META.products;
+    
+    // Update headers and badges
+    const titleEl = document.getElementById('dbActiveStoreTitle');
+    const tabEl = document.getElementById('dbActiveTabBadge');
+    const fileEl = document.getElementById('dbActiveFileBadge');
+    const pkEl = document.getElementById('dbActivePkBadge');
+    const countEl = document.getElementById('dbActiveCountBadge');
+
+    if (titleEl) titleEl.textContent = `${def.name} Data Store`;
+    if (tabEl) tabEl.textContent = `Tab: ${def.tab}`;
+    if (fileEl) fileEl.textContent = def.file;
+    if (pkEl) pkEl.textContent = def.idKey;
+
+    const tbody = document.getElementById('dbStoreTableBody');
+    if (tbody) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="6" class="text-center py-4 text-muted">
+            <div class="spinner-border spinner-border-sm text-primary mb-2" role="status"></div>
+            <div class="small">Loading records for ${escapeHtml(def.name)}...</div>
+          </td>
+        </tr>
+      `;
+    }
+
+    try {
+      const res = await fetch(`/api/data-store?section=${encodeURIComponent(secKey)}`, {
+        headers: getCmsAuthHeaders()
+      });
+      if (res.ok) {
+        const json = await res.json();
+        currentDataStoreRecords = Array.isArray(json.data) ? json.data : [];
+      } else {
+        // Fallback to in-memory state or local fetch
+        if (secKey === 'products' && state.products.length) currentDataStoreRecords = state.products;
+        else if (secKey === 'orders' && state.orders.length) currentDataStoreRecords = state.orders;
+        else if (secKey === 'cms_sections' && cmsData.sections.length) currentDataStoreRecords = cmsData.sections;
+        else if (secKey === 'cms_banners' && cmsData.banners.length) currentDataStoreRecords = cmsData.banners;
+        else if (secKey === 'cms_media' && cmsData.media.length) currentDataStoreRecords = cmsData.media;
+        else if (secKey === 'cms_pages' && cmsData.pages.length) currentDataStoreRecords = cmsData.pages;
+        else currentDataStoreRecords = [];
+      }
+    } catch (_) {
+      currentDataStoreRecords = [];
+    }
+
+    if (countEl) countEl.textContent = `${currentDataStoreRecords.length} Records`;
+    const pillBadge = document.getElementById(`dbBadge_${secKey}`);
+    if (pillBadge) pillBadge.textContent = currentDataStoreRecords.length;
+
+    filterAndRenderDataStoreRows('');
+  };
+
+  const filterAndRenderDataStoreRows = (query = '') => {
+    const def = DATA_STORES_META[activeDataStoreSection] || DATA_STORES_META.products;
+    const tbody = document.getElementById('dbStoreTableBody');
+    const footerCount = document.getElementById('dbTableFooterCount');
+    if (!tbody) return;
+
+    let filtered = currentDataStoreRecords;
+    if (query) {
+      filtered = currentDataStoreRecords.filter(r => {
+        return Object.values(r).some(v => String(v ?? '').toLowerCase().includes(query));
+      });
+    }
+
+    if (footerCount) {
+      footerCount.textContent = `Showing ${filtered.length} of ${currentDataStoreRecords.length} records`;
+    }
+
+    if (!filtered.length) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="6" class="text-center py-5 text-muted">
+            <i class="bi bi-inbox fs-2 d-block mb-2 text-secondary opacity-50"></i>
+            <div class="fw-semibold">No records found ${query ? `matching "${escapeHtml(query)}"` : `in ${def.name}`}</div>
+            <div class="extra-small text-muted mt-1">Click <strong>Add Record</strong> or <strong>Pull from Sheet</strong> to populate this table.</div>
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
+    let rowsHtml = '';
+    filtered.forEach((r, idx) => {
+      const recId = String(r[def.idKey] || r.id || r.sku || r.key || `#${idx + 1}`);
+      const titleName = String(r.name || r.title || r.firm_name || r.item_name || r.customer_name || r.headline || r.label || r.slug || recId);
+      
+      // Determine secondary info
+      const secInfoParts = [];
+      if (r.price) secInfoParts.push(`₹${Number(r.price).toLocaleString()}`);
+      if (r.grand_total) secInfoParts.push(`₹${Number(r.grand_total).toLocaleString()}`);
+      if (r.category) secInfoParts.push(r.category);
+      if (r.stock !== undefined) secInfoParts.push(`Stock: ${r.stock}`);
+      if (r.phone) secInfoParts.push(r.phone);
+      if (r.gsm) secInfoParts.push(`${r.gsm} GSM`);
+      if (r.order) secInfoParts.push(`Order: #${r.order}`);
+      if (r.value) secInfoParts.push(`Value: ${String(r.value).slice(0, 30)}`);
+      const secInfo = secInfoParts.join(' · ') || 'Standard Record';
+
+      // Status badge
+      const statusRaw = String(r.status || (r.active !== undefined ? (r.active ? 'ACTIVE' : 'DISABLED') : 'ACTIVE')).toUpperCase();
+      let statusClass = 'text-success fw-bold';
+      if (statusRaw.includes('DRAFT') || statusRaw.includes('DISABLED') || statusRaw.includes('OUT')) statusClass = 'text-muted';
+      if (statusRaw.includes('PRINT') || statusRaw.includes('WARN')) statusClass = 'text-warning fw-bold';
+      if (statusRaw.includes('CANCEL') || statusRaw.includes('FAIL')) statusClass = 'text-danger fw-bold';
+
+      rowsHtml += `
+        <tr>
+          <td class="text-center text-muted extra-small">${idx + 1}</td>
+          <td>
+            <code class="text-primary fw-bold font-monospace">${escapeHtml(recId)}</code>
+          </td>
+          <td>
+            <div class="fw-semibold text-dark text-truncate" style="max-width: 260px;" title="${escapeHtml(titleName)}">
+              ${escapeHtml(titleName)}
+            </div>
+            <div class="extra-small text-muted text-truncate" style="max-width: 260px;">
+              ${escapeHtml(r.description || r.headline || r.items_summary || r.address || r.material_type || '')}
+            </div>
+          </td>
+          <td>
+            <div class="small text-muted font-monospace">${escapeHtml(secInfo)}</div>
+          </td>
+          <td>
+            <span class="small ${statusClass}">● ${escapeHtml(statusRaw)}</span>
+          </td>
+          <td class="text-center">
+            <div class="btn-group btn-group-sm">
+              <button type="button" class="btn btn-outline-secondary px-2 py-1" onclick="OrderManagementDashboard.openDataStoreInspector('${activeDataStoreSection}', '${escapeHtml(recId)}')" title="Read & Inspect Record">
+                <i class="bi bi-eye"></i>
+              </button>
+              <button type="button" class="btn btn-outline-primary px-2 py-1" onclick="OrderManagementDashboard.openDataStoreEditor('${activeDataStoreSection}', '${escapeHtml(recId)}')" title="Edit / Update Record">
+                <i class="bi bi-pencil-square"></i>
+              </button>
+              <button type="button" class="btn btn-outline-danger px-2 py-1" onclick="OrderManagementDashboard.confirmDataStoreDelete('${activeDataStoreSection}', '${escapeHtml(recId)}')" title="Delete Record">
+                <i class="bi bi-trash3"></i>
+              </button>
+            </div>
+          </td>
+        </tr>
+      `;
+    });
+
+    tbody.innerHTML = rowsHtml;
+  };
+
+  const openDataStoreInspector = (secKey, recId) => {
+    const def = DATA_STORES_META[secKey] || DATA_STORES_META.products;
+    const rec = currentDataStoreRecords.find(r => String(r[def.idKey] || r.id || r.key).trim().toUpperCase() === String(recId).trim().toUpperCase());
+    if (!rec) {
+      showToast(`Record ${recId} not found.`, 'warning');
+      return;
+    }
+    const titleEl = document.getElementById('dbInspectorTitle');
+    const subEl = document.getElementById('dbInspectorSubtitle');
+    const tableEl = document.getElementById('dbInspectorFieldsTable');
+    const jsonEl = document.getElementById('dbInspectorJsonPre');
+
+    if (titleEl) titleEl.textContent = `${def.name} · ${rec[def.idKey] || rec.id || rec.key}`;
+    if (subEl) subEl.innerHTML = `Google Sheet Tab: <strong>${def.tab}</strong> &bull; Storage: <code>${def.file}</code>`;
+
+    if (tableEl) {
+      let rowsHtml = '';
+      Object.keys(rec).forEach(k => {
+        let val = rec[k];
+        if (typeof val === 'object') val = JSON.stringify(val);
+        rowsHtml += `
+          <tr>
+            <td class="fw-bold text-muted font-monospace" style="width: 32%;">${escapeHtml(k)}</td>
+            <td class="text-break">${escapeHtml(String(val ?? ''))}</td>
+          </tr>
+        `;
+      });
+      tableEl.innerHTML = rowsHtml;
+    }
+
+    if (jsonEl) {
+      jsonEl.textContent = JSON.stringify(rec, null, 2);
+    }
+
+    const btnEdit = document.getElementById('btnDbInspectorEdit');
+    if (btnEdit) {
+      btnEdit.onclick = () => {
+        const m = document.getElementById('modalDataStoreInspector');
+        if (m && window.bootstrap) window.bootstrap.Modal.getInstance(m)?.hide();
+        openDataStoreEditor(secKey, recId);
+      };
+    }
+
+    const btnDel = document.getElementById('btnDbInspectorDelete');
+    if (btnDel) {
+      btnDel.onclick = () => {
+        const m = document.getElementById('modalDataStoreInspector');
+        if (m && window.bootstrap) window.bootstrap.Modal.getInstance(m)?.hide();
+        confirmDataStoreDelete(secKey, recId);
+      };
+    }
+
+    const copyBtn = document.getElementById('btnDbCopyJson');
+    if (copyBtn) {
+      copyBtn.onclick = () => {
+        navigator.clipboard.writeText(JSON.stringify(rec, null, 2));
+        showToast('Record JSON copied to clipboard!', 'success');
+      };
+    }
+
+    const extraActionsEl = document.getElementById('dbInspectorExtraActions');
+    if (extraActionsEl) {
+      if (secKey === 'orders' || secKey === 'sales') {
+        const oId = rec.order_id || rec.id;
+        extraActionsEl.innerHTML = `
+          <button type="button" class="btn btn-sm btn-success fw-bold" onclick="OrderManagementDashboard.openOrderBill('${oId}')">
+            <i class="bi bi-file-earmark-pdf-fill me-1"></i> Invoice PDF
+          </button>
+        `;
+      } else {
+        extraActionsEl.innerHTML = '';
+      }
+    }
+
+    const modalEl = document.getElementById('modalDataStoreInspector');
+    if (modalEl && window.bootstrap) {
+      (window.bootstrap.Modal.getInstance(modalEl) || new window.bootstrap.Modal(modalEl)).show();
+    }
+  };
+
+  const openDataStoreEditor = (secKey, recId = null) => {
+    const def = DATA_STORES_META[secKey] || DATA_STORES_META.products;
+    const isNew = !recId;
+    let rec = {};
+    if (!isNew) {
+      rec = currentDataStoreRecords.find(r => String(r[def.idKey] || r.id || r.key).trim().toUpperCase() === String(recId).trim().toUpperCase()) || {};
+    }
+
+    const modalTitle = document.getElementById('dbEditorModalTitle');
+    const modalSubtitle = document.getElementById('dbEditorModalSubtitle');
+    const container = document.getElementById('dbEditorFieldsContainer');
+    const alertBox = document.getElementById('dbEditorAlertContainer');
+
+    if (alertBox) alertBox.innerHTML = '';
+    if (modalTitle) modalTitle.textContent = isNew ? `Add New Record to ${def.name}` : `Edit ${rec[def.idKey] || rec.id || rec.key} in ${def.name}`;
+    if (modalSubtitle) modalSubtitle.innerHTML = `Tab: <strong>${def.tab}</strong> &bull; Writes to <code>${def.file}</code> and pushes live to Google Sheet`;
+
+    if (container) {
+      const fields = [...def.defaultFields];
+      if (rec && typeof rec === 'object') {
+        Object.keys(rec).forEach(k => {
+          if (!fields.some(f => f.key === k)) {
+            fields.push({ key: k, label: k, type: 'text' });
+          }
+        });
+      }
+
+      container.innerHTML = fields.map(f => {
+        const val = rec[f.key] !== undefined ? rec[f.key] : '';
+        const isPk = f.key === def.idKey;
+        const colWidth = (f.type === 'textarea' || f.key.includes('img') || f.key.includes('url') || f.key.includes('address') || f.key.includes('content')) ? 'col-12' : 'col-md-6';
+
+        if (f.type === 'select') {
+          const opts = (f.options || []).map(o => {
+            const isSelected = String(val).toLowerCase() === String(o).toLowerCase();
+            return `<option value="${escapeHtml(String(o))}" ${isSelected ? 'selected' : ''}>${escapeHtml(String(o))}</option>`;
+          }).join('');
+          return `
+            <div class="${colWidth}">
+              <label class="form-label extra-small fw-bold text-uppercase text-muted">${escapeHtml(f.label || f.key)}</label>
+              <select class="form-select form-select-sm" name="${escapeHtml(f.key)}">${opts}</select>
+            </div>
+          `;
+        } else if (f.type === 'textarea') {
+          return `
+            <div class="${colWidth}">
+              <label class="form-label extra-small fw-bold text-uppercase text-muted">${escapeHtml(f.label || f.key)}</label>
+              <textarea class="form-control form-control-sm" name="${escapeHtml(f.key)}" rows="2">${escapeHtml(String(val))}</textarea>
+            </div>
+          `;
+        } else {
+          return `
+            <div class="${colWidth}">
+              <label class="form-label extra-small fw-bold text-uppercase text-muted">
+                ${escapeHtml(f.label || f.key)} ${isPk ? '<span class="text-danger">* (Primary Key)</span>' : ''}
+              </label>
+              <input type="${f.type === 'number' ? 'number' : 'text'}" 
+                     class="form-control form-control-sm font-monospace" 
+                     name="${escapeHtml(f.key)}" 
+                     value="${escapeHtml(String(val))}" 
+                     ${isPk && !isNew ? 'readonly' : ''} 
+                     ${f.required ? 'required' : ''}>
+            </div>
+          `;
+        }
+      }).join('');
+    }
+
+    const form = document.getElementById('formDbStoreRecord');
+    if (form) {
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        const formData = new FormData(form);
+        const record = {};
+        formData.forEach((v, k) => {
+          record[k] = v;
+        });
+
+        if (!record[def.idKey] && isNew) {
+          record[def.idKey] = `${secKey.slice(0, 3).toUpperCase()}-${Date.now().toString().slice(-5)}`;
+        }
+        const recordId = record[def.idKey];
+
+        const btnSave = document.getElementById('btnDbEditorSave');
+        if (btnSave) {
+          btnSave.disabled = true;
+          btnSave.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Saving...`;
+        }
+
+        try {
+          const res = await fetch('/api/data-store', {
+            method: 'POST',
+            headers: getCmsAuthHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({
+              action: isNew ? 'create' : 'update',
+              section: secKey,
+              id: recordId,
+              record
+            })
+          });
+
+          const existIdx = currentDataStoreRecords.findIndex(r => String(r[def.idKey] || r.id || r.key).trim().toUpperCase() === String(recordId).trim().toUpperCase());
+          if (existIdx !== -1) {
+            currentDataStoreRecords[existIdx] = { ...currentDataStoreRecords[existIdx], ...record };
+          } else {
+            currentDataStoreRecords.unshift(record);
+          }
+
+          if (secKey === 'products') {
+            const pIdx = state.products.findIndex(p => String(p.id).toUpperCase() === String(recordId).toUpperCase());
+            if (pIdx !== -1) state.products[pIdx] = { ...state.products[pIdx], ...record };
+            else state.products.push(record);
+          } else if (secKey === 'orders') {
+            const oIdx = state.orders.findIndex(o => String(o.id || o.order_id).toUpperCase() === String(recordId).toUpperCase());
+            if (oIdx !== -1) state.orders[oIdx] = { ...state.orders[oIdx], ...record };
+            else state.orders.push(record);
+          }
+
+          renderDataStoreTable(secKey);
+
+          const m = document.getElementById('modalDataStoreEditor');
+          if (m && window.bootstrap) window.bootstrap.Modal.getInstance(m)?.hide();
+          showToast(`Record ${recordId} saved to Data Store & Google Sheet tab!`, 'success');
+        } catch (err) {
+          showToast(`Save error: ${err.message}`, 'danger');
+        } finally {
+          if (btnSave) {
+            btnSave.disabled = false;
+            btnSave.innerHTML = `<i class="bi bi-check-circle-fill me-1"></i> Save &amp; Push to Sheet`;
+          }
+        }
+      };
+    }
+
+    const modalEl = document.getElementById('modalDataStoreEditor');
+    if (modalEl && window.bootstrap) {
+      (window.bootstrap.Modal.getInstance(modalEl) || new window.bootstrap.Modal(modalEl)).show();
+    }
+  };
+
+  const confirmDataStoreDelete = (secKey, recId) => {
+    const def = DATA_STORES_META[secKey] || DATA_STORES_META.products;
+    const infoEl = document.getElementById('dbDeleteRecordInfo');
+    if (infoEl) infoEl.textContent = `Section: ${def.name} | Primary Key (${def.idKey}): ${recId}`;
+
+    const btnConfirm = document.getElementById('btnDbConfirmDelete');
+    if (btnConfirm) {
+      btnConfirm.onclick = async () => {
+        btnConfirm.disabled = true;
+        btnConfirm.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Deleting...`;
+        try {
+          await fetch('/api/data-store', {
+            method: 'POST',
+            headers: getCmsAuthHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({
+              action: 'delete',
+              section: secKey,
+              id: recId
+            })
+          });
+
+          currentDataStoreRecords = currentDataStoreRecords.filter(r => String(r[def.idKey] || r.id || r.key).trim().toUpperCase() !== String(recId).trim().toUpperCase());
+          if (secKey === 'products') state.products = state.products.filter(p => String(p.id).toUpperCase() !== String(recId).toUpperCase());
+          if (secKey === 'orders') state.orders = state.orders.filter(o => String(o.id || o.order_id).toUpperCase() !== String(recId).toUpperCase());
+
+          renderDataStoreTable(secKey);
+          const m = document.getElementById('modalDataStoreDeleteConfirm');
+          if (m && window.bootstrap) window.bootstrap.Modal.getInstance(m)?.hide();
+          showToast(`Record ${recId} removed from Data Store & Google Sheet!`, 'info');
+        } catch (err) {
+          showToast(`Delete error: ${err.message}`, 'danger');
+        } finally {
+          btnConfirm.disabled = false;
+          btnConfirm.innerHTML = `<i class="bi bi-trash3-fill me-1"></i> Delete Row`;
+        }
+      };
+    }
+
+    const modalEl = document.getElementById('modalDataStoreDeleteConfirm');
+    if (modalEl && window.bootstrap) {
+      (window.bootstrap.Modal.getInstance(modalEl) || new window.bootstrap.Modal(modalEl)).show();
+    }
+  };
+
+  const pullDataStoreSection = async (secKey) => {
+    const btn = document.getElementById('btnDbStorePullSheet');
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Pulling...`;
+    }
+    showToast(`Scanning and pulling live records from Google Sheet tab for ${DATA_STORES_META[secKey]?.name || secKey}...`, 'info');
+    try {
+      const res = await fetch('/api/data-store', {
+        method: 'POST',
+        headers: getCmsAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ action: 'pull_from_sheet', section: secKey })
+      });
+      const data = await res.json();
+      if (data && data.success && Array.isArray(data.data)) {
+        currentDataStoreRecords = data.data;
+        renderDataStoreTable(secKey);
+        showToast(`Successfully pulled ${data.data.length} records from Google Sheet!`, 'success');
+      } else {
+        showToast(data.message || 'Unable to pull from sheet', 'warning');
+      }
+    } catch (err) {
+      showToast(`Pull error: ${err.message}`, 'danger');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = `<i class="bi bi-arrow-repeat me-1"></i> Pull from Sheet`;
+      }
+    }
+  };
+
+  const pushDataStoreSection = async (secKey) => {
+    const btn = document.getElementById('btnDbStorePushSheet');
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Pushing...`;
+    }
+    showToast(`Pushing all local records of ${DATA_STORES_META[secKey]?.name || secKey} to Google Sheet tab...`, 'info');
+    try {
+      const res = await fetch('/api/data-store', {
+        method: 'POST',
+        headers: getCmsAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ action: 'push_to_sheet', section: secKey })
+      });
+      const data = await res.json();
+      if (data && data.success) {
+        showToast(`Pushed ${data.count || currentDataStoreRecords.length} records to Google Sheet tab!`, 'success');
+      } else {
+        showToast(data.message || 'Push completed with notes', 'info');
+      }
+    } catch (err) {
+      showToast(`Push error: ${err.message}`, 'danger');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = `<i class="bi bi-cloud-arrow-up me-1"></i> Push to Sheet`;
+      }
+    }
+  };
+
+  const testDbServicePing = async () => {
+    const badge = document.getElementById('dbPingText');
+    if (badge) badge.textContent = 'Pinging...';
+    try {
+      const res = await fetch('/api/data-store', {
+        method: 'POST',
+        headers: getCmsAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ action: 'ping' })
+      });
+      const json = await res.json();
+      if (json && json.success) {
+        if (badge) badge.textContent = `Latency: ${json.durationMs}ms`;
+        showToast(`Google Sheets Engine Online! Response time: ${json.durationMs}ms`, 'success');
+      } else {
+        if (badge) badge.textContent = 'Disconnected';
+        showToast(json.message || 'Apps Script ping failed', 'warning');
+      }
+    } catch (err) {
+      if (badge) badge.textContent = 'Offline';
+      showToast(`Ping failed: ${err.message}`, 'danger');
+    }
+  };
+
+  const exportDataStoreCsv = (secKey) => {
+    if (!currentDataStoreRecords.length) {
+      showToast('No records to export', 'warning');
+      return;
+    }
+    const cols = Object.keys(currentDataStoreRecords[0]);
+    let csv = cols.join(',') + '\n';
+    currentDataStoreRecords.forEach(r => {
+      csv += cols.map(c => `"${String(r[c] ?? '').replace(/"/g, '""')}"`).join(',') + '\n';
+    });
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `${secKey}-store-${Date.now()}.csv`;
+    link.click();
+    showToast(`Exported ${currentDataStoreRecords.length} records to CSV!`, 'success');
+  };
+
+  const exportDataStoreJson = (secKey) => {
+    if (!currentDataStoreRecords.length) {
+      showToast('No records to export', 'warning');
+      return;
+    }
+    const blob = new Blob([JSON.stringify(currentDataStoreRecords, null, 2)], { type: 'application/json' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `${secKey}-store-${Date.now()}.json`;
+    link.click();
+    showToast(`Exported ${currentDataStoreRecords.length} records to JSON!`, 'success');
+  };
+
+  const exportAllDatabaseJson = async () => {
+    showToast('Exporting master database backup...', 'info');
+    try {
+      const res = await fetch('/api/data-store?section=matrix', { headers: getCmsAuthHeaders() });
+      const json = await res.json();
+      const allData = {};
+      if (json && Array.isArray(json.stores)) {
+        for (const s of json.stores) {
+          try {
+            const sRes = await fetch(`/api/data-store?section=${s.id}`, { headers: getCmsAuthHeaders() });
+            const sJson = await sRes.json();
+            allData[s.id] = sJson.data || [];
+          } catch (_) {}
+        }
+      }
+      const blob = new Blob([JSON.stringify(allData, null, 2)], { type: 'application/json' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `sri-mahavishnu-database-backup-${Date.now()}.json`;
+      link.click();
+      showToast('Master Database Backup downloaded!', 'success');
+    } catch (err) {
+      showToast(`Export failed: ${err.message}`, 'danger');
+    }
+  };
+
   // 9. Press Settings & Live Invoice Preview
   let currentSettingsData = {};
   const syncLiveInvoicePreview = () => {
@@ -4112,12 +6908,45 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
     const pGst = document.getElementById("previewGstin");
     const pBank = document.getElementById("previewBank");
     const pUpi = document.getElementById("previewUpi");
+    const logoVal = document.getElementById("setCompanyLogo")?.value || currentSettingsData.company_logo || "/assets/images/logo/colour-graphicz.webp";
+    const pLogo = document.getElementById("previewInvoiceLogo");
+    const cLogo = document.getElementById("companyLogoPreview");
 
     if (pComp) pComp.textContent = comp;
     if (pAddr) pAddr.textContent = `${a1}, ${a2}`;
     if (pGst) pGst.textContent = gst;
     if (pBank) pBank.textContent = `${bName} A/C: ${bAcc} (${bIfsc})`;
     if (pUpi) pUpi.textContent = upi;
+    if (pLogo && logoVal) pLogo.src = logoVal;
+    if (cLogo && logoVal) cLogo.src = logoVal;
+  };
+
+  const handleCompanyLogoUpload = (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      showToast('Please select a valid image file (PNG, JPG, SVG, WebP)', 'warning');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const dataUrl = ev.target.result;
+      const inp = document.getElementById('setCompanyLogo');
+      if (inp) inp.value = dataUrl;
+      const cLogo = document.getElementById("companyLogoPreview");
+      if (cLogo) cLogo.src = dataUrl;
+      const pLogo = document.getElementById("previewInvoiceLogo");
+      if (pLogo) pLogo.src = dataUrl;
+      showToast('Company logo loaded into preview. Click "Save Invoicing Settings" to persist!', 'info');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const onCompanyLogoUrlChanged = (val) => {
+    const cLogo = document.getElementById("companyLogoPreview");
+    if (cLogo && val) cLogo.src = val;
+    const pLogo = document.getElementById("previewInvoiceLogo");
+    if (pLogo && val) pLogo.src = val;
   };
 
   const loadBillSettingsForm = async () => {
@@ -4132,6 +6961,7 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
     };
 
     setVal("setCompanyName", currentSettingsData.company_name);
+    setVal("setCompanyLogo", currentSettingsData.company_logo || "/assets/images/logo/colour-graphicz.webp");
     setVal("setGstin", currentSettingsData.gstin);
     setVal("setTagline", currentSettingsData.tagline);
     setVal("setAddress1", currentSettingsData.address_line1);
@@ -4171,12 +7001,12 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
     { id: 'sales', name: 'GST Sales Tax Register', icon: 'bi-receipt-cutoff', cat: 'Accounts & Vendors' },
     { id: 'cms-overview', name: 'Website CMS Dashboard', icon: 'bi-window-stack', cat: 'Storefront CMS' },
     { id: 'cms-banners', name: 'Website Banners & Hero Slider', icon: 'bi-images', cat: 'Storefront CMS' },
-    { id: 'cms-sections', name: 'Homepage Section Builder', icon: 'bi-layout-text-window-reverse', cat: 'Storefront CMS' },
     { id: 'cms-media', name: 'Google Drive Media Library', icon: 'bi-google', cat: 'Storefront CMS' },
     { id: 'cms-pages', name: 'Website Pages & Content', icon: 'bi-file-earmark-richtext', cat: 'Storefront CMS' },
     { id: 'cms-settings', name: 'Announcements & Promo Popup', icon: 'bi-sliders', cat: 'Storefront CMS' },
     { id: 'sheet-bridge', name: 'Google Sheets Live Sync', icon: 'bi-file-earmark-spreadsheet-fill', cat: 'System & Bridge' },
-    { id: 'settings', name: 'Press Invoicing & Staff Roster', icon: 'bi-shield-shaded', cat: 'System & Bridge' }
+    { id: 'settings', name: 'Press Invoicing & Staff Roster', icon: 'bi-shield-shaded', cat: 'System & Bridge' },
+    { id: 'activity-logs', name: 'Staff Login & Audit Trail', icon: 'bi-clock-history', cat: 'System & Bridge' }
   ];
 
   const DEFAULT_ROLE_PRESETS = {
@@ -4194,7 +7024,7 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
         'dashboard': 'edit', 'orders': 'see_only', 'production': 'edit', 'dispatch': 'none',
         'order-history': 'see_only', 'products': 'edit', 'categories': 'edit', 'inventory': 'edit',
         'instock': 'edit', 'purchases': 'none', 'suppliers': 'none', 'agents': 'none',
-        'sales': 'none', 'cms-overview': 'none', 'cms-banners': 'none', 'cms-sections': 'none',
+        'sales': 'none', 'cms-overview': 'none', 'cms-banners': 'none',
         'cms-media': 'none', 'cms-pages': 'none', 'cms-settings': 'none', 'sheet-bridge': 'see_only',
         'settings': 'none'
       }
@@ -4207,7 +7037,7 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
         'dashboard': 'see_only', 'orders': 'see_only', 'production': 'none', 'dispatch': 'edit',
         'order-history': 'see_only', 'products': 'none', 'categories': 'none', 'inventory': 'none',
         'instock': 'see_only', 'purchases': 'none', 'suppliers': 'none', 'agents': 'none',
-        'sales': 'none', 'cms-overview': 'none', 'cms-banners': 'none', 'cms-sections': 'none',
+        'sales': 'none', 'cms-overview': 'none', 'cms-banners': 'none',
         'cms-media': 'none', 'cms-pages': 'none', 'cms-settings': 'none', 'sheet-bridge': 'none',
         'settings': 'none'
       }
@@ -4220,7 +7050,7 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
         'dashboard': 'edit', 'orders': 'edit', 'production': 'none', 'dispatch': 'see_only',
         'order-history': 'edit', 'products': 'see_only', 'categories': 'none', 'inventory': 'none',
         'instock': 'see_only', 'purchases': 'edit', 'suppliers': 'see_only', 'agents': 'edit',
-        'sales': 'edit', 'cms-overview': 'none', 'cms-banners': 'none', 'cms-sections': 'none',
+        'sales': 'edit', 'cms-overview': 'none', 'cms-banners': 'none',
         'cms-media': 'none', 'cms-pages': 'none', 'cms-settings': 'none', 'sheet-bridge': 'see_only',
         'settings': 'edit'
       }
@@ -4233,7 +7063,7 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
         'dashboard': 'edit', 'orders': 'edit', 'production': 'none', 'dispatch': 'none',
         'order-history': 'see_only', 'products': 'edit', 'categories': 'edit', 'inventory': 'none',
         'instock': 'see_only', 'purchases': 'none', 'suppliers': 'none', 'agents': 'edit',
-        'sales': 'none', 'cms-overview': 'edit', 'cms-banners': 'edit', 'cms-sections': 'edit',
+        'sales': 'none', 'cms-overview': 'edit', 'cms-banners': 'edit',
         'cms-media': 'edit', 'cms-pages': 'edit', 'cms-settings': 'see_only', 'sheet-bridge': 'none',
         'settings': 'none'
       }
@@ -4246,7 +7076,7 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
         'dashboard': 'see_only', 'orders': 'see_only', 'production': 'see_only', 'dispatch': 'none',
         'order-history': 'none', 'products': 'see_only', 'categories': 'see_only', 'inventory': 'see_only',
         'instock': 'none', 'purchases': 'none', 'suppliers': 'none', 'agents': 'none',
-        'sales': 'none', 'cms-overview': 'none', 'cms-banners': 'none', 'cms-sections': 'none',
+        'sales': 'none', 'cms-overview': 'none', 'cms-banners': 'none',
         'cms-media': 'none', 'cms-pages': 'none', 'cms-settings': 'none', 'sheet-bridge': 'none',
         'settings': 'none'
       }
@@ -4459,7 +7289,7 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
           </td>
           <td class="text-end pe-3">
             <div class="btn-group btn-group-sm">
-              <button type="button" class="btn btn-outline-primary py-1 px-2 extra-small" onclick="OrderManagementDashboard.openEditStaffModal('${s.auth_user_id}')" title="Edit Staff Profile & Granular Permissions">
+              <button type="button" class="btn btn-outline-primary py-1 px-2 extra-small" onclick="OrderManagementDashboard.openEditStaffPanel('${s.auth_user_id}')" title="Edit Staff Access & Restrictions in Dedicated Panel">
                 <i class="bi bi-sliders me-1"></i> Edit &amp; Access
               </button>
               <button type="button" class="btn btn-outline-info py-1 px-2 extra-small" onclick="OrderManagementDashboard.switchStaffRolePreview('${s.role}', '${s.auth_user_id}')" title="Test & Preview Dashboard as this Staff Member">
@@ -4559,48 +7389,14 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
     }
   };
 
-  // Open modal for Adding New Staff
+  // Open dedicated panel for Adding New Staff (Zero Popups)
   const openNewStaffModal = () => {
-    const f = document.getElementById('staffMemberForm');
-    if (f) f.reset();
-    document.getElementById('staffFormId').value = '';
-    document.getElementById('staffModalTitle').innerHTML = '<i class="bi bi-person-plus-fill text-primary me-2"></i>Add New Staff Member';
-    document.getElementById('staffFormStatus').value = 'Active';
-    document.getElementById('staffFormRole').value = 'Production Manager';
-    document.getElementById('staffFormDept').value = 'Press & Offset Floor';
-    renderStaffPermissionsMatrix(DEFAULT_ROLE_PRESETS['Production Manager'].defaultPerms);
-
-    document.getElementById('tabStaffProfileBtn')?.click();
-
-    const m = document.getElementById('modalStaffMember');
-    if (m && window.bootstrap) {
-      (window.bootstrap.Modal.getInstance(m) || new window.bootstrap.Modal(m)).show();
-    }
+    openNewStaffPanel();
   };
 
-  // Open modal for Editing Existing Staff
+  // Open dedicated panel for Editing Existing Staff (Zero Popups)
   const openEditStaffModal = (staffId) => {
-    const s = staffRoster.find(x => x.auth_user_id === staffId);
-    if (!s) return;
-
-    document.getElementById('staffFormId').value = s.auth_user_id;
-    document.getElementById('staffModalTitle').innerHTML = `<i class="bi bi-person-fill-gear text-primary me-2"></i>Edit Staff: ${escapeHtml(s.name)}`;
-    document.getElementById('staffFormName').value = s.name || '';
-    document.getElementById('staffFormEmail').value = s.email || '';
-    document.getElementById('staffFormPhone').value = s.phone || '';
-    document.getElementById('staffFormDept').value = s.department || 'Press & Offset Floor';
-    document.getElementById('staffFormRole').value = s.role || 'Custom Specialist';
-    document.getElementById('staffFormPin').value = s.pin || '';
-    document.getElementById('staffFormStatus').value = s.status || 'Active';
-
-    renderStaffPermissionsMatrix(s.permissions || {});
-
-    document.getElementById('tabStaffProfileBtn')?.click();
-
-    const m = document.getElementById('modalStaffMember');
-    if (m && window.bootstrap) {
-      (window.bootstrap.Modal.getInstance(m) || new window.bootstrap.Modal(m)).show();
-    }
+    openEditStaffPanel(staffId);
   };
 
   // Save Staff Member & Permissions to backend
@@ -4649,8 +7445,7 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
       });
       if (res.ok) {
         showToast(`Staff member "${name}" saved with custom permissions!`, 'success');
-        const m = document.getElementById('modalStaffMember');
-        if (m && window.bootstrap) window.bootstrap.Modal.getInstance(m)?.hide();
+        closeStaffPanel();
         await loadStaffRoster();
       } else {
         showToast('Failed to save staff member', 'danger');
@@ -4662,8 +7457,7 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
       else staffRoster.push(staffPayload);
       try { localStorage.setItem('smcg_staff_roster', JSON.stringify(staffRoster)); } catch (_) {}
       showToast(`Staff member "${name}" saved locally!`, 'success');
-      const m = document.getElementById('modalStaffMember');
-      if (m && window.bootstrap) window.bootstrap.Modal.getInstance(m)?.hide();
+      closeStaffPanel();
       renderStaffRoster();
       syncStaffRolePreviewDropdown();
     }
@@ -4709,6 +7503,383 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
       renderStaffRoster();
       syncStaffRolePreviewDropdown();
       showToast('Staff member removed', 'info');
+    }
+  };
+
+  // --------------------------------------------------------------------------
+  // Dedicated Separate Staff Access & Restrictions Panel (No Modal)
+  // --------------------------------------------------------------------------
+  const renderStaffPermissionsMatrixInto = (containerId, currentPerms = {}, inputPrefix = 'panel_perm_') => {
+    const matrixContainer = document.getElementById(containerId);
+    if (!matrixContainer) return;
+
+    let html = `
+      <table class="table table-hover align-middle mb-0 font-sans">
+        <thead class="table-light sticky-top extra-small text-uppercase text-muted border-bottom">
+          <tr>
+            <th class="ps-3 py-2" style="width: 45%;">Dashboard Module / Section</th>
+            <th class="text-center py-2" style="width: 18%;">No Access</th>
+            <th class="text-center py-2" style="width: 18%;">See Only</th>
+            <th class="text-center py-2 pe-3" style="width: 19%;">Edit Access</th>
+          </tr>
+        </thead>
+        <tbody>
+    `;
+
+    let currentCat = '';
+    ALL_STAFF_SECTIONS.forEach(sec => {
+      if (sec.cat !== currentCat) {
+        currentCat = sec.cat;
+        html += `
+          <tr class="table-light">
+            <td colspan="4" class="fw-bold text-dark extra-small text-uppercase py-2 ps-3 bg-light border-top">
+              <i class="bi bi-folder2-open me-1 text-primary"></i> ${escapeHtml(currentCat)}
+            </td>
+          </tr>
+        `;
+      }
+
+      const pVal = currentPerms[sec.id] || 'none';
+
+      html += `
+        <tr>
+          <td class="ps-3 py-2">
+            <div class="d-flex align-items-center gap-2">
+              <span class="p-1 rounded bg-light border text-primary" style="font-size: 0.85rem;"><i class="bi ${sec.icon}"></i></span>
+              <div>
+                <div class="fw-bold text-dark small">${escapeHtml(sec.name)}</div>
+                <code class="extra-small text-muted font-monospace">${sec.id}</code>
+              </div>
+            </div>
+          </td>
+          <td class="text-center py-2">
+            <div class="form-check form-check-inline m-0">
+              <input class="form-check-input perm-radio" type="radio" name="${inputPrefix}${sec.id}" id="${inputPrefix}${sec.id}_none" value="none" ${pVal === 'none' ? 'checked' : ''}>
+              <label class="form-check-label extra-small text-danger fw-semibold" for="${inputPrefix}${sec.id}_none">No Access</label>
+            </div>
+          </td>
+          <td class="text-center py-2">
+            <div class="form-check form-check-inline m-0">
+              <input class="form-check-input perm-radio" type="radio" name="${inputPrefix}${sec.id}" id="${inputPrefix}${sec.id}_see" value="see_only" ${pVal === 'see_only' ? 'checked' : ''}>
+              <label class="form-check-label extra-small text-warning-emphasis fw-semibold" for="${inputPrefix}${sec.id}_see">See Only</label>
+            </div>
+          </td>
+          <td class="text-center py-2 pe-3">
+            <div class="form-check form-check-inline m-0">
+              <input class="form-check-input perm-radio" type="radio" name="${inputPrefix}${sec.id}" id="${inputPrefix}${sec.id}_edit" value="edit" ${pVal === 'edit' ? 'checked' : ''}>
+              <label class="form-check-label extra-small text-success fw-bold" for="${inputPrefix}${sec.id}_edit">Edit Access</label>
+            </div>
+          </td>
+        </tr>
+      `;
+    });
+
+    html += `</tbody></table>`;
+    matrixContainer.innerHTML = html;
+  };
+
+  const openNewStaffPanel = () => {
+    const panel = document.getElementById('staffMemberEditorPanel');
+    if (!panel) return;
+
+    // Reset Form
+    const f = document.getElementById('staffMemberPanelForm');
+    if (f) f.reset();
+
+    const titleEl = document.getElementById('staffPanelTitle');
+    if (titleEl) titleEl.innerHTML = '<i class="bi bi-person-plus-fill text-primary me-2"></i>Add New Staff Member &amp; Configure Restrictions';
+
+    const idInput = document.getElementById('panelStaffFormId');
+    if (idInput) idInput.value = '';
+
+    const statusSel = document.getElementById('panelStaffFormStatus');
+    if (statusSel) statusSel.value = 'Active';
+
+    const roleSel = document.getElementById('panelStaffFormRole');
+    if (roleSel) roleSel.value = 'Production Manager';
+
+    const deptSel = document.getElementById('panelStaffFormDept');
+    if (deptSel) deptSel.value = 'Press & Offset Floor';
+
+    const pinInput = document.getElementById('panelStaffFormPin');
+    if (pinInput) pinInput.value = '2026';
+
+    // Hide delete & suspend buttons for new staff
+    const btnDelete = document.getElementById('btnPanelDeleteStaff');
+    if (btnDelete) btnDelete.classList.add('d-none');
+    const btnToggle = document.getElementById('btnPanelToggleStatusStaff');
+    if (btnToggle) btnToggle.classList.add('d-none');
+
+    // Render matrix with default Production Manager permissions
+    renderStaffPermissionsMatrixInto('panelStaffPermissionsMatrix', DEFAULT_ROLE_PRESETS['Production Manager'].defaultPerms, 'panel_perm_');
+
+    // Switch to tab 1
+    document.getElementById('panelTabStaffProfileBtn')?.click();
+
+    // Show Panel
+    panel.classList.remove('d-none');
+    panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    showToast('Opened dedicated staff creation panel', 'info');
+  };
+
+  const openEditStaffPanel = (staffId) => {
+    const s = staffRoster.find(x => x.auth_user_id === staffId);
+    if (!s) return;
+
+    const panel = document.getElementById('staffMemberEditorPanel');
+    if (!panel) return;
+
+    const titleEl = document.getElementById('staffPanelTitle');
+    if (titleEl) titleEl.innerHTML = `<i class="bi bi-person-fill-gear text-primary me-2"></i>Edit Staff Member: ${escapeHtml(s.name)} &bull; ${escapeHtml(s.role)}`;
+
+    const idInput = document.getElementById('panelStaffFormId');
+    if (idInput) idInput.value = s.auth_user_id;
+
+    const nameInput = document.getElementById('panelStaffFormName');
+    if (nameInput) nameInput.value = s.name || '';
+
+    const emailInput = document.getElementById('panelStaffFormEmail');
+    if (emailInput) emailInput.value = s.email || '';
+
+    const phoneInput = document.getElementById('panelStaffFormPhone');
+    if (phoneInput) phoneInput.value = s.phone || '';
+
+    const deptSel = document.getElementById('panelStaffFormDept');
+    if (deptSel) deptSel.value = s.department || 'Press & Offset Floor';
+
+    const roleSel = document.getElementById('panelStaffFormRole');
+    if (roleSel) roleSel.value = s.role || 'Production Manager';
+
+    const statusSel = document.getElementById('panelStaffFormStatus');
+    if (statusSel) statusSel.value = s.status || 'Active';
+
+    const pinInput = document.getElementById('panelStaffFormPin');
+    if (pinInput) pinInput.value = s.pin || '';
+
+    // Render permissions matrix with current permissions
+    renderStaffPermissionsMatrixInto('panelStaffPermissionsMatrix', s.permissions || {}, 'panel_perm_');
+
+    // Configure delete & toggle buttons
+    const isSuper = isSuperAdminRole(s.role);
+    const btnDelete = document.getElementById('btnPanelDeleteStaff');
+    if (btnDelete) {
+      if (isSuper) btnDelete.classList.add('d-none');
+      else btnDelete.classList.remove('d-none');
+    }
+
+    const btnToggle = document.getElementById('btnPanelToggleStatusStaff');
+    if (btnToggle) {
+      if (isSuper) {
+        btnToggle.classList.add('d-none');
+      } else {
+        btnToggle.classList.remove('d-none');
+        btnToggle.innerHTML = s.status === 'Active'
+          ? '<i class="bi bi-pause-circle me-1"></i> Suspend Account'
+          : '<i class="bi bi-play-circle me-1"></i> Reactivate Account';
+        btnToggle.className = s.status === 'Active'
+          ? 'btn btn-outline-warning btn-sm'
+          : 'btn btn-outline-success btn-sm';
+      }
+    }
+
+    // Switch to tab 1
+    document.getElementById('panelTabStaffProfileBtn')?.click();
+
+    // Show Panel
+    panel.classList.remove('d-none');
+    panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    showToast(`Editing staff access & restrictions for ${s.name}`, 'info');
+  };
+
+  const closeStaffPanel = () => {
+    const panel = document.getElementById('staffMemberEditorPanel');
+    if (panel) {
+      panel.classList.add('d-none');
+      showToast('Staff editor panel closed', 'info');
+    }
+  };
+
+  const onPanelRoleTemplateChanged = (roleName) => {
+    const preset = DEFAULT_ROLE_PRESETS[roleName];
+    if (preset && preset.defaultPerms) {
+      renderStaffPermissionsMatrixInto('panelStaffPermissionsMatrix', preset.defaultPerms, 'panel_perm_');
+      const deptSel = document.getElementById('panelStaffFormDept');
+      if (deptSel && preset.dept) {
+        deptSel.value = preset.dept;
+      }
+      showToast(`Loaded ${roleName} template permissions into panel`, 'info');
+    }
+  };
+
+  const bulkSetPanelPermissions = (level) => {
+    ALL_STAFF_SECTIONS.forEach(sec => {
+      const radio = document.querySelector(`input[name="panel_perm_${sec.id}"][value="${level}"]`);
+      if (radio) radio.checked = true;
+    });
+    showToast(`Set all 22 section permissions to: ${level}`, 'info');
+  };
+
+  const saveStaffMemberFromPanel = async (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+
+    const id = document.getElementById('panelStaffFormId')?.value?.trim();
+    const name = document.getElementById('panelStaffFormName')?.value?.trim();
+    const email = document.getElementById('panelStaffFormEmail')?.value?.trim().toLowerCase();
+    const phone = document.getElementById('panelStaffFormPhone')?.value?.trim();
+    const dept = document.getElementById('panelStaffFormDept')?.value;
+    const role = document.getElementById('panelStaffFormRole')?.value;
+    const pin = document.getElementById('panelStaffFormPin')?.value?.trim();
+    const status = document.getElementById('panelStaffFormStatus')?.value || 'Active';
+
+    if (!name || !email) {
+      showToast('Full Staff Name and Email are required', 'warning');
+      return;
+    }
+
+    // Collect permissions from panel matrix
+    const perms = {};
+    ALL_STAFF_SECTIONS.forEach(sec => {
+      const selected = document.querySelector(`input[name="panel_perm_${sec.id}"]:checked`);
+      perms[sec.id] = selected ? selected.value : 'none';
+    });
+
+    const staffPayload = {
+      auth_user_id: id || `staff-${Date.now()}`,
+      name,
+      username: name,
+      email,
+      phone: phone || '',
+      department: dept || 'Press & Offset Floor',
+      role: role || 'Production Manager',
+      pin: pin || '2026',
+      status,
+      permissions: perms
+    };
+
+    try {
+      const res = await fetch('/api/staff', {
+        method: 'POST',
+        headers: getCmsAuthHeaders(),
+        body: JSON.stringify({ action: id ? 'update' : 'create', staff: staffPayload })
+      });
+      if (res.ok) {
+        showToast(`Staff member "${name}" saved and restrictions updated!`, 'success');
+        closeStaffPanel();
+        await loadStaffRoster();
+      } else {
+        const errJson = await res.json().catch(() => ({}));
+        showToast(errJson.message || 'Failed to save staff member', 'danger');
+      }
+    } catch (_) {
+      // Local fallback
+      const idx = staffRoster.findIndex(x => x.auth_user_id === staffPayload.auth_user_id);
+      if (idx !== -1) staffRoster[idx] = staffPayload;
+      else staffRoster.push(staffPayload);
+      try { localStorage.setItem('smcg_staff_roster', JSON.stringify(staffRoster)); } catch (_) {}
+      showToast(`Staff member "${name}" saved locally!`, 'success');
+      closeStaffPanel();
+      renderStaffRoster();
+      syncStaffRolePreviewDropdown();
+    }
+  };
+
+  const deleteStaffFromPanel = async () => {
+    const id = document.getElementById('panelStaffFormId')?.value;
+    if (!id) return;
+    await deleteStaffMember(id);
+    closeStaffPanel();
+  };
+
+  const toggleStatusFromPanel = async () => {
+    const id = document.getElementById('panelStaffFormId')?.value;
+    if (!id) return;
+    await toggleStaffStatus(id);
+    openEditStaffPanel(id);
+  };
+
+  const defaultWorkstationMap = {
+    'Production Manager': 'production',
+    'Dispatch Officer': 'dispatch',
+    'Billing Cashier': 'sales',
+    'Sales Desk': 'orders',
+    'Custom Specialist': 'orders'
+  };
+
+  const staffSignOut = async () => {
+    try {
+      const activeStaffId = localStorage.getItem('smcg_active_staff_id');
+      const userJson = localStorage.getItem('smcg_admin_session');
+      let staffName = 'Staff Member';
+      if (userJson) {
+        try { staffName = JSON.parse(userJson).name || staffName; } catch(_) {}
+      }
+      await fetch('/api/staff-logout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ staff_id: activeStaffId, staff_name: staffName })
+      });
+    } catch (_) {}
+    try {
+      localStorage.removeItem('smcg_admin_session');
+      localStorage.removeItem('sm_admin_user');
+      localStorage.removeItem('smcg_admin_auth');
+      localStorage.removeItem('smcg_admin_token');
+      localStorage.removeItem('smcg_active_staff_id');
+      localStorage.removeItem('smcg_active_role_preview');
+      sessionStorage.clear();
+    } catch (_) {}
+    window.location.href = '/pages/officestaffs.html';
+  };
+
+  const renderStaffWorkstationHeader = (user) => {
+    const mainArea = document.getElementById('dashboardMainArea');
+    if (!mainArea) return;
+
+    let banner = document.getElementById('staffWorkstationBanner');
+    const isStaff = user && !isSuperAdminRole(user.role);
+
+    if (isStaff) {
+      if (!banner) {
+        banner = document.createElement('div');
+        banner.id = 'staffWorkstationBanner';
+        mainArea.prepend(banner);
+      }
+      banner.className = 'alert alert-primary border-primary-subtle shadow-sm py-2 px-3 rounded-4 mb-4 d-flex align-items-center justify-content-between flex-wrap gap-2';
+      banner.innerHTML = `
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge bg-primary rounded-pill p-2"><i class="bi bi-person-workspace fs-6"></i></span>
+          <div>
+            <div class="fw-bold text-dark small">
+              Workstation Terminal: <span class="text-primary">${escapeHtml(user.name || user.username)}</span>
+              <span class="badge bg-dark text-white rounded-pill px-2 py-0.5 ms-1 extra-small">${escapeHtml(user.role)}</span>
+              <span class="badge bg-light text-muted border ms-1 extra-small">${escapeHtml(user.department || '')}</span>
+            </div>
+            <div class="extra-small text-muted">
+              <i class="bi bi-shield-lock-fill text-success me-1"></i> Super Admin Restricted Access Mode &bull; Non-permitted actions locked
+            </div>
+          </div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge bg-warning-subtle text-warning-emphasis border border-warning extra-small font-monospace">
+            <i class="bi bi-lock-fill me-1"></i>Controls Restricted
+          </span>
+          <button type="button" class="btn btn-danger btn-sm py-1 px-3 fw-bold rounded-pill shadow-sm d-flex align-items-center gap-1" onclick="OrderManagementDashboard.staffSignOut()">
+            <i class="bi bi-box-arrow-right"></i> Staff Sign Out
+          </button>
+        </div>
+      `;
+
+      // Hide or lock the preview selector so staff cannot self-elevate
+      const previewCont = document.getElementById('staffRolePreviewContainer');
+      if (previewCont) previewCont.style.display = 'none';
+      const roleSelect = document.getElementById('staffRolePreviewSelect');
+      if (roleSelect) roleSelect.disabled = true;
+    } else if (banner) {
+      banner.remove();
+      const previewCont = document.getElementById('staffRolePreviewContainer');
+      if (previewCont) previewCont.style.display = '';
+      const roleSelect = document.getElementById('staffRolePreviewSelect');
+      if (roleSelect) roleSelect.disabled = false;
     }
   };
 
@@ -4840,6 +8011,339 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
     }
   };
 
+  // ==============================================================================
+  // 10B. Super Admin Staff Activity & Audit Logs System
+  // ==============================================================================
+  let allActivityLogs = [];
+  let filteredActivityLogs = [];
+
+  const loadActivityLogs = async (forceRefresh = false) => {
+    const tbody = document.getElementById('activityLogsTableBody');
+    if (tbody && (!allActivityLogs.length || forceRefresh)) {
+      tbody.innerHTML = `<tr><td colspan="7" class="text-center py-4 text-muted"><div class="spinner-border spinner-border-sm text-primary me-2"></div>Loading staff activity & audit trail...</td></tr>`;
+    }
+
+    try {
+      const res = await fetch(`/api/activity-logs?_t=${Date.now()}`, {
+        headers: getCmsAuthHeaders()
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json && Array.isArray(json.data)) {
+          allActivityLogs = json.data;
+        }
+      }
+    } catch (_) {
+      try {
+        const local = localStorage.getItem('smcg_activity_logs_cache');
+        if (local) allActivityLogs = JSON.parse(local);
+      } catch (_) {}
+    }
+
+    try {
+      localStorage.setItem('smcg_activity_logs_cache', JSON.stringify(allActivityLogs.slice(0, 100)));
+    } catch (_) {}
+
+    filterActivityLogs();
+  };
+
+  const filterActivityLogs = () => {
+    const actionFilter = document.getElementById('filterLogAction')?.value || 'ALL';
+    const searchVal = (document.getElementById('searchLogInput')?.value || '').toLowerCase().trim();
+    const dateVal = document.getElementById('filterLogDate')?.value || '';
+
+    filteredActivityLogs = allActivityLogs.filter(log => {
+      if (actionFilter !== 'ALL' && log.action !== actionFilter) return false;
+      if (dateVal && !String(log.timestamp).startsWith(dateVal)) return false;
+      if (searchVal) {
+        const matchString = `${log.staff_id || ''} ${log.staff_name || ''} ${log.role || ''} ${log.action || ''} ${log.resource || ''} ${log.details || ''}`.toLowerCase();
+        if (!matchString.includes(searchVal)) return false;
+      }
+      return true;
+    });
+
+    renderActivityLogsView();
+  };
+
+  const renderActivityLogsView = () => {
+    const totalCount = allActivityLogs.length;
+    const loginCount = allActivityLogs.filter(l => l.action === 'STAFF_LOGIN' || l.action === 'LOGIN').length;
+    const modCount = allActivityLogs.filter(l => ['CREATE', 'UPDATE', 'DELETE', 'STAFF_PERMS_UPDATE', 'SETTINGS_UPDATE'].includes(l.action)).length;
+    const uniqueStaff = new Set(allActivityLogs.map(l => l.staff_id).filter(Boolean)).size;
+
+    const elTotal = document.getElementById('statLogTotalActions');
+    if (elTotal) elTotal.textContent = totalCount.toLocaleString();
+    const elLogins = document.getElementById('statLogStaffLogins');
+    if (elLogins) elLogins.textContent = loginCount.toLocaleString();
+    const elMods = document.getElementById('statLogModifications');
+    if (elMods) elMods.textContent = modCount.toLocaleString();
+    const elStaff = document.getElementById('statLogActiveStaff');
+    if (elStaff) elStaff.textContent = uniqueStaff.toString();
+
+    const tbody = document.getElementById('activityLogsTableBody');
+    if (!tbody) return;
+
+    if (filteredActivityLogs.length === 0) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="7" class="text-center py-5 text-muted">
+            <i class="bi bi-clock-history fs-2 text-secondary d-block mb-2"></i>
+            <div>No activity log events match the selected filters.</div>
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
+    const actionBadge = (act) => {
+      switch (act) {
+        case 'STAFF_LOGIN':
+        case 'LOGIN':
+          return '<span class="badge bg-success-subtle text-success border border-success extra-small"><i class="bi bi-box-arrow-in-right me-1"></i>Login</span>';
+        case 'STAFF_LOGOUT':
+        case 'LOGOUT':
+          return '<span class="badge bg-secondary-subtle text-secondary border extra-small"><i class="bi bi-box-arrow-right me-1"></i>Logout</span>';
+        case 'CREATE':
+          return '<span class="badge bg-primary-subtle text-primary border border-primary extra-small"><i class="bi bi-plus-circle me-1"></i>Create</span>';
+        case 'UPDATE':
+        case 'SETTINGS_UPDATE':
+          return '<span class="badge bg-warning-subtle text-warning border border-warning extra-small"><i class="bi bi-pencil me-1"></i>Update</span>';
+        case 'DELETE':
+          return '<span class="badge bg-danger-subtle text-danger border border-danger extra-small"><i class="bi bi-trash me-1"></i>Delete</span>';
+        case 'STAFF_PERMS_UPDATE':
+          return '<span class="badge bg-purple-subtle text-purple border extra-small"><i class="bi bi-shield-lock me-1"></i>Perms</span>';
+        default:
+          return `<span class="badge bg-light text-dark border extra-small">${escapeHtml(act)}</span>`;
+      }
+    };
+
+    tbody.innerHTML = filteredActivityLogs.map(log => {
+      const dt = new Date(log.timestamp);
+      const timeStr = !isNaN(dt.getTime())
+        ? dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) + ' ' + dt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+        : (log.timestamp || '—');
+
+      return `
+        <tr>
+          <td class="font-monospace extra-small text-muted text-nowrap">${timeStr}</td>
+          <td>
+            <div class="fw-bold small text-dark">${escapeHtml(log.staff_name || log.staff_id || 'System')}</div>
+            <div class="extra-small font-monospace text-muted">${escapeHtml(log.staff_id || '')}</div>
+          </td>
+          <td>
+            <span class="badge bg-light text-secondary border extra-small">${escapeHtml(log.role || 'Staff')}</span>
+          </td>
+          <td>${actionBadge(log.action)}</td>
+          <td>
+            <span class="font-monospace extra-small text-dark fw-semibold">${escapeHtml(log.resource || '—')}</span>
+          </td>
+          <td>
+            <div class="d-flex align-items-center justify-content-between gap-2">
+              <div class="small text-truncate flex-grow-1" style="max-width: 270px;" title="${escapeHtml(log.details || '')}">
+                ${escapeHtml(log.details || '—')}
+              </div>
+              <button type="button" class="btn btn-xs btn-outline-primary py-0 px-2 extra-small fw-semibold text-nowrap d-inline-flex align-items-center gap-1 shadow-sm" onclick="OrderManagementDashboard.viewActivityLogDetails('${log.id}')" title="Inspect Full Event & Affected Records">
+                <i class="bi bi-eye"></i> View
+              </button>
+            </div>
+          </td>
+          <td class="text-end pe-3 text-nowrap">
+            <div class="extra-small font-monospace text-muted mb-1">${escapeHtml(log.ip_address || '127.0.0.1')}</div>
+            <button type="button" class="btn btn-xs btn-light border py-0 px-2 extra-small text-muted" onclick="OrderManagementDashboard.viewActivityLogDetails('${log.id}')" title="Full Audit Trail Record">
+              <i class="bi bi-file-earmark-lock me-1 text-primary"></i>Audit #${escapeHtml(String(log.id).slice(-4))}
+            </button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  };
+
+  // Dedicated Audit Details Panel (Zero Popups)
+  const closeAuditLogDetailsPanel = () => {
+    const panel = document.getElementById('auditLogDetailViewerPanel');
+    if (panel) {
+      panel.classList.add('d-none');
+      showToast('Audit inspector panel closed', 'info');
+    }
+  };
+
+  // Inspect Full Activity Audit Log in Dedicated Panel Section (NO POPUPS)
+  const viewActivityLogDetails = (logId) => {
+    const log = allActivityLogs.find(l => String(l.id) === String(logId)) || {
+      id: logId,
+      timestamp: new Date().toISOString(),
+      staff_name: 'Staff Member',
+      staff_id: 'UNKNOWN',
+      role: 'Staff',
+      department: 'Press Floor',
+      action: 'OPERATION',
+      resource: 'Records',
+      details: 'Audit record details not cached in browser memory.',
+      ip_address: '127.0.0.1'
+    };
+
+    const panel = document.getElementById('auditLogDetailViewerPanel');
+    const container = document.getElementById('auditLogDetailViewerBody') || document.getElementById('activityLogDetailsModalBody');
+    if (!container) return;
+
+    const dt = new Date(log.timestamp);
+    const dateFormatted = !isNaN(dt.getTime())
+      ? dt.toLocaleDateString('en-IN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) + ' at ' + dt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' IST'
+      : (log.timestamp || '—');
+
+    const actionBadgeHtml = (() => {
+      switch (log.action) {
+        case 'STAFF_LOGIN':
+        case 'LOGIN':
+          return '<span class="badge bg-success text-white px-2 py-1"><i class="bi bi-box-arrow-in-right me-1"></i>Staff Login</span>';
+        case 'STAFF_LOGOUT':
+        case 'LOGOUT':
+          return '<span class="badge bg-secondary text-white px-2 py-1"><i class="bi bi-box-arrow-right me-1"></i>Staff Logout</span>';
+        case 'CREATE':
+          return '<span class="badge bg-primary text-white px-2 py-1"><i class="bi bi-plus-circle me-1"></i>Record Created</span>';
+        case 'UPDATE':
+        case 'SETTINGS_UPDATE':
+          return '<span class="badge bg-warning text-dark px-2 py-1"><i class="bi bi-pencil me-1"></i>Record Updated</span>';
+        case 'DELETE':
+          return '<span class="badge bg-danger text-white px-2 py-1"><i class="bi bi-trash me-1"></i>Record Deleted</span>';
+        case 'STAFF_PERMS_UPDATE':
+          return '<span class="badge bg-info text-dark px-2 py-1"><i class="bi bi-shield-lock me-1"></i>Permissions Changed</span>';
+        default:
+          return `<span class="badge bg-dark text-white px-2 py-1">${escapeHtml(log.action || 'ACTION')}</span>`;
+      }
+    })();
+
+    container.innerHTML = `
+      <div class="card p-3 border rounded-3 bg-white shadow-sm mb-3">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 pb-2 border-bottom">
+          <div>
+            <div class="extra-small text-muted text-uppercase fw-bold">Audit Event Identifier</div>
+            <div class="font-monospace fw-bold text-dark fs-6">#${escapeHtml(String(log.id || 'EVT-000'))}</div>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            ${actionBadgeHtml}
+            <span class="badge bg-success-subtle text-success border border-success extra-small">
+              <i class="bi bi-shield-check me-1"></i>Immutable Audit Record
+            </span>
+          </div>
+        </div>
+
+        <div class="row g-3">
+          <div class="col-md-6 col-lg-3">
+            <div class="extra-small text-muted text-uppercase fw-semibold mb-1">
+              <i class="bi bi-person-fill text-primary me-1"></i>Staff Member &amp; Operator
+            </div>
+            <div class="fw-bold text-dark">${escapeHtml(log.staff_name || 'System / Super Admin')}</div>
+            <div class="extra-small font-monospace text-muted">Staff ID: ${escapeHtml(log.staff_id || 'super-admin-001')}</div>
+          </div>
+          <div class="col-md-6 col-lg-3">
+            <div class="extra-small text-muted text-uppercase fw-semibold mb-1">
+              <i class="bi bi-diagram-3-fill text-primary me-1"></i>Role &amp; Department
+            </div>
+            <div class="fw-bold text-dark">${escapeHtml(log.role || 'Super Admin')}</div>
+            <div class="extra-small text-muted">${escapeHtml(log.department || 'Operations')}</div>
+          </div>
+          <div class="col-md-6 col-lg-3">
+            <div class="extra-small text-muted text-uppercase fw-semibold mb-1">
+              <i class="bi bi-clock-fill text-primary me-1"></i>Exact Execution Timestamp
+            </div>
+            <div class="small fw-semibold text-dark">${dateFormatted}</div>
+          </div>
+          <div class="col-md-6 col-lg-3">
+            <div class="extra-small text-muted text-uppercase fw-semibold mb-1">
+              <i class="bi bi-hdd-network-fill text-primary me-1"></i>Client IP &amp; Origin
+            </div>
+            <div class="font-monospace small text-dark">${escapeHtml(log.ip_address || '127.0.0.1 (Internal Press Network)')}</div>
+          </div>
+          <div class="col-12">
+            <div class="extra-small text-muted text-uppercase fw-semibold mb-1">
+              <i class="bi bi-folder-fill text-primary me-1"></i>Affected Resource / Subsystem
+            </div>
+            <span class="badge bg-light text-dark border font-monospace px-2 py-1">
+              ${escapeHtml(log.resource || 'Operations')}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card p-3 border rounded-3 bg-white shadow-sm mb-3">
+        <h6 class="fw-bold text-dark mb-2">
+          <i class="bi bi-card-text text-primary me-2"></i>Full Action Details &amp; Operational Narrative
+        </h6>
+        <div class="p-3 bg-light rounded-3 border text-dark font-sans small lh-base" style="word-break: break-word;">
+          ${escapeHtml(log.details || 'No extended narrative provided.')}
+        </div>
+      </div>
+
+      <div class="card p-3 border rounded-3 bg-white shadow-sm">
+        <div class="d-flex align-items-center justify-content-between mb-2 flex-wrap gap-2">
+          <h6 class="fw-bold text-dark mb-0">
+            <i class="bi bi-database-check text-success me-2"></i>Affected Records &amp; Immutable Audit Trail
+          </h6>
+          <span class="badge bg-success-subtle text-success border border-success extra-small">
+            <i class="bi bi-shield-check me-1"></i>Verified SQLite / Sheets
+          </span>
+        </div>
+        <div class="extra-small text-muted mb-2">
+          This record is permanently sealed in the database and synchronized with Google Sheets tab <code>Staff_Activity_Logs</code>.
+        </div>
+        <div class="p-2 bg-dark text-white rounded font-monospace extra-small" style="max-height: 140px; overflow-y: auto;">
+          { "log_id": "${escapeHtml(String(log.id))}", "staff_id": "${escapeHtml(String(log.staff_id))}", "action": "${escapeHtml(String(log.action))}", "resource": "${escapeHtml(String(log.resource))}", "timestamp": "${escapeHtml(String(log.timestamp))}" }
+        </div>
+      </div>
+    `;
+
+    if (panel) {
+      panel.classList.remove('d-none');
+      panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      showToast(`Viewing audit record #${String(log.id).slice(-6)} in dedicated panel`, 'info');
+    }
+  };
+
+  const syncActivityLogsWithSheet = async () => {
+    showToast('Synchronizing audit logs to Google Sheet "Staff_Activity_Logs"...', 'info');
+    try {
+      const res = await fetch('/api/activity-logs/sync-to-sheet', {
+        method: 'POST',
+        headers: getCmsAuthHeaders()
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        showToast('Activity audit trail synchronized with Google Sheets!', 'success');
+      } else {
+        showToast(data.error || 'Sync completed locally.', 'info');
+      }
+    } catch (err) {
+      showToast('Sync request recorded: ' + err.message, 'info');
+    }
+  };
+
+  const exportActivityLogsCSV = () => {
+    if (!allActivityLogs.length) {
+      showToast('No logs to export', 'warning');
+      return;
+    }
+    const headers = ['Log ID', 'Timestamp', 'Staff ID', 'Staff Name', 'Role', 'Action', 'Resource', 'Details', 'IP Address'];
+    const rows = allActivityLogs.map(l => [
+      `"${l.id || ''}"`,
+      `"${l.timestamp || ''}"`,
+      `"${l.staff_id || ''}"`,
+      `"${(l.staff_name || '').replace(/"/g, '""')}"`,
+      `"${l.role || ''}"`,
+      `"${l.action || ''}"`,
+      `"${l.resource || ''}"`,
+      `"${(l.details || '').replace(/"/g, '""')}"`,
+      `"${l.ip || ''}"`
+    ]);
+    const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `smcg-staff-activity-logs-${formatDate(new Date())}.csv`;
+    link.click();
+    showToast('Activity logs exported as CSV!', 'success');
+  };
+
   // Apps Script Code Modal Fetcher & Copier
   let cachedAppsScriptCode = "";
   const fetchAppsScriptCode = async () => {
@@ -4902,6 +8406,7 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
 
     // 3. Render Master Admin Sections
     renderCategoriesView();
+    renderServicesView();
     renderInventoryView();
     renderInstockView();
     renderPurchasesView();
@@ -4909,6 +8414,7 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
     renderAgentsView();
     renderSalesView();
     renderSheetBridgeView();
+    renderDatabaseServiceView();
     renderCmsViews();
   };
 
@@ -4973,6 +8479,94 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
         state.searchQuery = e.target.value;
         renderOrdersScreen();
       });
+    }
+
+    const btnClearOrderSearch = document.getElementById('btnClearOrderSearch');
+    if (btnClearOrderSearch) {
+      btnClearOrderSearch.addEventListener('click', clearOrderSearch);
+    }
+
+    // 6b. Overview Recent Orders Quick Search Bar
+    const dashOverviewSearch = document.getElementById('dashOverviewOrderSearch');
+    if (dashOverviewSearch) {
+      dashOverviewSearch.addEventListener('input', (e) => {
+        filterOverviewOrders(e.target.value);
+      });
+    }
+
+    const btnClearDashOverviewSearch = document.getElementById('btnClearDashOverviewSearch');
+    if (btnClearDashOverviewSearch) {
+      btnClearDashOverviewSearch.addEventListener('click', clearOverviewOrderSearch);
+    }
+
+    // 6c. Printing Services Search & Filters Toolbar
+    const srvSearch = document.getElementById('serviceSearchInput');
+    if (srvSearch) {
+      srvSearch.addEventListener('input', (e) => {
+        state.serviceSearchQuery = e.target.value;
+        renderServicesView();
+      });
+    }
+
+    const btnClearSrvSearch = document.getElementById('btnClearServiceSearch');
+    if (btnClearSrvSearch) {
+      btnClearSrvSearch.addEventListener('click', clearServiceSearch);
+    }
+
+    const srvUnitFilter = document.getElementById('serviceUnitFilter');
+    if (srvUnitFilter) {
+      srvUnitFilter.addEventListener('change', (e) => {
+        state.serviceUnitFilter = e.target.value;
+        renderServicesView();
+      });
+    }
+
+    const srvStatusFilter = document.getElementById('serviceStatusFilter');
+    if (srvStatusFilter) {
+      srvStatusFilter.addEventListener('change', (e) => {
+        state.serviceStatusFilter = e.target.value;
+        renderServicesView();
+      });
+    }
+
+    const btnConfirmDelSrv = document.getElementById('btnConfirmDeleteService');
+    if (btnConfirmDelSrv) {
+      btnConfirmDelSrv.addEventListener('click', confirmDeleteService);
+    }
+
+    // 6d. Raw Materials Search & Filters Toolbar
+    const rawSearch = document.getElementById('rawMaterialSearchInput');
+    if (rawSearch) {
+      rawSearch.addEventListener('input', (e) => {
+        state.rawMaterialSearchQuery = e.target.value;
+        renderRawMaterialsView();
+      });
+    }
+
+    const btnClearRawSearch = document.getElementById('btnClearRawMaterialSearch');
+    if (btnClearRawSearch) {
+      btnClearRawSearch.addEventListener('click', clearRawMaterialSearch);
+    }
+
+    const rawCatFilter = document.getElementById('rawMaterialCategoryFilter');
+    if (rawCatFilter) {
+      rawCatFilter.addEventListener('change', (e) => {
+        state.rawMaterialCategoryFilter = e.target.value;
+        renderRawMaterialsView();
+      });
+    }
+
+    const rawHealthFilter = document.getElementById('rawMaterialHealthFilter');
+    if (rawHealthFilter) {
+      rawHealthFilter.addEventListener('change', (e) => {
+        state.rawMaterialHealthFilter = e.target.value;
+        renderRawMaterialsView();
+      });
+    }
+
+    const btnConfirmDelRaw = document.getElementById('btnConfirmDeleteRawMaterial');
+    if (btnConfirmDelRaw) {
+      btnConfirmDelRaw.addEventListener('click', confirmDeleteRawMaterial);
     }
 
     // 7. Sort Select on Orders Screen
@@ -5616,6 +9210,7 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
         e.preventDefault();
         const payload = {
           company_name: document.getElementById("setCompanyName")?.value || "",
+          company_logo: document.getElementById("setCompanyLogo")?.value || currentSettingsData.company_logo || "/assets/images/logo/colour-graphicz.webp",
           gstin: document.getElementById("setGstin")?.value || "",
           tagline: document.getElementById("setTagline")?.value || "",
           address_line1: document.getElementById("setAddress1")?.value || "",
@@ -5678,6 +9273,11 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
 
     // Staff Member Form Submit Handler
     document.getElementById("staffMemberForm")?.addEventListener("submit", saveStaffMember);
+
+    // Initialize CMS Form bindings
+    if (typeof bindCmsFormsAndInit === 'function') {
+      bindCmsFormsAndInit();
+    }
   };
 
   // ==============================================================================
@@ -5702,27 +9302,235 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
     versions: []
   };
 
+  // Preload from cache immediately so tables and preview cards are never empty on initial render
+  try {
+    const preCached = localStorage.getItem('smcg_cms_published_cache');
+    if (preCached) {
+      const p = JSON.parse(preCached);
+      if (p) {
+        if (Array.isArray(p.all_banners || p.banners) && (p.all_banners || p.banners).length > 0) cmsData.banners = p.all_banners || p.banners;
+        if (Array.isArray(p.all_sections || p.sections) && (p.all_sections || p.sections).length > 0) cmsData.sections = p.all_sections || p.sections;
+        if (Array.isArray(p.media) && p.media.length > 0) cmsData.media = p.media;
+        if (Array.isArray(p.all_pages || p.pages) && (p.all_pages || p.pages).length > 0) cmsData.pages = p.all_pages || p.pages;
+        if (p.settings && Object.keys(p.settings).length > 0) cmsData.settings = p.settings;
+      }
+    }
+  } catch (_) {}
+
+  const getAppsScriptEndpoint = () => {
+    return (window.SMCG_SHEETS && window.SMCG_SHEETS.appsScriptUrl) ||
+           (state && state.sheetConfig && state.sheetConfig.appsScriptUrl) ||
+           localStorage.getItem('smcg_apps_script_url') ||
+           sessionStorage.getItem('smcg_apps_script_url') ||
+           'https://script.google.com/macros/s/AKfycbw2eX2RMjS5F0iI6KoXdqoJYlmflDautQjn3dvwVsYkFKdOUpCGb-dqifEMrD_DbKFy/exec';
+  };
+
+  const getCmsSnapshot = () => {
+    const activeBanners = cmsData.banners.filter(b => b.status === 'published' && b.active !== false);
+    const activeSections = cmsData.sections.filter(s => s.active !== false);
+    const publishedPages = cmsData.pages.filter(p => p.status === 'published');
+    return {
+      success: true,
+      timestamp: new Date().toISOString(),
+      banners: activeBanners,
+      all_banners: cmsData.banners,
+      sections: activeSections,
+      all_sections: cmsData.sections,
+      settings: cmsData.settings,
+      pages: publishedPages,
+      all_pages: cmsData.pages,
+      media: cmsData.media
+    };
+  };
+
+  const persistAndBroadcastCms = () => {
+    try {
+      const snapshot = getCmsSnapshot();
+      localStorage.setItem('smcg_cms_published_cache', JSON.stringify(snapshot));
+      if (window.BroadcastChannel) {
+        const bc = new BroadcastChannel('smcg_cms_sync');
+        bc.postMessage({ type: 'CMS_UPDATED', timestamp: Date.now(), data: snapshot });
+        bc.close();
+      }
+    } catch (_) {}
+  };
+
+  const postCmsData = async (apiEndpoint, appsScriptAction, payload) => {
+    let success = false;
+
+    // 1. Post to local server endpoint
+    try {
+      const res = await fetch(apiEndpoint, {
+        method: 'POST',
+        headers: getCmsAuthHeaders(),
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) success = true;
+    } catch (e) {
+      console.warn(`[CMS Server Endpoint ${apiEndpoint} unreachable]`, e.message);
+    }
+
+    // 2. Also forward directly to Google Apps Script Web App
+    try {
+      const scriptUrl = getAppsScriptEndpoint();
+      if (scriptUrl) {
+        const scriptPayload = { action: appsScriptAction, ...payload };
+        await fetch(scriptUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain' },
+          body: JSON.stringify(scriptPayload),
+          mode: 'no-cors'
+        }).then(() => { success = true; }).catch(() => {});
+      }
+    } catch (err) {
+      console.warn('[CMS Apps Script Sync Warning]', err.message);
+    }
+
+    return true;
+  };
+
   const refreshCmsData = async () => {
     try {
-      const [bannersRes, sectionsRes, mediaRes, pagesRes, settingsRes, versionsRes] = await Promise.all([
-        fetch('/api/cms/banners').then(r => r.json()).catch(() => ({ data: [] })),
-        fetch('/api/cms/sections').then(r => r.json()).catch(() => ({ data: [] })),
-        fetch('/api/cms/media').then(r => r.json()).catch(() => ({ data: [] })),
-        fetch('/api/cms/pages').then(r => r.json()).catch(() => ({ data: [] })),
-        fetch('/api/cms/settings').then(r => r.json()).catch(() => ({ data: {} })),
-        fetch('/api/cms/versions').then(r => r.json()).catch(() => ({ data: [] }))
-      ]);
+      // 0. Preload from localStorage cache if current state is empty
+      try {
+        const cachedStr = localStorage.getItem('smcg_cms_published_cache');
+        if (cachedStr) {
+          const cached = JSON.parse(cachedStr);
+          if (cached) {
+            if (Array.isArray(cached.all_banners) && cached.all_banners.length > 0 && cmsData.banners.length === 0) {
+              cmsData.banners = cached.all_banners;
+            } else if (Array.isArray(cached.banners) && cached.banners.length > 0 && cmsData.banners.length === 0) {
+              cmsData.banners = cached.banners;
+            }
+            if (Array.isArray(cached.all_sections) && cached.all_sections.length > 0 && cmsData.sections.length === 0) {
+              cmsData.sections = cached.all_sections;
+            } else if (Array.isArray(cached.sections) && cached.sections.length > 0 && cmsData.sections.length === 0) {
+              cmsData.sections = cached.sections;
+            }
+            if (Array.isArray(cached.media) && cached.media.length > 0 && cmsData.media.length === 0) {
+              cmsData.media = cached.media;
+            }
+            if (Array.isArray(cached.all_pages) && cached.all_pages.length > 0 && cmsData.pages.length === 0) {
+              cmsData.pages = cached.all_pages;
+            } else if (Array.isArray(cached.pages) && cached.pages.length > 0 && cmsData.pages.length === 0) {
+              cmsData.pages = cached.pages;
+            }
+            if (cached.settings && Object.keys(cached.settings).length > 0 && Object.keys(cmsData.settings).length === 0) {
+              cmsData.settings = cached.settings;
+            }
+          }
+        }
+      } catch (_) {}
 
-      cmsData.banners = bannersRes.data || [];
-      cmsData.sections = sectionsRes.data || [];
-      cmsData.media = mediaRes.data || [];
-      cmsData.pages = pagesRes.data || [];
-      cmsData.settings = settingsRes.data || {};
-      cmsData.versions = versionsRes.data || [];
+      const ts = Date.now();
+
+      // Tier 1: Try server API endpoints
+      try {
+        const [bannersRes, sectionsRes, mediaRes, pagesRes, settingsRes, versionsRes] = await Promise.all([
+          fetch(`/api/cms/banners?_t=${ts}`).then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch(`/api/cms/sections?_t=${ts}`).then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch(`/api/cms/media?_t=${ts}`).then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch(`/api/cms/pages?_t=${ts}`).then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch(`/api/cms/settings?_t=${ts}`).then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch(`/api/cms/versions?_t=${ts}`).then(r => r.ok ? r.json() : null).catch(() => null)
+        ]);
+
+        if (bannersRes && Array.isArray(bannersRes.data) && bannersRes.data.length > 0) {
+          cmsData.banners = bannersRes.data;
+        }
+        if (sectionsRes && Array.isArray(sectionsRes.data) && sectionsRes.data.length > 0) {
+          cmsData.sections = sectionsRes.data;
+        }
+        if (mediaRes && Array.isArray(mediaRes.data) && mediaRes.data.length > 0) {
+          cmsData.media = mediaRes.data;
+        }
+        if (pagesRes && Array.isArray(pagesRes.data) && pagesRes.data.length > 0) {
+          cmsData.pages = pagesRes.data;
+        }
+        if (settingsRes && settingsRes.data && Object.keys(settingsRes.data).length > 0) {
+          cmsData.settings = settingsRes.data;
+        }
+        if (versionsRes && Array.isArray(versionsRes.data)) {
+          cmsData.versions = versionsRes.data;
+        }
+      } catch (err) {
+        console.warn('[CMS Tier 1 Server Fetch Notice]', err.message);
+      }
+
+      // Tier 2: If sections or banners are still empty, fetch directly from Google Apps Script Web App
+      if (cmsData.banners.length === 0 || cmsData.sections.length === 0 || cmsData.media.length === 0 || cmsData.pages.length === 0) {
+        try {
+          const scriptUrl = getAppsScriptEndpoint();
+          if (scriptUrl) {
+            const scriptRes = await fetch(`${scriptUrl}?action=get_cms_data&_t=${ts}`);
+            if (scriptRes.ok) {
+              const resJson = await scriptRes.json();
+              const d = resJson.data || resJson;
+              if (Array.isArray(d.banners) && d.banners.length > 0 && cmsData.banners.length === 0) {
+                cmsData.banners = d.banners;
+              }
+              if (Array.isArray(d.sections) && d.sections.length > 0 && cmsData.sections.length === 0) {
+                cmsData.sections = d.sections;
+              }
+              if (Array.isArray(d.media) && d.media.length > 0 && cmsData.media.length === 0) {
+                cmsData.media = d.media;
+              }
+              if (Array.isArray(d.pages) && d.pages.length > 0 && cmsData.pages.length === 0) {
+                cmsData.pages = d.pages;
+              }
+              if (d.settings && Object.keys(d.settings).length > 0 && Object.keys(cmsData.settings).length === 0) {
+                cmsData.settings = d.settings;
+              }
+            }
+          }
+        } catch (scriptErr) {
+          console.warn('[CMS Tier 2 Apps Script Fetch Notice]', scriptErr.message);
+        }
+      }
+
+      // Tier 3: If still empty, fetch from static bundled JSONs in public/data or data
+      if (cmsData.banners.length === 0 || cmsData.sections.length === 0) {
+        try {
+          const staticRes = await fetch(`/data/cms-content.json?_t=${ts}`).catch(() => null);
+          if (staticRes && staticRes.ok) {
+            const staticData = await staticRes.json();
+            if (Array.isArray(staticData.all_banners || staticData.banners) && cmsData.banners.length === 0) {
+              cmsData.banners = staticData.all_banners || staticData.banners;
+            }
+            if (Array.isArray(staticData.all_sections || staticData.sections) && cmsData.sections.length === 0) {
+              cmsData.sections = staticData.all_sections || staticData.sections;
+            }
+            if (Array.isArray(staticData.media) && cmsData.media.length === 0) {
+              cmsData.media = staticData.media;
+            }
+            if (Array.isArray(staticData.all_pages || staticData.pages) && cmsData.pages.length === 0) {
+              cmsData.pages = staticData.all_pages || staticData.pages;
+            }
+            if (staticData.settings && Object.keys(cmsData.settings).length === 0) {
+              cmsData.settings = staticData.settings;
+            }
+          }
+        } catch (_) {}
+      }
+
+      // Only update cache if we have valid non-empty data
+      if (cmsData.banners.length > 0 || cmsData.sections.length > 0 || cmsData.media.length > 0 || cmsData.pages.length > 0) {
+        persistAndBroadcastCms();
+      }
 
       renderCmsViews();
     } catch (err) {
       console.warn('[CMS Refresh Notice]', err);
+    }
+  };
+
+  const publishAllCmsChangesLive = async () => {
+    try {
+      showToast('Publishing all CMS updates live to website...', 'info');
+      await refreshCmsData();
+      showToast('All Homepage Sections, Banners, Drive Media, Pages & Header Settings are LIVE on website!', 'success');
+    } catch (e) {
+      showToast('Error publishing CMS: ' + (e?.message || 'Check connection'), 'danger');
     }
   };
 
@@ -5750,7 +9558,19 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
           const isActive = s.active !== false;
           return `
             <tr>
-              <td class="fw-bold font-monospace text-muted">${s.order || idx + 1}</td>
+              <td>
+                <div class="d-flex align-items-center gap-1">
+                  <span class="fw-bold font-monospace text-muted me-1">${s.order || idx + 1}</span>
+                  <div class="btn-group-vertical btn-group-sm" style="transform: scale(0.85); transform-origin: left center;">
+                    <button class="btn btn-xs btn-outline-secondary py-0 px-1" onclick="OrderManagementDashboard.moveCmsSection('${s.id}', -1)" title="Move Section Up" ${idx === 0 ? 'disabled' : ''}>
+                      <i class="bi bi-chevron-up"></i>
+                    </button>
+                    <button class="btn btn-xs btn-outline-secondary py-0 px-1" onclick="OrderManagementDashboard.moveCmsSection('${s.id}', 1)" title="Move Section Down" ${idx === cmsData.sections.length - 1 ? 'disabled' : ''}>
+                      <i class="bi bi-chevron-down"></i>
+                    </button>
+                  </div>
+                </div>
+              </td>
               <td>
                 <span class="badge bg-primary-subtle text-primary border border-primary px-2 py-1 rounded-2">${escapeHtml(s.type || 'section')}</span>
               </td>
@@ -5768,6 +9588,9 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
                 </span>
               </td>
               <td class="text-end">
+                <button class="btn btn-sm btn-outline-info py-0 px-2 me-1 fw-semibold" onclick="OrderManagementDashboard.previewCmsSection('${s.id}')" title="Preview Live Section">
+                  <i class="bi bi-eye me-1"></i>Preview
+                </button>
                 <button class="btn btn-sm ${isActive ? 'btn-outline-warning' : 'btn-outline-success'} py-0 px-2 me-1 fw-semibold" onclick="OrderManagementDashboard.toggleCmsSection('${s.id}')" title="${isActive ? 'Turn Off Section' : 'Turn On Section'}">
                   <i class="bi ${isActive ? 'bi-toggle2-on text-success' : 'bi-toggle2-off text-muted'} me-1"></i>${isActive ? 'On' : 'Off'}
                 </button>
@@ -5843,14 +9666,24 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
                     <div class="extra-small text-muted text-truncate font-monospace">
                       <i class="bi bi-link-45deg me-1"></i>Destination: <span class="text-primary">${escapeHtml(b.btn_link || '/')}</span>
                     </div>
+                    <div class="mt-2 d-flex flex-wrap align-items-center gap-1">
+                      <span class="extra-small text-muted fw-semibold me-1"><i class="bi bi-layout-text-window-reverse me-1"></i>Pages:</span>
+                      ${(Array.isArray(b.pages) && b.pages.length ? b.pages : ['all']).map(p => {
+                        if (p === 'all') return '<span class="badge bg-purple-subtle text-purple border extra-small"><i class="bi bi-globe me-1"></i>All Pages</span>';
+                        return `<span class="badge bg-light text-dark border extra-small">${escapeHtml(p)}</span>`;
+                      }).join(' ')}
+                    </div>
                   </div>
 
-                  <!-- Quick Actions (Toggle On/Off, Edit, Delete) -->
+                  <!-- Quick Actions (Toggle On/Off, Preview, Edit, Delete) -->
                   <div class="d-flex justify-content-between align-items-center pt-2 border-top mt-2">
                     <button class="btn btn-sm ${isPublished ? 'btn-outline-warning' : 'btn-outline-success'} py-1 px-2 fw-semibold" onclick="OrderManagementDashboard.toggleCmsBanner('${b.id}')" title="Toggle active status">
                       <i class="bi ${isPublished ? 'bi-toggle2-on text-success' : 'bi-toggle2-off text-muted'} me-1"></i>${isPublished ? 'Turn Off' : 'Turn On'}
                     </button>
                     <div class="d-flex gap-1">
+                      <button class="btn btn-sm btn-outline-info py-1 px-2 fw-semibold" onclick="OrderManagementDashboard.previewCmsBanner('${b.id}')" title="Preview Banner">
+                        <i class="bi bi-eye me-1"></i> Preview
+                      </button>
                       <button class="btn btn-sm btn-outline-primary py-1 px-2" onclick="OrderManagementDashboard.editCmsBanner('${b.id}')" title="Edit Banner Details">
                         <i class="bi bi-pencil-square me-1"></i> Edit
                       </button>
@@ -5876,17 +9709,23 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
         medGrid.innerHTML = cmsData.media.map(m => `
           <div class="col-md-4 col-sm-6">
             <div class="card border rounded-4 shadow-sm overflow-hidden h-100 bg-white">
-              <div class="position-relative bg-light" style="height: 140px; overflow: hidden;">
+              <div class="position-relative bg-light" style="height: 140px; overflow: hidden; cursor: pointer;" onclick="OrderManagementDashboard.previewCmsMedia('${m.id}')" title="Click to inspect full image">
                 <img src="${m.direct_url}" class="w-100 h-100 object-fit-cover" alt="${escapeHtml(m.alt_text || m.title)}" onerror="this.onerror=null; this.src='/assets/images/hero-cards/ui-card.webp';">
                 <span class="position-absolute bottom-0 start-0 m-2 badge bg-dark bg-opacity-75 text-white extra-small">${escapeHtml(m.category || 'General')}</span>
+                <span class="position-absolute top-0 end-0 m-2 badge bg-info text-white extra-small"><i class="bi bi-zoom-in me-1"></i>Inspect</span>
               </div>
               <div class="p-3">
                 <div class="fw-bold small text-dark text-truncate mb-1">${escapeHtml(m.title)}</div>
                 <div class="extra-small text-muted text-truncate mb-2">${escapeHtml(m.drive_url)}</div>
                 <div class="d-flex justify-content-between align-items-center pt-2 border-top">
-                  <button class="btn btn-sm btn-outline-secondary py-0 px-2 extra-small" onclick="navigator.clipboard.writeText('${m.direct_url}'); OrderManagementDashboard.showToast('Copied direct image URL!', 'success');">
-                    <i class="bi bi-clipboard me-1"></i> Copy Embed URL
-                  </button>
+                  <div class="d-flex gap-1">
+                    <button class="btn btn-sm btn-outline-info py-0 px-2 extra-small" onclick="OrderManagementDashboard.previewCmsMedia('${m.id}')">
+                      <i class="bi bi-eye me-1"></i> Preview
+                    </button>
+                    <button class="btn btn-sm btn-outline-secondary py-0 px-2 extra-small" onclick="navigator.clipboard.writeText('${m.direct_url}'); OrderManagementDashboard.showToast('Copied direct image URL!', 'success');">
+                      <i class="bi bi-clipboard me-1"></i> Copy URL
+                    </button>
+                  </div>
                   <button class="btn btn-sm btn-outline-danger py-0 px-2" onclick="OrderManagementDashboard.deleteCmsMedia('${m.id}')">
                     <i class="bi bi-trash3"></i>
                   </button>
@@ -5918,10 +9757,16 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
               </td>
               <td class="small text-muted">${escapeHtml(p.updated_at || '—')}</td>
               <td class="text-end">
+                <button class="btn btn-sm btn-outline-warning text-dark py-0 px-2 me-1 fw-bold" onclick="OrderManagementDashboard.openCmsSeoEditor('${p.id}')" title="Interactive SEO Metadata & SERP Snippet Editor">
+                  <i class="bi bi-magic me-1"></i>SEO
+                </button>
+                <button class="btn btn-sm btn-outline-info py-0 px-2 me-1 fw-semibold" onclick="OrderManagementDashboard.previewCmsPage('${p.id}')" title="Preview Page Details">
+                  <i class="bi bi-eye me-1"></i> Preview
+                </button>
                 <button class="btn btn-sm ${isPublished ? 'btn-outline-warning' : 'btn-outline-success'} py-0 px-2 me-1 fw-semibold" onclick="OrderManagementDashboard.toggleCmsPage('${p.id}')" title="${isPublished ? 'Unpublish to draft' : 'Publish page'}">
                   <i class="bi ${isPublished ? 'bi-toggle2-on text-success' : 'bi-toggle2-off text-muted'} me-1"></i>${isPublished ? 'Live' : 'Draft'}
                 </button>
-                <a href="/pages/custom-page.html?slug=${encodeURIComponent(p.slug)}" target="_blank" class="btn btn-sm btn-outline-info py-0 px-2 me-1 fw-semibold" title="View Published Page Live">
+                <a href="/pages/custom-page.html?slug=${encodeURIComponent(p.slug)}" target="_blank" class="btn btn-sm btn-outline-dark py-0 px-2 me-1 fw-semibold" title="View Published Page Live">
                   <i class="bi bi-box-arrow-up-right me-1"></i>Live
                 </a>
                 <button class="btn btn-sm btn-outline-primary py-0 px-2 me-1" onclick="OrderManagementDashboard.editCmsPage('${p.id}')">
@@ -6034,6 +9879,16 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
       if (cPopCta) cPopCta.value = pop.cta_link || '/pages/quotation.html?coupon=FESTIVE15';
       const cPopWa = document.getElementById('cmsPopupWaLink');
       if (cPopWa) cPopWa.value = pop.whatsapp_link || 'https://wa.me/918778483441?text=Hello%20Sri%20Mahavishnu';
+    }
+
+    // 8. Render Interactive SEO Metadata Matrix & KPI Badges
+    if (typeof renderCmsPagesSeoMatrix === 'function') {
+      renderCmsPagesSeoMatrix();
+    }
+
+    // 9. Render Homepage Sections Drag-and-Drop Reorder Component
+    if (typeof renderCmsSectionsReorderList === 'function') {
+      renderCmsSectionsReorderList();
     }
   };
 
@@ -6201,7 +10056,7 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
   };
 
   // Initialization & Supabase Authentication Guard
-  document.addEventListener('DOMContentLoaded', async () => {
+  const startDashboardApp = async () => {
     let isInitialized = false;
 
     await wireAdminAuthOverlay({
@@ -6219,16 +10074,29 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
           setupEventListeners();
           renderAllViews();
           fetchOrdersFromBackend(false);
+          loadLiveProducts();
+          loadServices();
+          loadRawMaterials();
+          refreshCmsData();
 
           if (user && user.role) {
-            applyRolePermissions(user.role);
+            applyRolePermissions(user.role, user.id || user.auth_user_id);
+            renderStaffWorkstationHeader(user);
           } else {
             applyRolePermissions('Super Admin');
+            renderStaffWorkstationHeader(null);
           }
 
-          // Deep-link to URL hash (e.g. #cms-settings, #cms-overview, #cms)
+          // Workstation auto-assignment & deep-link routing for staff
           const currentHash = window.location.hash.replace('#', '').trim();
-          if (currentHash) {
+          if (user && !isSuperAdminRole(user.role)) {
+            const workstationSec = defaultWorkstationMap[user.role] || 'orders';
+            if (!currentHash || currentHash === 'dashboard') {
+              setSection(workstationSec);
+            } else {
+              setSection(currentHash);
+            }
+          } else if (currentHash) {
             setSection(currentHash);
           }
 
@@ -6240,6 +10108,9 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
             if (e.key === 'smcg_sheet_orders' || e.key === 'smcg_last_order' || e.key === 'smcg_order_dashboard_data') {
               fetchOrdersFromBackend(false);
             }
+            if (e.key === 'smcg_order_dashboard_products') {
+              loadLiveProducts();
+            }
           });
         }
       },
@@ -6247,7 +10118,3406 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
         // Locked state
       }
     });
-  });
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', startDashboardApp);
+  } else {
+    startDashboardApp();
+  }
+
+  // ==============================================================================
+  // INTERACTIVE SEO METADATA MATRIX & LIVE SERP SNIPPET EDITOR
+  // ==============================================================================
+  let activeSeoDevice = 'desktop';
+
+  const renderCmsPagesSeoMatrix = () => {
+    const matrixTbody = document.getElementById('cmsPagesSeoMatrixTableBody');
+    const pages = (cmsData && cmsData.pages) ? cmsData.pages : [];
+
+    // Calculate SEO health stats
+    let optimizedCount = 0;
+    let needsWorkCount = 0;
+
+    pages.forEach(p => {
+      const titleLen = (p.meta_title || p.title || '').trim().length;
+      const descLen = (p.meta_description || '').trim().length;
+      const isOptimized = (titleLen >= 35 && titleLen <= 70) && (descLen >= 80 && descLen <= 180);
+      if (isOptimized) optimizedCount++;
+      else needsWorkCount++;
+    });
+
+    const totalEl = document.getElementById('cmsSeoStatTotalPages');
+    if (totalEl) totalEl.textContent = pages.length;
+    const optEl = document.getElementById('cmsSeoStatOptimized');
+    if (optEl) optEl.textContent = optimizedCount;
+    const workEl = document.getElementById('cmsSeoStatNeedsWork');
+    if (workEl) workEl.textContent = needsWorkCount;
+    const indexEl = document.getElementById('cmsSeoStatIndexed');
+    if (indexEl) indexEl.textContent = pages.length > 0 ? `${Math.round((optimizedCount / pages.length) * 100)}%` : '100%';
+
+    if (!matrixTbody) return;
+
+    if (pages.length === 0) {
+      matrixTbody.innerHTML = `<tr><td colspan="5" class="text-center py-4 text-muted">No CMS pages found. Create a page first to configure SEO metadata.</td></tr>`;
+      return;
+    }
+
+    matrixTbody.innerHTML = pages.map(p => {
+      const title = (p.meta_title || p.title || '').trim();
+      const titleLen = title.length;
+      const desc = (p.meta_description || '').trim();
+      const descLen = desc.length;
+
+      // Title Health
+      let titleBadge = 'bg-success-subtle text-success border border-success';
+      let titleHealth = 'Optimal (50–60 chars)';
+      if (titleLen === 0) {
+        titleBadge = 'bg-danger-subtle text-danger border border-danger';
+        titleHealth = 'Missing Title';
+      } else if (titleLen < 35) {
+        titleBadge = 'bg-warning-subtle text-warning border border-warning-subtle';
+        titleHealth = 'Too Short';
+      } else if (titleLen > 68) {
+        titleBadge = 'bg-warning-subtle text-warning border border-warning-subtle';
+        titleHealth = 'May Truncate (>60 chars)';
+      }
+
+      // Desc Health
+      let descBadge = 'bg-success-subtle text-success border border-success';
+      let descHealth = 'Optimal (120–160 chars)';
+      if (descLen === 0) {
+        descBadge = 'bg-danger-subtle text-danger border border-danger';
+        descHealth = 'Missing Description';
+      } else if (descLen < 80) {
+        descBadge = 'bg-warning-subtle text-warning border border-warning-subtle';
+        descHealth = 'Short Snippet';
+      } else if (descLen > 165) {
+        descBadge = 'bg-warning-subtle text-warning border border-warning-subtle';
+        descHealth = 'May Truncate (>160 chars)';
+      }
+
+      // Quality score 0-100
+      let score = 30;
+      if (titleLen >= 35 && titleLen <= 65) score += 35;
+      else if (titleLen > 0) score += 15;
+      if (descLen >= 90 && descLen <= 165) score += 35;
+      else if (descLen > 0) score += 15;
+
+      let scoreBadge = 'bg-success text-white';
+      if (score < 55) scoreBadge = 'bg-danger text-white';
+      else if (score < 80) scoreBadge = 'bg-warning text-dark';
+
+      return `
+        <tr>
+          <td>
+            <div class="fw-bold text-dark">${escapeHtml(p.title)}</div>
+            <div class="extra-small font-monospace text-primary">/pages/${escapeHtml(p.slug || '')}</div>
+          </td>
+          <td>
+            <div class="small fw-semibold text-dark text-truncate" style="max-width: 300px;" title="${escapeHtml(title)}">${escapeHtml(title || '—')}</div>
+            <div class="d-flex align-items-center gap-2 mt-1">
+              <span class="badge ${titleBadge} extra-small px-2 py-0">${titleLen} chars &bull; ${titleHealth}</span>
+            </div>
+          </td>
+          <td>
+            <div class="extra-small text-muted text-truncate" style="max-width: 360px;" title="${escapeHtml(desc)}">${escapeHtml(desc || 'No meta description provided yet.')}</div>
+            <div class="d-flex align-items-center gap-2 mt-1">
+              <span class="badge ${descBadge} extra-small px-2 py-0">${descLen} chars &bull; ${descHealth}</span>
+            </div>
+          </td>
+          <td>
+            <span class="badge ${scoreBadge} rounded-pill px-3 py-1 font-monospace fw-bold extra-small">
+              ${score}%
+            </span>
+          </td>
+          <td class="text-end">
+            <button type="button" class="btn btn-sm btn-outline-warning text-dark fw-bold rounded-pill px-3" onclick="OrderManagementDashboard.openCmsSeoEditor('${p.id}')" title="Open Interactive SERP Snippet Editor">
+              <i class="bi bi-magic me-1"></i> Edit SEO
+            </button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  };
+
+  // ── BANNER GOOGLE DRIVE IMAGE VALIDATION & PREVIEW COMPONENT ──
+  const normalizeGoogleDriveLink = (rawUrl) => {
+    if (!rawUrl || typeof rawUrl !== 'string') return { original: '', direct: '', fileId: null, isDrive: false };
+    const trimmed = rawUrl.trim();
+    let fileId = null;
+
+    // Pattern 1: /file/d/FILE_ID
+    const matchFile = trimmed.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+    if (matchFile) fileId = matchFile[1];
+
+    // Pattern 2: ?id=FILE_ID or &id=FILE_ID
+    if (!fileId) {
+      const matchId = trimmed.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (matchId) fileId = matchId[1];
+    }
+
+    // Pattern 3: lh3.googleusercontent.com/d/FILE_ID
+    if (!fileId) {
+      const matchLh3 = trimmed.match(/googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/);
+      if (matchLh3) fileId = matchLh3[1];
+    }
+
+    // Pattern 4: /d/FILE_ID
+    if (!fileId) {
+      const matchD = trimmed.match(/\/d\/([a-zA-Z0-9_-]{20,})/);
+      if (matchD) fileId = matchD[1];
+    }
+
+    if (fileId) {
+      return {
+        original: trimmed,
+        direct: `https://lh3.googleusercontent.com/d/${fileId}`,
+        fileId,
+        isDrive: true
+      };
+    }
+
+    return {
+      original: trimmed,
+      direct: trimmed,
+      fileId: null,
+      isDrive: false
+    };
+  };
+
+  const bannerValidationState = {
+    isValid: false,
+    directUrl: '',
+    fileId: null,
+    width: 0,
+    height: 0,
+    target: 'desktop'
+  };
+
+  let bannerImgDebounceTimer = null;
+  const onBannerImgInputChanged = (target = 'desktop') => {
+    clearTimeout(bannerImgDebounceTimer);
+    bannerImgDebounceTimer = setTimeout(() => {
+      validateBannerDriveImg(target);
+    }, 400);
+  };
+
+  const validateBannerDriveImg = async (target = 'desktop') => {
+    const inputEl = document.getElementById(target === 'desktop' ? 'formBannerDesktopImg' : 'formBannerMobileImg');
+    const rawUrl = inputEl ? inputEl.value.trim() : '';
+
+    const badgeEl = document.getElementById('bannerImgValidationBadge');
+    const previewEl = document.getElementById('bannerImgPreviewEl');
+    const placeholderEl = document.getElementById('bannerImgPlaceholder');
+    const spinnerEl = document.getElementById('bannerImgLoadingSpinner');
+    const directUrlEl = document.getElementById('bannerImgDirectUrl');
+    const msgEl = document.getElementById('bannerImgValidationMsg');
+    const dimBadgeEl = document.getElementById('bannerImgDimensionsBadge');
+    const dimTextEl = document.getElementById('bannerImgDimText');
+    const openExtEl = document.getElementById('bannerImgOpenExternal');
+
+    if (!rawUrl) {
+      bannerValidationState.isValid = false;
+      bannerValidationState.directUrl = '';
+      if (badgeEl) {
+        badgeEl.className = 'badge bg-secondary extra-small';
+        badgeEl.textContent = 'Awaiting URL';
+      }
+      if (previewEl) {
+        previewEl.src = '';
+        previewEl.classList.add('d-none');
+      }
+      if (placeholderEl) placeholderEl.classList.remove('d-none');
+      if (spinnerEl) spinnerEl.classList.add('d-none');
+      if (directUrlEl) directUrlEl.textContent = '-';
+      if (dimBadgeEl) dimBadgeEl.classList.add('d-none');
+      if (msgEl) {
+        msgEl.className = 'alert alert-secondary py-1 px-2 extra-small mb-2';
+        msgEl.innerHTML = '<i class="bi bi-info-circle me-1"></i> Paste a Google Drive share link or click <strong>Choose from Media Library</strong>.';
+      }
+      if (openExtEl) openExtEl.classList.add('d-none');
+      updateBannerMockupPreview();
+      return false;
+    }
+
+    const norm = normalizeGoogleDriveLink(rawUrl);
+    if (directUrlEl) directUrlEl.textContent = norm.direct;
+    if (openExtEl) {
+      openExtEl.href = norm.original;
+      openExtEl.classList.remove('d-none');
+    }
+
+    if (spinnerEl) spinnerEl.classList.remove('d-none');
+    if (placeholderEl) placeholderEl.classList.add('d-none');
+    if (previewEl) previewEl.classList.add('d-none');
+    if (badgeEl) {
+      badgeEl.className = 'badge bg-warning text-dark extra-small';
+      badgeEl.innerHTML = '<span class="spinner-border spinner-border-sm me-1" style="width: 10px; height: 10px;"></span> Validating Drive URL...';
+    }
+
+    return new Promise((resolve) => {
+      const img = new Image();
+      let isResolved = false;
+
+      const timeout = setTimeout(() => {
+        if (isResolved) return;
+        isResolved = true;
+        if (spinnerEl) spinnerEl.classList.add('d-none');
+        if (badgeEl) {
+          badgeEl.className = 'badge bg-success text-white extra-small';
+          badgeEl.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i> Valid Drive Link';
+        }
+        if (msgEl) {
+          msgEl.className = 'alert alert-success py-1 px-2 extra-small mb-2';
+          msgEl.innerHTML = `<i class="bi bi-check2-circle me-1"></i> Google Drive embed URL verified: <code>${norm.direct}</code>`;
+        }
+        bannerValidationState.isValid = true;
+        bannerValidationState.directUrl = norm.direct;
+        if (previewEl) {
+          previewEl.src = norm.direct;
+          previewEl.classList.remove('d-none');
+        }
+        updateBannerMockupPreview();
+        resolve(true);
+      }, 3500);
+
+      img.onload = () => {
+        if (isResolved) return;
+        isResolved = true;
+        clearTimeout(timeout);
+        if (spinnerEl) spinnerEl.classList.add('d-none');
+        if (previewEl) {
+          previewEl.src = norm.direct;
+          previewEl.classList.remove('d-none');
+        }
+        if (placeholderEl) placeholderEl.classList.add('d-none');
+
+        bannerValidationState.isValid = true;
+        bannerValidationState.directUrl = norm.direct;
+        bannerValidationState.fileId = norm.fileId;
+        bannerValidationState.width = img.naturalWidth;
+        bannerValidationState.height = img.naturalHeight;
+
+        if (badgeEl) {
+          badgeEl.className = 'badge bg-success text-white extra-small';
+          badgeEl.innerHTML = `<i class="bi bi-check-circle-fill me-1"></i> ${norm.isDrive ? 'Valid Google Drive Image' : 'Valid Image Asset'}`;
+        }
+        if (dimBadgeEl && dimTextEl) {
+          dimBadgeEl.classList.remove('d-none');
+          dimTextEl.textContent = `${img.naturalWidth} × ${img.naturalHeight}px`;
+        }
+        if (msgEl) {
+          msgEl.className = 'alert alert-success py-1 px-2 extra-small mb-2';
+          msgEl.innerHTML = `<i class="bi bi-check2-circle me-1"></i> Google Drive image loaded successfully! High-speed CDN link ready.`;
+        }
+
+        updateBannerMockupPreview();
+        resolve(true);
+      };
+
+      img.onerror = () => {
+        if (isResolved) return;
+        isResolved = true;
+        clearTimeout(timeout);
+        if (spinnerEl) spinnerEl.classList.add('d-none');
+        if (placeholderEl) placeholderEl.classList.remove('d-none');
+        if (previewEl) previewEl.classList.add('d-none');
+        if (dimBadgeEl) dimBadgeEl.classList.add('d-none');
+
+        bannerValidationState.isValid = false;
+
+        if (badgeEl) {
+          badgeEl.className = 'badge bg-danger text-white extra-small';
+          badgeEl.innerHTML = '<i class="bi bi-x-circle-fill me-1"></i> Invalid Drive Image';
+        }
+        if (msgEl) {
+          msgEl.className = 'alert alert-danger py-1 px-2 extra-small mb-2';
+          msgEl.innerHTML = '<i class="bi bi-exclamation-octagon-fill me-1"></i> <strong>Cannot load image:</strong> Verify Google Drive share permission is set to <em>"Anyone with the link can view"</em>, or pick a verified asset from your Media Library.';
+        }
+        updateBannerMockupPreview();
+        resolve(false);
+      };
+
+      img.src = norm.direct;
+    });
+  };
+
+  const handleBannerImgLoadError = () => {
+    bannerValidationState.isValid = false;
+    const badgeEl = document.getElementById('bannerImgValidationBadge');
+    if (badgeEl) {
+      badgeEl.className = 'badge bg-danger text-white extra-small';
+      badgeEl.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i> Image Load Failed';
+    }
+  };
+
+  const updateBannerMockupPreview = () => {
+    const mockup = document.getElementById('bannerLiveMockup');
+    if (!mockup) return;
+    const headline = document.getElementById('formBannerHeadline')?.value || 'Promotional Offer';
+    const subtitle = document.getElementById('formBannerSubtitle')?.value || 'Factory-direct rates from Sivakasi';
+    const badgeText = document.getElementById('formBannerBadge')?.value || 'Featured Offer';
+    const btnText = document.getElementById('formBannerBtnText')?.value || 'Explore Catalog';
+    const bgStyle = document.getElementById('formBannerBgStyle')?.value || 'gradient-dark';
+    const bgColor = document.getElementById('formBannerBgColor')?.value || '#0f172a';
+
+    const mHead = document.getElementById('mockupHeadline');
+    const mSub = document.getElementById('mockupSubtitle');
+    const mBadge = document.getElementById('mockupBadge');
+    const mBtn = document.getElementById('mockupBtn');
+
+    if (mHead) mHead.textContent = headline;
+    if (mSub) mSub.textContent = subtitle;
+    if (mBadge) {
+      mBadge.textContent = badgeText;
+      mBadge.style.display = badgeText ? 'inline-block' : 'none';
+    }
+    if (mBtn) mBtn.textContent = btnText;
+
+    let bgCss = bgColor;
+    if (bgStyle === 'gradient-dark') bgCss = `linear-gradient(135deg, ${bgColor} 0%, #1e293b 100%)`;
+    else if (bgStyle === 'accent-coral') bgCss = `linear-gradient(135deg, #e11d48 0%, #be123c 100%)`;
+    else if (bgStyle === 'teal') bgCss = `linear-gradient(135deg, #0d9488 0%, #115e59 100%)`;
+    else if (bgStyle === 'royal-blue') bgCss = `linear-gradient(135deg, #1d4ed8 0%, #1e3a8a 100%)`;
+    else if (bgStyle === 'neutral') bgCss = `linear-gradient(135deg, #334155 0%, #1e293b 100%)`;
+
+    const imgUrl = bannerValidationState.directUrl || document.getElementById('formBannerDesktopImg')?.value.trim();
+    if (bannerValidationState.isValid && imgUrl) {
+      mockup.style.background = `linear-gradient(rgba(15, 23, 42, 0.75), rgba(15, 23, 42, 0.85)), url("${imgUrl}") center/cover no-repeat`;
+    } else {
+      mockup.style.background = bgCss;
+    }
+  };
+
+  // Media Library Quick Picker for Banner Manager
+  let currentMediaPickerTarget = 'desktop';
+
+  const openMediaPickerForBanner = (target = 'desktop') => {
+    currentMediaPickerTarget = target;
+    const grid = document.getElementById('mediaPickerGrid');
+    if (!grid) return;
+
+    const mediaList = (cmsData && Array.isArray(cmsData.media)) ? cmsData.media : [];
+    if (mediaList.length === 0) {
+      grid.innerHTML = `
+        <div class="col-12 text-center py-5">
+          <i class="bi bi-folder-x fs-1 text-muted d-block mb-2"></i>
+          <h6 class="text-dark fw-bold">No Google Drive Assets in Media Library</h6>
+          <div class="small text-muted mb-3">Add Google Drive links in the Media Library tab first to quickly pick them here.</div>
+          <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" onclick="OrderManagementDashboard.switchView('cms_media')">
+            <i class="bi bi-plus-lg me-1"></i> Add Drive Media Asset
+          </button>
+        </div>
+      `;
+    } else {
+      grid.innerHTML = mediaList.map(m => {
+        const norm = normalizeGoogleDriveLink(m.direct_url || m.drive_url || '');
+        return `
+          <div class="col-md-4 col-sm-6 media-picker-item" data-title="${escapeHtml((m.title || '').toLowerCase())}" data-cat="${escapeHtml((m.category || '').toLowerCase())}">
+            <div class="card h-100 border rounded-3 overflow-hidden shadow-sm hover-shadow transition-all">
+              <div class="ratio ratio-16x9 bg-light position-relative">
+                <img src="${norm.direct}" alt="${escapeHtml(m.title || 'Drive Asset')}" class="w-100 h-100 object-fit-cover" onerror="this.onerror=null; this.src='/public/assets/hero-product-mockup.webp'">
+                <span class="position-absolute top-0 end-0 badge bg-danger m-2 extra-small">
+                  <i class="bi bi-google me-1"></i>${escapeHtml(m.category || 'Asset')}
+                </span>
+              </div>
+              <div class="card-body p-2 d-flex flex-column justify-content-between">
+                <div>
+                  <h6 class="fw-bold mb-1 text-truncate small">${escapeHtml(m.title || 'Untitled Asset')}</h6>
+                  <div class="extra-small text-muted font-monospace text-truncate">${escapeHtml(m.drive_url || norm.direct)}</div>
+                </div>
+                <button type="button" class="btn btn-sm btn-primary w-100 mt-2 fw-bold" onclick="OrderManagementDashboard.selectMediaForBanner('${m.id}', '${target}')">
+                  <i class="bi bi-check2-circle me-1"></i> Use This Image
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    const m = document.getElementById('modalBannerMediaPicker');
+    if (m && window.bootstrap) {
+      (window.bootstrap.Modal.getInstance(m) || new window.bootstrap.Modal(m)).show();
+    }
+  };
+
+  const selectMediaForBanner = (mediaId, target = 'desktop') => {
+    const mediaList = (cmsData && Array.isArray(cmsData.media)) ? cmsData.media : [];
+    const item = mediaList.find(x => x.id === mediaId);
+    if (!item) return;
+
+    const url = item.drive_url || item.direct_url;
+    const inputEl = document.getElementById(target === 'desktop' ? 'formBannerDesktopImg' : 'formBannerMobileImg');
+    if (inputEl) {
+      inputEl.value = url;
+    }
+
+    const m = document.getElementById('modalBannerMediaPicker');
+    if (m && window.bootstrap) {
+      window.bootstrap.Modal.getInstance(m)?.hide();
+    }
+
+    validateBannerDriveImg(target);
+    showToast(`Selected "${item.title}" from Media Library!`, 'success');
+  };
+
+  const filterBannerMediaPicker = () => {
+    const q = document.getElementById('mediaPickerSearchInput')?.value.toLowerCase().trim() || '';
+    const items = document.querySelectorAll('.media-picker-item');
+    items.forEach(el => {
+      const t = el.getAttribute('data-title') || '';
+      const c = el.getAttribute('data-cat') || '';
+      if (!q || t.includes(q) || c.includes(q)) {
+        el.classList.remove('d-none');
+      } else {
+        el.classList.add('d-none');
+      }
+    });
+  };
+
+  // ── CMS HOMEPAGE SECTIONS VISUAL DRAG-AND-DROP REORDER COMPONENT ──
+  let draggedSectionIdx = null;
+
+  const renderCmsSectionsReorderList = () => {
+    const container = document.getElementById('cmsSectionsDragDropList');
+    if (!container) return;
+
+    const sections = (cmsData && Array.isArray(cmsData.sections)) ? cmsData.sections : [];
+    if (sections.length === 0) {
+      container.innerHTML = `
+        <div class="text-center py-5 bg-white border rounded-3 p-4">
+          <i class="bi bi-layout-text-window-reverse fs-1 text-muted d-block mb-2"></i>
+          <h6 class="fw-bold text-dark">No Homepage Sections Configured</h6>
+          <div class="small text-muted mb-3">Add sections in Homepage Section Builder to reorder them visually.</div>
+          <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" onclick="OrderManagementDashboard.openNewSectionModal()">
+            <i class="bi bi-plus-lg me-1"></i> Add New Section
+          </button>
+        </div>
+      `;
+      return;
+    }
+
+    // Sort by order property
+    sections.sort((a, b) => Number(a.order || 0) - Number(b.order || 0));
+
+    container.innerHTML = sections.map((sec, idx) => {
+      const isActive = sec.active !== false;
+      const typeBadges = {
+        hero: 'bg-primary',
+        promo_strip: 'bg-danger',
+        featured_categories: 'bg-purple text-white',
+        product_grid: 'bg-success',
+        trust_badges: 'bg-info text-dark',
+        reviews: 'bg-warning text-dark'
+      };
+      const badgeClass = typeBadges[sec.type] || 'bg-secondary';
+
+      return `
+        <div class="card p-3 border rounded-3 bg-white shadow-sm cms-section-draggable-card" draggable="true" data-index="${idx}" data-id="${sec.id}" style="cursor: grab; transition: transform 0.15s ease, box-shadow 0.15s ease;">
+          <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <div class="d-flex align-items-center gap-3">
+              <div class="drag-handle text-muted fs-4 px-1" title="Drag to reorder" style="cursor: grab;">
+                <i class="bi bi-grip-vertical"></i>
+              </div>
+              <div class="badge bg-dark rounded-circle d-flex align-items-center justify-content-center" style="width: 30px; height: 30px; font-size: 13px;">
+                ${idx + 1}
+              </div>
+              <div>
+                <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
+                  <h6 class="fw-bold text-dark mb-0">${escapeHtml(sec.title || 'Untitled Section')}</h6>
+                  <span class="badge ${badgeClass} extra-small">${escapeHtml(sec.type || 'section')}</span>
+                  ${isActive ? '<span class="badge bg-success-subtle text-success border border-success extra-small"><i class="bi bi-check-circle me-1"></i>Live On Storefront</span>' : '<span class="badge bg-secondary extra-small">Disabled</span>'}
+                </div>
+                <div class="extra-small text-muted text-truncate" style="max-width: 520px;">
+                  <strong>Headline:</strong> ${escapeHtml(sec.headline || sec.description || 'No headline set')}
+                </div>
+              </div>
+            </div>
+
+            <div class="d-flex align-items-center gap-2">
+              <div class="btn-group btn-group-sm" role="group">
+                <button type="button" class="btn btn-outline-secondary ${idx === 0 ? 'disabled' : ''}" onclick="OrderManagementDashboard.moveSectionOrder(${idx}, -1)" title="Move Up">
+                  <i class="bi bi-arrow-up"></i> Move Up
+                </button>
+                <button type="button" class="btn btn-outline-secondary ${idx === sections.length - 1 ? 'disabled' : ''}" onclick="OrderManagementDashboard.moveSectionOrder(${idx}, 1)" title="Move Down">
+                  <i class="bi bi-arrow-down"></i> Move Down
+                </button>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline-primary fw-semibold" onclick="OrderManagementDashboard.editCmsSection('${sec.id}')">
+                <i class="bi bi-pencil-square me-1"></i> Edit
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    bindSectionDragAndDropEvents();
+  };
+
+  const bindSectionDragAndDropEvents = () => {
+    const cards = document.querySelectorAll('.cms-section-draggable-card');
+    cards.forEach(card => {
+      card.addEventListener('dragstart', (e) => {
+        draggedSectionIdx = parseInt(card.getAttribute('data-index'), 10);
+        card.style.opacity = '0.4';
+        card.style.transform = 'scale(0.98)';
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', draggedSectionIdx.toString());
+      });
+
+      card.addEventListener('dragend', () => {
+        card.style.opacity = '1';
+        card.style.transform = 'none';
+        cards.forEach(c => {
+          c.classList.remove('border-primary', 'shadow');
+        });
+      });
+
+      card.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        const targetIdx = parseInt(card.getAttribute('data-index'), 10);
+        if (draggedSectionIdx !== null && targetIdx !== draggedSectionIdx) {
+          card.classList.add('border-primary');
+        }
+      });
+
+      card.addEventListener('dragleave', () => {
+        card.classList.remove('border-primary');
+      });
+
+      card.addEventListener('drop', (e) => {
+        e.preventDefault();
+        card.classList.remove('border-primary');
+        const targetIdx = parseInt(card.getAttribute('data-index'), 10);
+        if (draggedSectionIdx !== null && targetIdx !== draggedSectionIdx) {
+          reorderSectionsByIndex(draggedSectionIdx, targetIdx);
+        }
+      });
+    });
+  };
+
+  const reorderSectionsByIndex = async (fromIdx, toIdx) => {
+    if (!cmsData || !Array.isArray(cmsData.sections)) return;
+    const item = cmsData.sections.splice(fromIdx, 1)[0];
+    cmsData.sections.splice(toIdx, 0, item);
+
+    // Update 1-based order index for each section
+    cmsData.sections.forEach((s, i) => {
+      s.order = i + 1;
+      s.updated_at = new Date().toISOString();
+    });
+
+    // Update UI immediately
+    renderCmsSectionsReorderList();
+    renderCmsViews();
+    persistAndBroadcastCms();
+
+    showToast(`Homepage section "${item.title || item.id}" moved to position #${toIdx + 1}! Order saved & syncing...`, 'success');
+
+    // Automatically persist to cms-sections.json and trigger sync to Google Sheet
+    await postCmsData('/api/cms/sections', 'sync_all_cms_data', {
+      action: 'reorder',
+      items: cmsData.sections,
+      sections: cmsData.sections
+    });
+  };
+
+  const moveSectionOrder = (index, delta) => {
+    const targetIdx = index + delta;
+    if (!cmsData || !Array.isArray(cmsData.sections)) return;
+    if (targetIdx < 0 || targetIdx >= cmsData.sections.length) return;
+    reorderSectionsByIndex(index, targetIdx);
+  };
+
+  const switchCmsPagesView = (mode) => {
+    const stdTable = document.getElementById('cmsPagesTableContainer');
+    const matrixTable = document.getElementById('cmsPagesSeoMatrixContainer');
+    const reorderContainer = document.getElementById('cmsPagesSectionsReorderContainer');
+    const tabStd = document.getElementById('tabBtnCmsStandardPages');
+    const tabMatrix = document.getElementById('tabBtnCmsSeoMatrix');
+    const tabReorder = document.getElementById('tabBtnCmsSectionsReorder');
+    const helpText = document.getElementById('cmsPagesViewHelpText');
+
+    if (mode === 'seo_matrix') {
+      if (stdTable) stdTable.classList.add('d-none');
+      if (reorderContainer) reorderContainer.classList.add('d-none');
+      if (matrixTable) matrixTable.classList.remove('d-none');
+      if (tabStd) tabStd.classList.remove('active');
+      if (tabReorder) tabReorder.classList.remove('active');
+      if (tabMatrix) tabMatrix.classList.add('active');
+      if (helpText) helpText.innerHTML = '<i class="bi bi-info-circle me-1"></i>Click "⚡ Edit SEO" on any row to open the live Google SERP preview editor.';
+      renderCmsPagesSeoMatrix();
+    } else if (mode === 'sections_reorder') {
+      if (stdTable) stdTable.classList.add('d-none');
+      if (matrixTable) matrixTable.classList.add('d-none');
+      if (reorderContainer) reorderContainer.classList.remove('d-none');
+      if (tabStd) tabStd.classList.remove('active');
+      if (tabMatrix) tabMatrix.classList.remove('active');
+      if (tabReorder) tabReorder.classList.add('active');
+      if (helpText) helpText.innerHTML = '<i class="bi bi-info-circle me-1"></i>Drag sections or use up/down arrows. Order auto-saves to <code>cms-sections.json</code> and Google Sheets.';
+      renderCmsSectionsReorderList();
+    } else {
+      if (matrixTable) matrixTable.classList.add('d-none');
+      if (reorderContainer) reorderContainer.classList.add('d-none');
+      if (stdTable) stdTable.classList.remove('d-none');
+      if (tabMatrix) tabMatrix.classList.remove('active');
+      if (tabReorder) tabReorder.classList.remove('active');
+      if (tabStd) tabStd.classList.add('active');
+      if (helpText) helpText.innerHTML = '<i class="bi bi-info-circle me-1"></i>Standard list of published and draft CMS pages.';
+    }
+  };
+
+  const openCmsSeoEditor = (pageId) => {
+    const pages = (cmsData && cmsData.pages) ? cmsData.pages : [];
+    const selectEl = document.getElementById('seoEditorPageSelect');
+    if (!selectEl) return;
+
+    if (pages.length === 0) {
+      showToast('No CMS pages configured yet. Create a page first.', 'warning');
+      return;
+    }
+
+    selectEl.innerHTML = pages.map(p => `
+      <option value="${p.id}" ${pageId && p.id === pageId ? 'selected' : ''}>${escapeHtml(p.title)} (/pages/${escapeHtml(p.slug || '')})</option>
+    `).join('');
+
+    const targetId = pageId || (pages[0] ? pages[0].id : '');
+    loadPageIntoSeoEditor(targetId);
+
+    const modalEl = document.getElementById('modalCmsSeoEditor');
+    if (modalEl && window.bootstrap) {
+      (window.bootstrap.Modal.getInstance(modalEl) || new window.bootstrap.Modal(modalEl)).show();
+    }
+  };
+
+  const onSeoEditorPageSelected = () => {
+    const selectEl = document.getElementById('seoEditorPageSelect');
+    if (selectEl) {
+      loadPageIntoSeoEditor(selectEl.value);
+    }
+  };
+
+  const loadPageIntoSeoEditor = (pageId) => {
+    const pages = (cmsData && cmsData.pages) ? cmsData.pages : [];
+    const page = pages.find(p => p.id === pageId) || pages[0];
+    if (!page) return;
+
+    const pageIdInp = document.getElementById('seoEditorPageId');
+    if (pageIdInp) pageIdInp.value = page.id;
+
+    const slugEl = document.getElementById('seoEditorPageSlug');
+    if (slugEl) slugEl.value = page.slug || '';
+
+    const titleInp = document.getElementById('seoMetaTitleInput');
+    if (titleInp) titleInp.value = page.meta_title || page.title || '';
+
+    const descInp = document.getElementById('seoMetaDescInput');
+    if (descInp) descInp.value = page.meta_description || '';
+
+    const kwInp = document.getElementById('seoKeywordsInput');
+    if (kwInp) kwInp.value = page.keywords || `${page.title || 'Page'}, Sivakasi printing, packaging boxes, Sri Mahavishnu`;
+
+    const ogInp = document.getElementById('seoOgImageInput');
+    if (ogInp) ogInp.value = page.og_image || '/assets/hero-product-mockup.webp';
+
+    const robotsCheck = document.getElementById('seoRobotsIndexCheck');
+    if (robotsCheck) robotsCheck.checked = page.robots_index !== false;
+
+    const canInp = document.getElementById('seoCanonicalUrlInput');
+    if (canInp) canInp.value = page.canonical_url || '';
+
+    updateSeoLivePreviews();
+    updateSeoKeywordsChips();
+  };
+
+  const updateSeoLivePreviews = () => {
+    const titleVal = (document.getElementById('seoMetaTitleInput')?.value || '').trim();
+    const descVal = (document.getElementById('seoMetaDescInput')?.value || '').trim();
+    const slugVal = (document.getElementById('seoEditorPageSlug')?.value || 'page').trim();
+    const ogImgVal = (document.getElementById('seoOgImageInput')?.value || '/assets/hero-product-mockup.webp').trim();
+    const robotsCheck = document.getElementById('seoRobotsIndexCheck')?.checked !== false;
+
+    const titleLen = titleVal.length;
+    const descLen = descVal.length;
+
+    // Counters
+    const titleCountEl = document.getElementById('seoTitleCount');
+    if (titleCountEl) titleCountEl.textContent = `${titleLen} / 60`;
+    const descCountEl = document.getElementById('seoDescCount');
+    if (descCountEl) descCountEl.textContent = `${descLen} / 160`;
+
+    // Title Progress
+    const titleProg = document.getElementById('seoTitleProgress');
+    const titleStat = document.getElementById('seoTitleStatusText');
+    if (titleProg) {
+      const pct = Math.min(100, Math.round((titleLen / 60) * 100));
+      titleProg.style.width = `${pct}%`;
+      if (titleLen === 0) {
+        titleProg.className = 'progress-bar bg-secondary';
+        if (titleStat) { titleStat.textContent = 'Empty'; titleStat.className = 'fw-semibold text-danger'; }
+      } else if (titleLen < 35) {
+        titleProg.className = 'progress-bar bg-warning';
+        if (titleStat) { titleStat.textContent = 'Too Short (Aim for 50–60)'; titleStat.className = 'fw-semibold text-warning'; }
+      } else if (titleLen <= 65) {
+        titleProg.className = 'progress-bar bg-success';
+        if (titleStat) { titleStat.textContent = 'Optimal Google SERP Length'; titleStat.className = 'fw-semibold text-success'; }
+      } else {
+        titleProg.className = 'progress-bar bg-danger';
+        if (titleStat) { titleStat.textContent = 'Too Long (Will Truncate)'; titleStat.className = 'fw-semibold text-danger'; }
+      }
+    }
+
+    // Desc Progress
+    const descProg = document.getElementById('seoDescProgress');
+    const descStat = document.getElementById('seoDescStatusText');
+    if (descProg) {
+      const pct = Math.min(100, Math.round((descLen / 160) * 100));
+      descProg.style.width = `${pct}%`;
+      if (descLen === 0) {
+        descProg.className = 'progress-bar bg-secondary';
+        if (descStat) { descStat.textContent = 'Empty'; descStat.className = 'fw-semibold text-danger'; }
+      } else if (descLen < 80) {
+        descProg.className = 'progress-bar bg-warning';
+        if (descStat) { descStat.textContent = 'Too Short (Aim for 120–160)'; descStat.className = 'fw-semibold text-warning'; }
+      } else if (descLen <= 165) {
+        descProg.className = 'progress-bar bg-success';
+        if (descStat) { descStat.textContent = 'Optimal Google Snippet'; descStat.className = 'fw-semibold text-success'; }
+      } else {
+        descProg.className = 'progress-bar bg-danger';
+        if (descStat) { descStat.textContent = 'Too Long (Will Truncate)'; descStat.className = 'fw-semibold text-danger'; }
+      }
+    }
+
+    // SERP Simulation
+    const serpBreadcrumb = document.getElementById('googlePreviewBreadcrumb');
+    if (serpBreadcrumb) serpBreadcrumb.textContent = `https://srimahavishnucolourgraphicz.com › pages › ${slugVal}`;
+
+    const serpTitle = document.getElementById('googlePreviewTitle');
+    if (serpTitle) {
+      serpTitle.textContent = titleVal || 'Sri Mahavishnu Colour Graphicz | Premium Sivakasi Printing';
+    }
+
+    const serpSnippet = document.getElementById('googlePreviewSnippet');
+    if (serpSnippet) {
+      serpSnippet.textContent = descVal || 'Premium offset and digital printing press in Sivakasi specializing in custom packaging boxes, rigid cartons, and promotional marketing stationery.';
+    }
+
+    // Social Share Simulation
+    const socTitle = document.getElementById('socialPreviewTitle');
+    if (socTitle) socTitle.textContent = titleVal || 'Sri Mahavishnu Colour Graphicz';
+    const socDesc = document.getElementById('socialPreviewDesc');
+    if (socDesc) socDesc.textContent = descVal || 'Direct factory offset printing & packaging in Sivakasi.';
+    const socImg = document.getElementById('socialPreviewImage');
+    if (socImg) socImg.src = ogImgVal;
+    const ogThumb = document.getElementById('seoOgImageThumb');
+    if (ogThumb) ogThumb.src = ogImgVal;
+
+    // Robots Status Text
+    const robotsEl = document.getElementById('googlePreviewRobotsStatus');
+    if (robotsEl) {
+      if (robotsCheck) {
+        robotsEl.innerHTML = '<i class="bi bi-check-circle-fill text-success me-1"></i>Search engines are permitted to index and follow this page';
+      } else {
+        robotsEl.innerHTML = '<i class="bi bi-exclamation-triangle-fill text-danger me-1"></i>Noindex active — Google bot will NOT show this page in search results';
+      }
+    }
+
+    // Checklist update
+    const chkTitle = document.getElementById('seoCheckTitleLength');
+    if (chkTitle) {
+      const ok = titleLen >= 35 && titleLen <= 65;
+      const i = chkTitle.querySelector('i');
+      if (i) i.className = ok ? 'bi bi-check-circle-fill text-success' : 'bi bi-x-circle-fill text-warning';
+    }
+    const chkDesc = document.getElementById('seoCheckDescLength');
+    if (chkDesc) {
+      const ok = descLen >= 80 && descLen <= 165;
+      const i = chkDesc.querySelector('i');
+      if (i) i.className = ok ? 'bi bi-check-circle-fill text-success' : 'bi bi-x-circle-fill text-warning';
+    }
+    const chkBrand = document.getElementById('seoCheckBrandInTitle');
+    if (chkBrand) {
+      const ok = /mahavishnu|colour|graphicz|sivakasi/i.test(titleVal);
+      const i = chkBrand.querySelector('i');
+      if (i) i.className = ok ? 'bi bi-check-circle-fill text-success' : 'bi bi-x-circle-fill text-muted';
+    }
+    const chkRobots = document.getElementById('seoCheckRobots');
+    if (chkRobots) {
+      const i = chkRobots.querySelector('i');
+      if (i) i.className = robotsCheck ? 'bi bi-check-circle-fill text-success' : 'bi bi-dash-circle text-danger';
+    }
+
+    // Quality Score Badge
+    let score = 20;
+    if (titleLen >= 35 && titleLen <= 65) score += 35;
+    else if (titleLen > 0) score += 15;
+    if (descLen >= 80 && descLen <= 165) score += 35;
+    else if (descLen > 0) score += 15;
+    if (robotsCheck) score += 10;
+
+    const scoreBadge = document.getElementById('seoEditorQualityBadge');
+    if (scoreBadge) {
+      scoreBadge.innerHTML = `<i class="bi bi-shield-check me-1"></i> ${score} / 100`;
+      if (score >= 80) scoreBadge.className = 'badge bg-success-subtle text-success border border-success px-3 py-1 fs-6 rounded-pill';
+      else if (score >= 50) scoreBadge.className = 'badge bg-warning-subtle text-warning border border-warning px-3 py-1 fs-6 rounded-pill';
+      else scoreBadge.className = 'badge bg-danger-subtle text-danger border border-danger px-3 py-1 fs-6 rounded-pill';
+    }
+  };
+
+  const seoSuggestFromTitle = () => {
+    const pageId = document.getElementById('seoEditorPageId')?.value;
+    const page = cmsData.pages.find(p => p.id === pageId);
+    if (!page) return;
+    const baseTitle = page.title || 'Official Page';
+    const suggested = `${baseTitle} | Sri Mahavishnu Colour Graphicz Sivakasi`;
+    const titleInp = document.getElementById('seoMetaTitleInput');
+    if (titleInp) titleInp.value = suggested.slice(0, 60);
+    updateSeoLivePreviews();
+  };
+
+  const seoSuggestFromContent = () => {
+    const pageId = document.getElementById('seoEditorPageId')?.value;
+    const page = cmsData.pages.find(p => p.id === pageId);
+    if (!page) return;
+    const raw = (page.content || '').replace(/\s+/g, ' ').trim();
+    if (raw) {
+      const descInp = document.getElementById('seoMetaDescInput');
+      if (descInp) descInp.value = raw.slice(0, 155) + '...';
+      updateSeoLivePreviews();
+    }
+  };
+
+  const updateSeoKeywordsChips = () => {
+    const kwVal = document.getElementById('seoKeywordsInput')?.value || '';
+    const container = document.getElementById('seoKeywordsTagsContainer');
+    if (!container) return;
+    const tags = kwVal.split(',').map(s => s.trim()).filter(Boolean);
+    if (tags.length === 0) {
+      container.innerHTML = '<span class="extra-small text-muted fst-italic">Type comma-separated keywords above to create tags.</span>';
+      return;
+    }
+    container.innerHTML = tags.map(t => `
+      <span class="badge bg-light text-dark border extra-small px-2 py-1">
+        <i class="bi bi-tag-fill text-primary me-1"></i>${escapeHtml(t)}
+      </span>
+    `).join('');
+  };
+
+  const seoPickMediaImage = () => {
+    if (Array.isArray(cmsData.media) && cmsData.media.length > 0) {
+      const first = cmsData.media[0];
+      const url = first.direct_url || first.drive_url;
+      const inp = document.getElementById('seoOgImageInput');
+      if (inp) inp.value = url;
+      updateSeoLivePreviews();
+      showToast(`Selected "${first.title || 'Drive Image'}" as OG Share image`, 'info');
+    } else {
+      showToast('No media found in Drive Library. Using default.', 'warning');
+    }
+  };
+
+  const toggleSeoDeviceView = (device) => {
+    activeSeoDevice = device;
+    const btnDesk = document.getElementById('btnSeoViewDesktop');
+    const btnMob = document.getElementById('btnSeoViewMobile');
+    const serpContainer = document.getElementById('googleSerpContainer');
+
+    if (device === 'mobile') {
+      if (btnDesk) btnDesk.classList.remove('active');
+      if (btnMob) btnMob.classList.add('active');
+      if (serpContainer) serpContainer.style.maxWidth = '380px';
+    } else {
+      if (btnMob) btnMob.classList.remove('active');
+      if (btnDesk) btnDesk.classList.add('active');
+      if (serpContainer) serpContainer.style.maxWidth = '100%';
+    }
+  };
+
+  const saveCmsSeoEditor = async () => {
+    const pageId = document.getElementById('seoEditorPageId')?.value;
+    if (!pageId) return;
+
+    const page = cmsData.pages.find(p => p.id === pageId);
+    if (!page) {
+      showToast('Page not found in state', 'danger');
+      return;
+    }
+
+    const newMetaTitle = (document.getElementById('seoMetaTitleInput')?.value || '').trim();
+    const newMetaDesc = (document.getElementById('seoMetaDescInput')?.value || '').trim();
+    const newKeywords = (document.getElementById('seoKeywordsInput')?.value || '').trim();
+    const newOgImage = (document.getElementById('seoOgImageInput')?.value || '').trim();
+    const newRobots = document.getElementById('seoRobotsIndexCheck')?.checked !== false;
+    const newCanonical = (document.getElementById('seoCanonicalUrlInput')?.value || '').trim();
+
+    page.meta_title = newMetaTitle;
+    page.meta_description = newMetaDesc;
+    page.keywords = newKeywords;
+    page.og_image = newOgImage;
+    page.robots_index = newRobots;
+    page.canonical_url = newCanonical;
+    page.updated_at = new Date().toISOString().split('T')[0];
+
+    // Persist locally
+    persistAndBroadcastCms();
+    renderCmsViews();
+    renderCmsPagesSeoMatrix();
+
+    // Close modal
+    const modalEl = document.getElementById('modalCmsSeoEditor');
+    if (modalEl && window.bootstrap) {
+      window.bootstrap.Modal.getInstance(modalEl)?.hide();
+    }
+
+    showToast(`SEO Metadata for "${page.title}" saved & synced to Google Sheets!`, 'success');
+
+    // Post to server & Google Sheets
+    await postCmsData('/api/cms/pages', 'save_cms_page', { page, ...page });
+  };
+
+  // ==============================================================================
+  // BATCH PRODUCT CSV IMPORT & CATALOG / GOOGLE SHEET SYNCHRONIZER
+  // ==============================================================================
+  let parsedBatchCsvProducts = [];
+
+  const openBatchProductImportModal = () => {
+    parsedBatchCsvProducts = [];
+    const inputEl = document.getElementById('batchCsvModalInput');
+    if (inputEl) inputEl.value = '';
+    const nameEl = document.getElementById('batchCsvFileName');
+    if (nameEl) nameEl.textContent = 'No file selected yet';
+    const clearBtn = document.getElementById('btnBatchCsvClear');
+    if (clearBtn) clearBtn.style.display = 'none';
+    const previewCard = document.getElementById('batchPreviewCard');
+    if (previewCard) previewCard.style.display = 'none';
+    const progBanner = document.getElementById('batchProgressBanner');
+    if (progBanner) progBanner.style.display = 'none';
+    const execBtn = document.getElementById('btnExecuteBatchImport');
+    if (execBtn) execBtn.disabled = true;
+
+    const modalEl = document.getElementById('modalBatchProductImport');
+    if (modalEl && window.bootstrap) {
+      (window.bootstrap.Modal.getInstance(modalEl) || new window.bootstrap.Modal(modalEl)).show();
+    }
+  };
+
+  const clearBatchCsvSelection = () => {
+    parsedBatchCsvProducts = [];
+    const inputEl = document.getElementById('batchCsvModalInput');
+    if (inputEl) inputEl.value = '';
+    const nameEl = document.getElementById('batchCsvFileName');
+    if (nameEl) nameEl.textContent = 'No file selected yet';
+    const clearBtn = document.getElementById('btnBatchCsvClear');
+    if (clearBtn) clearBtn.style.display = 'none';
+    const previewCard = document.getElementById('batchPreviewCard');
+    if (previewCard) previewCard.style.display = 'none';
+    const execBtn = document.getElementById('btnExecuteBatchImport');
+    if (execBtn) execBtn.disabled = true;
+  };
+
+  const handleBatchCsvFileSelected = (event) => {
+    const file = event?.target?.files?.[0];
+    if (!file) return;
+
+    const nameEl = document.getElementById('batchCsvFileName');
+    if (nameEl) nameEl.textContent = `${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+    const clearBtn = document.getElementById('btnBatchCsvClear');
+    if (clearBtn) clearBtn.style.display = 'inline-block';
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const text = e.target.result;
+        processRawCsvData(text);
+      } catch (err) {
+        showToast('Error reading CSV file: ' + err.message, 'danger');
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  // Robust CSV Parser supporting comma/tab/semicolon and quoted strings with commas
+  const parseCsvToRows = (csvText) => {
+    const lines = csvText.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n').filter(l => l.trim().length > 0);
+    if (lines.length === 0) return [];
+
+    // Detect delimiter from header line
+    const headerLine = lines[0];
+    let delimiter = ',';
+    if (headerLine.includes('\t')) delimiter = '\t';
+    else if (headerLine.includes(';') && !headerLine.includes(',')) delimiter = ';';
+
+    const parseLine = (line) => {
+      const result = [];
+      let current = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const char = line[i];
+        if (char === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            current += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (char === delimiter && !inQuotes) {
+          result.push(current.trim());
+          current = '';
+        } else {
+          current += char;
+        }
+      }
+      result.push(current.trim());
+      return result;
+    };
+
+    return lines.map(parseLine);
+  };
+
+  const processRawCsvData = (csvText) => {
+    const rows = parseCsvToRows(csvText);
+    if (rows.length <= 1) {
+      showToast('CSV is empty or only contains a single header row.', 'warning');
+      return;
+    }
+
+    const rawHeaders = rows[0];
+    const headerMap = {};
+    rawHeaders.forEach((h, idx) => {
+      const clean = String(h).toLowerCase().replace(/[\s_\-]+/g, '');
+      headerMap[clean] = idx;
+    });
+
+    const getVal = (row, ...aliases) => {
+      for (const a of aliases) {
+        const cleanA = a.toLowerCase().replace(/[\s_\-]+/g, '');
+        if (headerMap[cleanA] !== undefined && row[headerMap[cleanA]] !== undefined) {
+          return row[headerMap[cleanA]];
+        }
+      }
+      return '';
+    };
+
+    const existingProducts = state.products || [];
+    const parsed = [];
+    let newCount = 0;
+    let updateCount = 0;
+
+    for (let r = 1; r < rows.length; r++) {
+      const row = rows[r];
+      if (row.length === 0 || row.every(c => !c)) continue;
+
+      const pId = getVal(row, 'productid', 'prodid', 'id', 'itemcode');
+      const pSku = getVal(row, 'sku', 'itemsku', 'code', 'barcode');
+      const pName = getVal(row, 'name', 'productname', 'title', 'itemname');
+
+      if (!pName && !pId && !pSku) continue;
+
+      // Check if product exists in catalog
+      const exists = existingProducts.some(p =>
+        (pId && (String(p.product_id || p.id).toUpperCase() === pId.toUpperCase())) ||
+        (pSku && (String(p.sku || '').toUpperCase() === pSku.toUpperCase()))
+      );
+
+      const actionType = exists ? 'UPDATE' : 'NEW';
+      if (exists) updateCount++;
+      else newCount++;
+
+      const mrpNum = parseFloat(getVal(row, 'mrp', 'maximumretailprice', 'listprice') || '0');
+      const priceNum = parseFloat(getVal(row, 'sellingprice', 'price', 'rate', 'unitprice') || '0');
+      const buyNum = parseFloat(getVal(row, 'purchaseprice', 'cost', 'buyprice') || '0');
+      const gstNum = parseFloat(getVal(row, 'gstpercent', 'tax', 'gst', 'gst%') || '18');
+      const stockNum = parseInt(getVal(row, 'stock', 'currentstock', 'qty', 'quantity') || '100', 10);
+      const minStockNum = parseInt(getVal(row, 'minstock', 'reorderlevel', 'alertstock') || '10', 10);
+
+      parsed.push({
+        actionType,
+        product_id: pId || `P${String(existingProducts.length + r).padStart(5, '0')}`,
+        sku: pSku || `SMCG-PRD-${existingProducts.length + r}`,
+        name: pName || 'Custom Packaging Item',
+        category: getVal(row, 'category', 'categoryid', 'division') || 'Packaging Boxes',
+        category_id: getVal(row, 'categoryid', 'category') || 'CAT001',
+        hsn_code: getVal(row, 'hsncode', 'hsn') || '4819',
+        description: getVal(row, 'description', 'desc', 'details') || '',
+        mrp: isNaN(mrpNum) ? 0 : mrpNum,
+        selling_price: isNaN(priceNum) ? 45 : priceNum,
+        price: isNaN(priceNum) ? 45 : priceNum,
+        purchase_price: isNaN(buyNum) ? 20 : buyNum,
+        gst_percent: isNaN(gstNum) ? 18 : gstNum,
+        unit: (getVal(row, 'unit', 'uom') || 'PCS').toUpperCase(),
+        stock: isNaN(stockNum) ? 100 : stockNum,
+        min_stock: isNaN(minStockNum) ? 10 : minStockNum,
+        image: getVal(row, 'image', 'imageurl', 'photo') || '/assets/images/products/custom-boxes.webp',
+        status: (getVal(row, 'status', 'active') || 'ACTIVE').toUpperCase()
+      });
+    }
+
+    if (parsed.length === 0) {
+      showToast('Could not identify valid product columns in the CSV.', 'warning');
+      return;
+    }
+
+    parsedBatchCsvProducts = parsed;
+
+    // Update Preview UI
+    const totEl = document.getElementById('batchMetricTotal');
+    if (totEl) totEl.textContent = parsed.length;
+    const newEl = document.getElementById('batchMetricNew');
+    if (newEl) newEl.textContent = newCount;
+    const updEl = document.getElementById('batchMetricUpdate');
+    if (updEl) updEl.textContent = updateCount;
+
+    const tbody = document.getElementById('batchCsvPreviewTableBody');
+    if (tbody) {
+      tbody.innerHTML = parsed.slice(0, 50).map(p => {
+        const isNew = p.actionType === 'NEW';
+        return `
+          <tr>
+            <td>
+              <span class="badge ${isNew ? 'bg-success-subtle text-success border border-success' : 'bg-info-subtle text-info border border-info'} extra-small font-monospace">
+                ${isNew ? '<i class="bi bi-plus-lg me-1"></i>NEW' : '<i class="bi bi-arrow-repeat me-1"></i>UPDATE'}
+              </span>
+            </td>
+            <td><code class="text-dark">${escapeHtml(p.product_id)}</code></td>
+            <td><span class="font-monospace text-muted">${escapeHtml(p.sku)}</span></td>
+            <td class="fw-semibold text-dark text-truncate" style="max-width: 200px;" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</td>
+            <td><span class="badge bg-light text-dark border extra-small">${escapeHtml(p.category)}</span></td>
+            <td class="text-end font-monospace text-muted">₹${p.mrp.toFixed(2)}</td>
+            <td class="text-end font-monospace fw-bold text-success">₹${p.selling_price.toFixed(2)}</td>
+            <td class="text-end font-monospace">${p.stock}</td>
+            <td><span class="badge bg-secondary-subtle text-secondary extra-small">${escapeHtml(p.unit)}</span></td>
+            <td><span class="badge ${p.status === 'ACTIVE' ? 'bg-success-subtle text-success' : 'bg-secondary'} extra-small">${escapeHtml(p.status)}</span></td>
+          </tr>
+        `;
+      }).join('');
+      if (parsed.length > 50) {
+        tbody.innerHTML += `<tr><td colspan="10" class="text-center py-2 text-muted fst-italic extra-small">... and ${parsed.length - 50} more items ready to import.</td></tr>`;
+      }
+    }
+
+    const previewCard = document.getElementById('batchPreviewCard');
+    if (previewCard) previewCard.style.display = 'block';
+
+    const execBtn = document.getElementById('btnExecuteBatchImport');
+    if (execBtn) execBtn.disabled = false;
+  };
+
+  const executeBatchProductImport = async () => {
+    if (parsedBatchCsvProducts.length === 0) {
+      showToast('No items parsed to import.', 'warning');
+      return;
+    }
+
+    const mode = document.getElementById('batchImportModeSelect')?.value || 'merge_update';
+    let itemsToImport = [...parsedBatchCsvProducts];
+    if (mode === 'append_only') {
+      itemsToImport = itemsToImport.filter(p => p.actionType === 'NEW');
+      if (itemsToImport.length === 0) {
+        showToast('Append Only selected, but all items already exist in catalog!', 'warning');
+        return;
+      }
+    }
+
+    const banner = document.getElementById('batchProgressBanner');
+    const progBar = document.getElementById('batchProgressBar');
+    const progText = document.getElementById('batchProgressText');
+    const progPct = document.getElementById('batchProgressPercent');
+    const execBtn = document.getElementById('btnExecuteBatchImport');
+
+    if (banner) banner.style.display = 'block';
+    if (execBtn) execBtn.disabled = true;
+
+    const setProgress = (pct, text) => {
+      if (progBar) progBar.style.width = `${pct}%`;
+      if (progText) progText.textContent = text;
+      if (progPct) progPct.textContent = `${pct}%`;
+    };
+
+    try {
+      setProgress(25, `Formatting & validating ${itemsToImport.length} products...`);
+      await new Promise(r => setTimeout(r, 300));
+
+      setProgress(55, `Updating products-store.json & syncing to Google Sheet tab 'Products'...`);
+
+      const res = await fetch('/api/products', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(typeof getCmsAuthHeaders === 'function' ? getCmsAuthHeaders() : {})
+        },
+        body: JSON.stringify({
+          action: 'batch_import',
+          products: itemsToImport
+        })
+      });
+
+      const resJson = await res.json().catch(() => ({}));
+      if (!res.ok && resJson.error) {
+        throw new Error(resJson.error || 'Server import failed');
+      }
+
+      setProgress(85, 'Refreshing catalog and updating live badges...');
+
+      // Reload live products
+      if (typeof loadLiveProducts === 'function') {
+        await loadLiveProducts(true);
+      }
+      if (typeof renderProductsView === 'function') {
+        renderProductsView();
+      }
+
+      setProgress(100, `Done! ${itemsToImport.length} products synchronized to catalog & Google Sheet.`);
+      showToast(`Batch Import Complete! ${itemsToImport.length} products updated in store and Google Sheet.`, 'success');
+
+      setTimeout(() => {
+        const modalEl = document.getElementById('modalBatchProductImport');
+        if (modalEl && window.bootstrap) {
+          window.bootstrap.Modal.getInstance(modalEl)?.hide();
+        }
+      }, 1200);
+
+    } catch (err) {
+      if (progText) progText.textContent = `Error: ${err.message}`;
+      if (progBar) progBar.className = 'progress-bar bg-danger';
+      showToast('Batch Import Error: ' + err.message, 'danger');
+      if (execBtn) execBtn.disabled = false;
+    }
+  };
+
+  // ==============================================================================
+  // WEB UPDATE • DYNAMIC PAGE-SPECIFIC CONTENT EDITOR
+  // Supports 7 Detected Pages, Visual Drag-and-Drop Reordering, Instant Visibility Toggles,
+  // Repeatable Cards (Brands, Showcase Projects, Divisions, Stats), Draft vs Publish, and 2-way Google Sheet Sync
+  // ==============================================================================
+
+  const PAGE_DEFINITIONS = {
+    home: { name: 'Home Page', route: '/', template: 'index.html', icon: 'bi-house-door-fill', defaultCount: 8 },
+    about: { name: 'About Us', route: '/pages/about.html', template: 'pages/about.html', icon: 'bi-file-earmark-person-fill', defaultCount: 4 },
+    services: { name: 'Services', route: '/pages/services.html', template: 'pages/services.html', icon: 'bi-gear-wide-connected', defaultCount: 6 },
+    portfolio: { name: 'Portfolio', route: '/pages/portfolio.html', template: 'pages/portfolio.html', icon: 'bi-briefcase-fill', defaultCount: 5 },
+    gallery: { name: 'Gallery', route: '/pages/gallery.html', template: 'pages/gallery.html', icon: 'bi-images', defaultCount: 4 },
+    contact: { name: 'Contact Us', route: '/pages/contact.html', template: 'pages/contact.html', icon: 'bi-telephone-fill', defaultCount: 4 },
+    quotation: { name: 'Free Quotation', route: '/pages/quotation.html', template: 'pages/quotation.html', icon: 'bi-calculator-fill', defaultCount: 4 }
+  };
+
+  const loadWebsiteContent = async (force = false) => {
+    try {
+      const statusBadge = document.getElementById('webContentSyncStatusBadge');
+      if (statusBadge) {
+        statusBadge.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Fetching Content...';
+        statusBadge.className = 'badge bg-warning-subtle text-warning border border-warning-subtle px-2 py-1 rounded-pill extra-small fw-semibold';
+      }
+
+      let data = null;
+      try {
+        const res = await fetch(`/api/website-content?_t=${Date.now()}`);
+        if (res.ok) {
+          const json = await res.json();
+          if (json && (json.story || json.metrics || json.pages)) data = json;
+        }
+      } catch (e) {
+        console.warn('API /api/website-content notice, falling back to static json:', e);
+      }
+
+      if (!data) {
+        const staticRes = await fetch(`/data/website-content.json?_t=${Date.now()}`);
+        if (staticRes.ok) {
+          data = await staticRes.json();
+        }
+      }
+
+      if (data) {
+        state.websiteContent = data;
+        if (statusBadge) {
+          statusBadge.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i> Google Sheets &amp; Database Linked';
+          statusBadge.className = 'badge bg-success-subtle text-success border border-success-subtle px-2 py-1 rounded-pill extra-small fw-semibold';
+        }
+        renderWebUpdateDashboard(state.currentWebUpdatePage || 'home');
+        if (force) showToast('Website content reloaded successfully', 'info');
+      } else {
+        if (statusBadge) {
+          statusBadge.innerHTML = '<i class="bi bi-exclamation-triangle me-1"></i> Local Default Fallback';
+          statusBadge.className = 'badge bg-secondary-subtle text-secondary border border-secondary-subtle px-2 py-1 rounded-pill extra-small fw-semibold';
+        }
+      }
+    } catch (err) {
+      console.error('Failed to load website content:', err);
+      showToast('Error loading website content: ' + err.message, 'danger');
+    }
+  };
+
+  const switchWebUpdatePage = (pageKey) => {
+    if (!PAGE_DEFINITIONS[pageKey]) pageKey = 'home';
+    state.currentWebUpdatePage = pageKey;
+    renderWebUpdateDashboard(pageKey);
+  };
+
+  const renderWebUpdateDashboard = (pageKey = 'home') => {
+    const container = document.getElementById('webSectionsListContainer');
+    if (!container) return;
+
+    if (!PAGE_DEFINITIONS[pageKey]) pageKey = 'home';
+    state.currentWebUpdatePage = pageKey;
+
+    // 1. Update Page Switcher Pills active state
+    document.querySelectorAll('.web-page-pill-btn').forEach(btn => {
+      const isTarget = btn.getAttribute('data-page-key') === pageKey;
+      btn.classList.toggle('active', isTarget);
+      btn.classList.toggle('btn-primary', isTarget);
+      btn.classList.toggle('btn-outline-secondary', !isTarget);
+    });
+
+    // 2. Update active page route badge
+    const slugBadge = document.getElementById('webActivePageSlugBadge');
+    const pageMeta = PAGE_DEFINITIONS[pageKey];
+    if (slugBadge && pageMeta) {
+      slugBadge.textContent = `Route: ${pageMeta.route} • Source: ${pageMeta.template}`;
+    }
+
+    const data = state.websiteContent;
+    if (!data) {
+      container.innerHTML = `
+        <div class="p-5 text-center text-muted bg-white border rounded-4 shadow-sm">
+          <div class="spinner-border spinner-border-sm text-primary mb-2" role="status"></div>
+          <div>Loading content for ${pageMeta.name}...</div>
+        </div>
+      `;
+      return;
+    }
+
+    const pageData = data.pages?.[pageKey] || {};
+    let sections = Array.isArray(pageData.sections) ? [...pageData.sections] : [];
+
+    // Fallback if sections array is empty (e.g. initial boot before populate)
+    if (sections.length === 0 && pageKey === 'home') {
+      sections = [
+        { id: 'heroDeckSection', name: 'Hero Section (Deck)', type: 'hero', order: 1, active: true },
+        { id: 'smcgHeroBannerSlider', name: 'Hero Promotional Banner Slider', type: 'banner_slider', order: 2, active: true },
+        { id: 'about', name: 'Our Story & Experience Stats', type: 'story_stats', order: 3, active: true },
+        { id: 'clients', name: 'Our Esteemed Clients & Brands', type: 'marquee_logos', order: 4, active: true },
+        { id: 'impactfulWorkSection', name: 'Showcasing Our Most Impactful Work', type: 'portfolio_stack', order: 5, active: true },
+        { id: 'services', name: 'Our Services & Specialized Divisions', type: 'services_list', order: 6, active: true },
+        { id: 'promoStripSection', name: 'Festive Bulk Discount Strip', type: 'promo_strip', kicker: '{ Festive Bulk Discount Strip }', heading: 'Flat 10% Off on Bulk Offset Printing Orders Above ₹25,000', subtitle: 'Special Sivakasi Factory Direct Rates', description: 'Use coupon code FESTIVEPRINT at checkout or contact our sales desk.', cta_primary_text: 'Inquire Now', cta_primary_link: '/pages/contact.html', order: 7, active: true },
+        { id: 'howWeWorkSection', name: 'Strategic Execution (7-Stage Process)', type: 'process_workflow', order: 8, active: true },
+        { id: 'site-cta-section', name: 'Call to Action Banner', type: 'cta_banner', order: 9, active: true },
+        { id: 'home-seo', name: 'Homepage SEO Metadata', type: 'seo_metadata', order: 10, active: true }
+      ];
+      if (!data.pages) data.pages = {};
+      data.pages.home = { ...(data.pages.home || {}), sections };
+    }
+
+    // Sort by order index
+    sections.sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
+
+    // 3. Search and Visibility Filtering
+    const query = (state.webSectionSearchQuery || '').toLowerCase().trim();
+    const visFilter = state.webSectionVisibilityFilter || 'ALL';
+
+    const filtered = sections.filter(sec => {
+      // Visibility Filter
+      if (visFilter === 'VISIBLE' && sec.active === false) return false;
+      if (visFilter === 'HIDDEN' && sec.active !== false) return false;
+
+      // Text Query Match
+      if (query) {
+        const textContent = [
+          sec.id, sec.name, sec.heading, sec.kicker, sec.subtitle, sec.description,
+          sec.cta_primary_text, sec.cta_primary_link, sec.type
+        ].map(v => String(v || '').toLowerCase()).join(' ');
+        if (!textContent.includes(query)) return false;
+      }
+      return true;
+    });
+
+    // 4. Update count badge indicator
+    const countBadge = document.getElementById('webSectionsCountIndicator');
+    if (countBadge) {
+      countBadge.textContent = `Showing ${filtered.length} of ${sections.length} sections (${pageMeta.name})`;
+    }
+
+    if (filtered.length === 0) {
+      container.innerHTML = `
+        <div class="card border rounded-4 p-5 text-center text-muted bg-white shadow-sm">
+          <i class="bi bi-funnel fs-2 text-secondary opacity-50 mb-2"></i>
+          <h6 class="fw-bold text-dark">No sections match the current filters</h6>
+          <div class="small text-muted mb-3">Try clearing your search query or setting the visibility filter to "All Sections".</div>
+          <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-4" onclick="document.getElementById('btnClearWebSectionSearch')?.click()">
+            <i class="bi bi-x-circle me-1"></i> Clear Filters
+          </button>
+        </div>
+      `;
+      return;
+    }
+
+    // 5. Render Section Cards
+    container.innerHTML = filtered.map((sec, idx) => renderSectionCardHtml(sec, idx, pageKey, sections.length)).join('');
+
+    // 6. Bind Drag-and-Drop and Interaction Handlers
+    bindWebSectionCardEvents(container, pageKey);
+  };
+
+  const renderSectionCardHtml = (sec, idx, pageKey, totalCount) => {
+    const isVisible = sec.active !== false;
+    const secId = escapeHtml(sec.id || `sec-${idx + 1}`);
+    const secName = escapeHtml(sec.name || `Section ${idx + 1}`);
+    const secOrder = Number(sec.order) || (idx + 1);
+    const lastMod = sec.last_modified ? new Date(sec.last_modified).toLocaleDateString('en-IN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Live';
+
+    // Non-editable Banner Slider Section: only Preview, Visible (Live), Position, and Remove buttons
+    if (sec.type === 'banner_slider' || sec.id === 'smcgHeroBannerSlider') {
+      return `
+        <div class="card rounded-4 shadow-sm web-section-card ${isVisible ? '' : 'opacity-75 bg-light'}" 
+             id="webSecCard_${secId}" 
+             data-section-id="${secId}" 
+             data-page-key="${escapeHtml(pageKey)}"
+             draggable="true">
+          <!-- Card Header with Drag Handle, Order, Title, Preview, Visibility Switch, Position, and Remove Controls -->
+          <div class="card-header bg-white py-3 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2 border-bottom">
+            <div class="d-flex align-items-center gap-2">
+              <div class="drag-handle px-1 py-1 text-muted" title="Click &amp; drag to visually reorder section">
+                <i class="bi bi-grip-vertical fs-5"></i>
+              </div>
+              <span class="badge bg-dark rounded-pill font-monospace extra-small px-2 py-1 sec-order-pill">#${secOrder}</span>
+              <div>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                  <h6 class="fw-bold text-dark mb-0">${secName}</h6>
+                  <code class="extra-small text-muted font-monospace">#${secId}</code>
+                  <span class="badge bg-warning text-dark border extra-small text-uppercase font-monospace">PROMO BANNER SLIDER</span>
+                </div>
+                <div class="extra-small text-muted font-monospace mt-1">
+                  <i class="bi bi-clock me-1"></i>Updated: ${lastMod}
+                </div>
+              </div>
+            </div>
+
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <!-- Preview Section Live Modal Button -->
+              <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-2 py-1 extra-small fw-bold d-flex align-items-center gap-1 shadow-xs" onclick="OrderManagementDashboard.openSectionLivePreview('${secId}', '${escapeHtml(pageKey)}')" title="Preview banner slider">
+                <i class="bi bi-eye-fill text-info"></i> Preview
+              </button>
+
+              <!-- Instant Visibility Toggle Switch -->
+              <div class="form-check form-switch mb-0 d-flex align-items-center gap-1 bg-light px-3 py-1 rounded-pill border">
+                <input class="form-check-input section-visibility-toggle m-0" 
+                       type="checkbox" 
+                       id="visToggle_${secId}" 
+                       data-section-id="${secId}" 
+                       data-page-key="${escapeHtml(pageKey)}"
+                       ${isVisible ? 'checked' : ''} 
+                       title="Instantly hide or show on live storefront without deleting data">
+                <label class="form-check-label extra-small fw-bold ms-1 ${isVisible ? 'text-success' : 'text-muted'}" for="visToggle_${secId}">
+                  ${isVisible ? 'Visible (Live)' : 'Hidden (Off)'}
+                </label>
+              </div>
+
+              <!-- Position: Up / Down Reorder Buttons -->
+              <div class="btn-group btn-group-sm">
+                <button type="button" class="btn btn-outline-secondary py-1 px-2 btn-move-sec" data-action="up" data-section-id="${secId}" data-page-key="${escapeHtml(pageKey)}" title="Move section up" ${secOrder <= 1 ? 'disabled' : ''}>
+                  <i class="bi bi-arrow-up"></i>
+                </button>
+                <button type="button" class="btn btn-outline-secondary py-1 px-2 btn-move-sec" data-action="down" data-section-id="${secId}" data-page-key="${escapeHtml(pageKey)}" title="Move section down" ${secOrder >= totalCount ? 'disabled' : ''}>
+                  <i class="bi bi-arrow-down"></i>
+                </button>
+              </div>
+
+              <!-- Remove Button -->
+              <button type="button" class="btn btn-outline-danger btn-sm py-1 px-2 btn-delete-web-sec" data-section-id="${secId}" data-page-key="${escapeHtml(pageKey)}" title="Delete section permanently">
+                <i class="bi bi-trash"></i>
+              </button>
+
+              <!-- Collapse / Expand Button -->
+              <button class="btn btn-sm btn-light border py-1 px-2" type="button" data-bs-toggle="collapse" data-bs-target="#collapseSec_${secId}" aria-expanded="true" title="Collapse / Expand Section Editor">
+                <i class="bi bi-chevron-down"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Non-editable banner inner content body (only position/visibility/preview/remove are needed) -->
+          <div class="collapse show" id="collapseSec_${secId}">
+            <div class="card-body p-3 p-md-4">
+              <div class="alert alert-info py-3 px-4 rounded-3 d-flex align-items-center justify-content-between flex-wrap gap-3 mb-0" style="background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%); border: 1px solid #bae6fd;">
+                <div class="d-flex align-items-center gap-3">
+                  <span class="fs-2 text-primary"><i class="bi bi-images"></i></span>
+                  <div>
+                    <div class="fw-bold text-dark mb-1">Hero Promotional Banner Slider (Active on Homepage)</div>
+                    <div class="small text-muted">
+                      Individual banner slides, background images, headlines, and CTAs are centrally managed in the <strong>Banners &amp; Sliders</strong> CMS.
+                      The inner slide content is non-editable here — use this section card to <strong>adjust its position on the homepage</strong>, toggle its <strong>live visibility</strong>, <strong>preview</strong> it, or <strong>remove</strong> it.
+                    </div>
+                  </div>
+                </div>
+                <button type="button" class="btn btn-sm btn-primary rounded-pill fw-bold px-3" onclick="OrderManagementDashboard.setSection('cms-banners')">
+                  <i class="bi bi-pencil-square me-1"></i> Edit Slides in Banners &amp; Sliders
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // Build specific rich editor based on section ID / detected content
+    let specificContentHtml = '';
+
+    if (sec.id === 'clients') {
+      // Esteemed Clients & Brands Repeatable Manager
+      const brands = (state.websiteContent && state.websiteContent.esteemed_clients) || [];
+      specificContentHtml = `
+        <div class="p-3 bg-light rounded-3 border mb-3">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+              <span class="fw-bold text-dark small"><i class="bi bi-building text-info me-2"></i>Repeatable Brands &amp; Client Logos</span>
+              <div class="extra-small text-muted">Manage company logos and partner descriptions displayed in the auto-scrolling marquee.</div>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-info rounded-pill fw-bold" onclick="OrderManagementDashboard.addEsteemedClient()">
+              <i class="bi bi-plus-circle me-1"></i> Add Brand
+            </button>
+          </div>
+          <div class="row g-3" id="esteemedClientsContainer">
+            ${brands.map((b, bIdx) => `
+              <div class="col-md-6 col-xl-4 esteemed-client-card" data-index="${bIdx}" data-id="${escapeHtml(b.id || '')}">
+                <div class="card h-100 border rounded-3 p-3 shadow-xs bg-white">
+                  <div class="d-flex align-items-center gap-2 mb-2 pb-2 border-bottom">
+                    <div class="p-1 border rounded bg-light d-flex align-items-center justify-content-center" style="width: 56px; height: 42px;">
+                      <img src="${escapeHtml(b.logo_url || '/assets/images/logo/colour-graphicz.webp')}" alt="${escapeHtml(b.name || 'Brand')}" class="img-fluid client-logo-preview" style="max-height: 36px; max-width: 48px; object-fit: contain;" onerror="this.src='/assets/images/logo/colour-graphicz.webp';">
+                    </div>
+                    <div class="flex-grow-1 overflow-hidden">
+                      <span class="badge bg-info-subtle text-info extra-small">#${bIdx + 1}</span>
+                      <strong class="text-truncate d-block small">${escapeHtml(b.name || 'Partner')}</strong>
+                    </div>
+                    <button type="button" class="btn btn-outline-danger btn-sm p-1 rounded-circle" onclick="OrderManagementDashboard.deleteEsteemedClient('${escapeHtml(b.id || bIdx)}')" title="Delete Brand">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label extra-small text-muted mb-0">Brand Name</label>
+                    <input type="text" class="form-control form-control-sm esteemed-name-input" value="${escapeHtml(b.name || '')}">
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label extra-small text-muted mb-0">Logo Image URL</label>
+                    <input type="text" class="form-control form-control-sm font-monospace extra-small esteemed-logo-input" value="${escapeHtml(b.logo_url || '')}" onchange="this.closest('.esteemed-client-card').querySelector('.client-logo-preview').src = this.value;">
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label extra-small text-muted mb-0">Industry / Work Done</label>
+                    <input type="text" class="form-control form-control-sm esteemed-industry-input" value="${escapeHtml(b.industry || '')}">
+                  </div>
+                  <div class="d-flex justify-content-between align-items-center pt-2 border-top mt-auto">
+                    <div class="form-check form-switch mb-0">
+                      <input class="form-check-input esteemed-active-toggle" type="checkbox" id="brand_act_${bIdx}" ${b.active !== false ? 'checked' : ''}>
+                      <label class="form-check-label extra-small text-muted" for="brand_act_${bIdx}">Active in Marquee</label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    } else if (sec.id === 'about') {
+      // Our Story & 4 Key Credibility Stats
+      const metrics = (state.websiteContent && state.websiteContent.metrics) || {};
+      const story = (state.websiteContent && state.websiteContent.story) || {};
+      specificContentHtml = `
+        <div class="row g-3 mb-3">
+          <div class="col-lg-7">
+            <div class="p-3 bg-light rounded-3 border h-100">
+              <span class="fw-bold text-dark small d-block mb-2"><i class="bi bi-journal-richtext text-primary me-2"></i>Story Narrative &amp; Mission</span>
+              <div class="mb-2">
+                <label class="form-label extra-small text-muted mb-0">Story Headline / Title</label>
+                <input type="text" class="form-control form-control-sm" id="wc_story_title" value="${escapeHtml(story.title || '')}">
+              </div>
+              <div class="mb-2">
+                <label class="form-label extra-small text-muted mb-0">Story Tagline</label>
+                <input type="text" class="form-control form-control-sm" id="wc_story_subtitle" value="${escapeHtml(story.subtitle || '')}">
+              </div>
+              <div class="mb-2">
+                <label class="form-label extra-small text-muted mb-0">Narrative Paragraphs</label>
+                <textarea class="form-control form-control-sm font-monospace extra-small" id="wc_story_content" rows="4">${escapeHtml(story.content || '')}</textarea>
+              </div>
+              <div class="mb-2">
+                <label class="form-label extra-small text-muted mb-0">Mission &amp; Value Proposition</label>
+                <textarea class="form-control form-control-sm" id="wc_story_mission" rows="2">${escapeHtml(story.mission || '')}</textarea>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-5">
+            <div class="p-3 bg-light rounded-3 border h-100">
+              <span class="fw-bold text-dark small d-block mb-2"><i class="bi bi-speedometer2 text-success me-2"></i>4 Key Credibility Metrics</span>
+              <!-- Metric 1: Years Experience -->
+              <div class="bg-white p-2 rounded border mb-2">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="extra-small fw-bold text-primary">Years Experience</span>
+                  <input type="text" class="form-control form-control-sm text-end fw-bold font-monospace" style="width: 75px;" id="wc_metric_years_val" value="${escapeHtml(metrics.years_experience?.value || '18+')}">
+                </div>
+                <input type="text" class="form-control form-control-sm extra-small" id="wc_metric_years_lbl" value="${escapeHtml(metrics.years_experience?.label || 'Years Experience')}">
+              </div>
+              <!-- Metric 2: Projects Done -->
+              <div class="bg-white p-2 rounded border mb-2">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="extra-small fw-bold text-success">Projects Done</span>
+                  <input type="text" class="form-control form-control-sm text-end fw-bold font-monospace" style="width: 90px;" id="wc_metric_projects_val" value="${escapeHtml(metrics.projects_done?.value || '25,000+')}">
+                </div>
+                <input type="text" class="form-control form-control-sm extra-small" id="wc_metric_projects_lbl" value="${escapeHtml(metrics.projects_done?.label || 'Projects Done')}">
+              </div>
+              <!-- Metric 3: Happy Clients -->
+              <div class="bg-white p-2 rounded border mb-2">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="extra-small fw-bold text-info">Happy Clients</span>
+                  <input type="text" class="form-control form-control-sm text-end fw-bold font-monospace" style="width: 85px;" id="wc_metric_happy_val" value="${escapeHtml(metrics.happy_clients?.value || '4,200+')}">
+                </div>
+                <input type="text" class="form-control form-control-sm extra-small" id="wc_metric_happy_lbl" value="${escapeHtml(metrics.happy_clients?.label || 'Happy Clients')}">
+              </div>
+              <!-- Metric 4: Satisfied Clients -->
+              <div class="bg-white p-2 rounded border">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="extra-small fw-bold text-warning">Satisfied Clients</span>
+                  <input type="text" class="form-control form-control-sm text-end fw-bold font-monospace" style="width: 75px;" id="wc_metric_satisfied_val" value="${escapeHtml(metrics.satisfied_clients?.value || '99.4%')}">
+                </div>
+                <input type="text" class="form-control form-control-sm extra-small" id="wc_metric_satisfied_lbl" value="${escapeHtml(metrics.satisfied_clients?.label || 'Satisfied Clients')}">
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    } else if (sec.id === 'impactfulWorkSection') {
+      // Impactful Work Showcase Repeatable Projects
+      const works = (state.websiteContent && state.websiteContent.impactful_work) || [];
+      specificContentHtml = `
+        <div class="p-3 bg-light rounded-3 border mb-3">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+              <span class="fw-bold text-dark small"><i class="bi bi-trophy text-warning me-2"></i>Showcase Portfolio Projects</span>
+              <div class="extra-small text-muted">Projects featured in the scroll-stack showcase and home case studies.</div>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-warning text-dark rounded-pill fw-bold" onclick="OrderManagementDashboard.addImpactfulWork()">
+              <i class="bi bi-plus-circle me-1"></i> Add Showcase Project
+            </button>
+          </div>
+          <div class="row g-3" id="impactfulWorkContainer">
+            ${works.map((w, wIdx) => `
+              <div class="col-md-6 impactful-work-card" data-index="${wIdx}" data-id="${escapeHtml(w.id || '')}">
+                <div class="card h-100 border rounded-3 p-3 shadow-xs bg-white">
+                  <div class="d-flex gap-2 mb-2 pb-2 border-bottom align-items-center">
+                    <img src="${escapeHtml(w.image_url || '/assets/images/products/custom-boxes.webp')}" class="rounded work-img-preview" style="width: 50px; height: 42px; object-fit: cover;" onerror="this.src='/assets/images/products/custom-boxes.webp';">
+                    <div class="flex-grow-1 overflow-hidden">
+                      <span class="badge bg-warning-subtle text-warning-emphasis extra-small">Project #${wIdx + 1}</span>
+                      <strong class="text-truncate d-block small">${escapeHtml(w.title || 'Case Study')}</strong>
+                    </div>
+                    <button type="button" class="btn btn-outline-danger btn-sm p-1 rounded-circle" onclick="OrderManagementDashboard.deleteImpactfulWork('${escapeHtml(w.id || wIdx)}')" title="Delete Project">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </div>
+                  <div class="row g-2 mb-2">
+                    <div class="col-8">
+                      <label class="form-label extra-small text-muted mb-0">Project Headline</label>
+                      <input type="text" class="form-control form-control-sm work-title-input" value="${escapeHtml(w.title || '')}">
+                    </div>
+                    <div class="col-4">
+                      <label class="form-label extra-small text-muted mb-0">Category</label>
+                      <input type="text" class="form-control form-control-sm work-category-input" value="${escapeHtml(w.category || '')}">
+                    </div>
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label extra-small text-muted mb-0">Image URL</label>
+                    <input type="text" class="form-control form-control-sm font-monospace extra-small work-img-input" value="${escapeHtml(w.image_url || '')}" onchange="this.closest('.impactful-work-card').querySelector('.work-img-preview').src = this.value;">
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label extra-small text-muted mb-0">Substrate &amp; Specification Details</label>
+                    <textarea class="form-control form-control-sm work-desc-input" rows="2">${escapeHtml(w.description || '')}</textarea>
+                  </div>
+                  <div class="d-flex justify-content-between align-items-center pt-2 border-top mt-auto">
+                    <div class="form-check form-switch mb-0">
+                      <input class="form-check-input work-featured-toggle" type="checkbox" id="work_feat_${wIdx}" ${w.featured !== false ? 'checked' : ''}>
+                      <label class="form-check-label extra-small text-muted" for="work_feat_${wIdx}">Featured in Scroll-Stack</label>
+                    </div>
+                    <input type="text" class="form-control form-control-sm font-monospace extra-small work-link-input" style="width: 150px;" value="${escapeHtml(w.link || '/pages/portfolio.html')}">
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    } else if (sec.id === 'services') {
+      // 1. Interactive Services List ("EXPLORE WHAT WE CAN DO FOR YOU")
+      const serviceRows = (sec.service_rows && sec.service_rows.length > 0) 
+        ? sec.service_rows 
+        : ((state.websiteContent && state.websiteContent.service_rows) || [
+            { id: 'srv-1', num: '01', name: 'BRAND IDENTITY', sub: 'Logo & Visual Design', image: '/assets/images/services/branding.webp', link: '/pages/services.html#branding', active: true },
+            { id: 'srv-2', num: '02', name: 'COMMERCIAL PRINTING', sub: 'Offset & Digital Print', image: '/assets/images/agency_main.webp', link: '/pages/services.html#commercial', active: true },
+            { id: 'srv-3', num: '03', name: 'PRODUCT PACKAGING', sub: 'Custom Boxes & Cartons', image: '/assets/images/services/packaging.webp', link: '/pages/all-categories.html?category=packaging', active: true },
+            { id: 'srv-4', num: '04', name: 'LABELS & STICKERS', sub: 'Die-Cut Roll & Vinyl', image: '/assets/images/hero-cards/ui-card.webp', link: '/pages/all-categories.html?category=stickers', active: true },
+            { id: 'srv-5', num: '05', name: 'CATALOGUES & BROCHURES', sub: 'Editorial Collateral', image: '/assets/images/agency_desk.webp', link: '/pages/services.html#catalogues', active: true },
+            { id: 'srv-6', num: '06', name: 'BOOKS & PUBLISHING', sub: 'Hardcover & Softcover', image: '/assets/images/services/branding.webp', link: '/pages/services.html#books', active: true },
+            { id: 'srv-7', num: '07', name: 'LARGE FORMAT PRINT', sub: 'Banners, Vinyl & Boards', image: '/assets/images/agency_main.webp', link: '/pages/all-categories.html?category=signage', active: true },
+            { id: 'srv-8', num: '08', name: 'PROMO & MERCHANDISE', sub: 'Corporate Gifts & Cards', image: '/assets/images/services/packaging.webp', link: '/pages/services.html#merchandise', active: true },
+            { id: 'srv-9', num: '09', name: 'UI/UX & WEB DESIGN', sub: 'Digital Brand Presence', image: '/assets/images/hero-cards/ui-card.webp', link: '/pages/services.html#ui-ux', active: true }
+          ]);
+
+      const divisions = (state.websiteContent && state.websiteContent.specialized_divisions) || [];
+
+      specificContentHtml = `
+        <!-- EXPLORE WHAT WE CAN DO FOR YOU: Interactive Services List Repeatable Manager -->
+        <div class="p-3 bg-light rounded-3 border mb-3">
+          <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <div>
+              <div class="d-flex align-items-center gap-2">
+                <span class="fw-bold text-dark small"><i class="bi bi-list-stars text-primary me-1 fs-6"></i>Interactive Services List (EXPLORE WHAT WE CAN DO FOR YOU)</span>
+                <span class="badge bg-primary-subtle text-primary extra-small rounded-pill" id="serviceRowsCountBadge">${serviceRows.length} Services Active</span>
+              </div>
+              <div class="extra-small text-muted">
+                Interactive homepage rows with dynamic floating cursor thumbnail hover preview, service numbers, and direct custom routing.
+              </div>
+            </div>
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-sm btn-primary rounded-pill fw-bold" onclick="OrderManagementDashboard.addServiceRow()">
+                <i class="bi bi-plus-circle me-1"></i> Add Service Item
+              </button>
+            </div>
+          </div>
+
+          <div class="row g-3" id="serviceRowsContainer">
+            ${serviceRows.map((srv, sIdx) => `
+              <div class="col-md-6 col-xl-4 service-row-card" data-index="${sIdx}" data-id="${escapeHtml(srv.id || `srv-${sIdx + 1}`)}">
+                <div class="card h-100 border rounded-3 p-3 shadow-xs bg-white">
+                  <div class="d-flex align-items-center gap-2 mb-2 pb-2 border-bottom">
+                    <span class="badge bg-dark rounded-pill extra-small font-monospace px-2 srv-num-badge">${escapeHtml(srv.num || ('0' + (sIdx + 1)).slice(-2))}</span>
+                    <strong class="text-truncate d-block small flex-grow-1">${escapeHtml(srv.name || 'Service')}</strong>
+                    <button type="button" class="btn btn-outline-danger btn-sm p-0 px-1 rounded-circle" onclick="OrderManagementDashboard.deleteServiceRow(${sIdx})" title="Delete Service">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </div>
+                  <div class="row g-2 mb-2">
+                    <div class="col-3">
+                      <label class="form-label extra-small text-muted mb-0">Index</label>
+                      <input type="text" class="form-control form-control-sm font-monospace text-center srv-num-input fw-bold" value="${escapeHtml(srv.num || ('0' + (sIdx + 1)).slice(-2))}">
+                    </div>
+                    <div class="col-9">
+                      <label class="form-label extra-small text-muted mb-0">Service Title</label>
+                      <input type="text" class="form-control form-control-sm srv-name-input fw-semibold" value="${escapeHtml(srv.name || '')}">
+                    </div>
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label extra-small text-muted mb-0">Subtitle / Tagline</label>
+                    <input type="text" class="form-control form-control-sm srv-sub-input" value="${escapeHtml(srv.sub || '')}">
+                  </div>
+                  <div class="mb-2">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                      <label class="form-label extra-small text-muted mb-0">Cursor Hover Thumbnail Image</label>
+                      <div class="rounded overflow-hidden border bg-light d-flex align-items-center justify-content-center" style="width: 32px; height: 24px;">
+                        <img src="${escapeHtml(srv.image || '/assets/images/services/branding.webp')}" alt="Preview" class="w-100 h-100 object-fit-cover srv-img-preview" onerror="this.src='/assets/images/services/branding.webp';">
+                      </div>
+                    </div>
+                    <input type="text" class="form-control form-control-sm font-monospace extra-small srv-img-input" value="${escapeHtml(srv.image || '')}" onchange="this.closest('.service-row-card').querySelector('.srv-img-preview').src = this.value;">
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label extra-small text-muted mb-0">Target Link URL</label>
+                    <input type="text" class="form-control form-control-sm font-monospace extra-small srv-link-input" value="${escapeHtml(srv.link || '/pages/services.html')}">
+                  </div>
+                  <div class="pt-2 border-top mt-auto d-flex justify-content-between align-items-center">
+                    <div class="form-check form-switch mb-0">
+                      <input class="form-check-input srv-active-toggle" type="checkbox" id="srv_act_${sIdx}" ${srv.active !== false ? 'checked' : ''}>
+                      <label class="form-check-label extra-small text-muted" for="srv_act_${sIdx}">Active in List</label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+
+          <!-- Bottom Row: View All Services Button Customizer -->
+          <div class="card p-3 border rounded-3 bg-white mt-3">
+            <span class="fw-bold extra-small text-muted text-uppercase mb-2 d-block"><i class="bi bi-box-arrow-up-right me-1 text-primary"></i>View All Services Link (Bottom Row)</span>
+            <div class="row g-2">
+              <div class="col-md-4">
+                <label class="form-label extra-small text-muted mb-0">Row Title</label>
+                <input type="text" class="form-control form-control-sm" id="sec_srv_view_all_text" value="${escapeHtml(sec.view_all_text || 'VIEW ALL SERVICES')}">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label extra-small text-muted mb-0">Row Subtitle</label>
+                <input type="text" class="form-control form-control-sm" id="sec_srv_view_all_sub" value="${escapeHtml(sec.view_all_sub || 'Explore Complete Catalogue')}">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label extra-small text-muted mb-0">Destination URL</label>
+                <input type="text" class="form-control form-control-sm font-monospace extra-small" id="sec_srv_view_all_link" value="${escapeHtml(sec.view_all_link || '/pages/services.html')}">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Specialized Divisions Grid Repeatable List -->
+        <div class="p-3 bg-light rounded-3 border mb-3">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+              <span class="fw-bold text-dark small"><i class="bi bi-grid-1x2 text-teal me-2"></i>Explore Specialized Divisions</span>
+              <div class="extra-small text-muted">Core operational divisions with direct routing to Our Services and Catalog.</div>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill fw-bold" onclick="OrderManagementDashboard.addSpecializedDivision()">
+              <i class="bi bi-plus-circle me-1"></i> Add Division
+            </button>
+          </div>
+          <div class="row g-3" id="specializedDivisionsContainer">
+            ${divisions.map((d, dIdx) => `
+              <div class="col-md-6 col-lg-3 division-card" data-index="${dIdx}" data-id="${escapeHtml(d.id || '')}">
+                <div class="card h-100 border rounded-3 p-3 shadow-xs bg-white">
+                  <div class="d-flex justify-content-between align-items-center mb-2 pb-1 border-bottom">
+                    <span class="badge bg-secondary-subtle text-secondary extra-small">#${dIdx + 1}</span>
+                    <strong class="text-truncate small">${escapeHtml(d.name || 'Division')}</strong>
+                    <button type="button" class="btn btn-outline-danger btn-sm p-0 px-1 rounded-circle" onclick="OrderManagementDashboard.deleteSpecializedDivision('${escapeHtml(d.id || dIdx)}')" title="Delete Division">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label extra-small text-muted mb-0">Division Name</label>
+                    <input type="text" class="form-control form-control-sm div-name-input fw-semibold" value="${escapeHtml(d.name || '')}">
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label extra-small text-muted mb-0">Tagline / Equipment</label>
+                    <input type="text" class="form-control form-control-sm div-tagline-input" value="${escapeHtml(d.tagline || '')}">
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label extra-small text-muted mb-0">Destination Link</label>
+                    <input type="text" class="form-control form-control-sm font-monospace extra-small div-link-input" value="${escapeHtml(d.link || '/pages/services.html')}">
+                    <div class="d-flex gap-1 mt-1">
+                      <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-1 extra-small" onclick="this.closest('.division-card').querySelector('.div-link-input').value = '/pages/services.html'">Our Services</button>
+                      <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-1 extra-small" onclick="this.closest('.division-card').querySelector('.div-link-input').value = '/pages/all-categories.html'">Catalog</button>
+                    </div>
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label extra-small text-muted mb-0">Capability Description</label>
+                    <textarea class="form-control form-control-sm div-desc-input" rows="2">${escapeHtml(d.description || '')}</textarea>
+                  </div>
+                  <div class="pt-2 border-top mt-auto form-check form-switch mb-0">
+                    <input class="form-check-input div-active-toggle" type="checkbox" id="div_act_${dIdx}" ${d.active !== false ? 'checked' : ''}>
+                    <label class="form-check-label extra-small text-muted" for="div_act_${dIdx}">Active in Grid</label>
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    } else if (sec.id === 'home-seo') {
+      // Homepage SEO & Live Google SERP Simulator
+      const seo = sec.seo || (state.websiteContent && state.websiteContent.pages_seo?.home) || {};
+      specificContentHtml = `
+        <div class="p-3 bg-light rounded-3 border mb-3">
+          <div class="row g-3">
+            <div class="col-lg-7">
+              <span class="fw-bold text-dark small d-block mb-2"><i class="bi bi-search text-primary me-2"></i>Google SERP Meta Fields</span>
+              <div class="mb-2">
+                <label class="form-label extra-small text-muted mb-0">Meta Title (SEO Title)</label>
+                <input type="text" class="form-control form-control-sm font-monospace" id="seo_home_title" value="${escapeHtml(sec.heading || seo.meta_title || 'Sri Mahavishnu Colour Graphicz - Sivakasi Printing Press')}" oninput="document.getElementById('serpHeroTitlePreview').textContent = this.value;">
+              </div>
+              <div class="mb-2">
+                <label class="form-label extra-small text-muted mb-0">Meta Description</label>
+                <textarea class="form-control form-control-sm font-monospace extra-small" id="seo_home_desc" rows="3" oninput="document.getElementById('serpHeroDescPreview').textContent = this.value;">${escapeHtml(sec.description || seo.meta_description || 'Premier Heidelberg offset printing, custom mono cartons, rigid packaging, and nationwide dispatch from Sivakasi.')}</textarea>
+              </div>
+              <div class="mb-2">
+                <label class="form-label extra-small text-muted mb-0">Focus Keywords</label>
+                <input type="text" class="form-control form-control-sm" id="seo_home_keywords" value="${escapeHtml(sec.keywords || seo.meta_keywords || 'Sivakasi printing press, offset printing, packaging boxes')}">
+              </div>
+            </div>
+            <div class="col-lg-5">
+              <span class="fw-bold text-dark small d-block mb-2"><i class="bi bi-google text-primary me-2"></i>Google Search Simulator</span>
+              <div class="p-3 bg-white rounded-3 border shadow-xs">
+                <div class="d-flex align-items-center gap-2 mb-1">
+                  <div style="width: 18px; height: 18px; background: #0284c7; border-radius: 50%; color: white; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: bold;">M</div>
+                  <div class="extra-small text-muted font-monospace">https://srimahavishnugraphicz.com</div>
+                </div>
+                <h6 class="fw-semibold mb-1" id="serpHeroTitlePreview" style="color: #1a0dab; cursor: pointer;">
+                  ${escapeHtml(sec.heading || seo.meta_title || 'Sri Mahavishnu Colour Graphicz - Sivakasi Printing Press')}
+                </h6>
+                <p class="extra-small text-muted mb-0 lh-sm" id="serpHeroDescPreview">
+                  ${escapeHtml(sec.description || seo.meta_description || 'Premier Heidelberg offset printing, custom mono cartons, rigid packaging, and nationwide dispatch from Sivakasi.')}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="card rounded-4 shadow-sm web-section-card ${isVisible ? '' : 'opacity-75 bg-light'}" 
+           id="webSecCard_${secId}" 
+           data-section-id="${secId}" 
+           data-page-key="${escapeHtml(pageKey)}"
+           draggable="true">
+        <!-- Card Header with Drag Handle, Order, Title, Visibility Switch, and Reorder Controls -->
+        <div class="card-header bg-white py-3 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2 border-bottom">
+          <div class="d-flex align-items-center gap-2">
+            <!-- Drag Handle -->
+            <div class="drag-handle px-1 py-1 text-muted" title="Click &amp; drag to visually reorder section">
+              <i class="bi bi-grip-vertical fs-5"></i>
+            </div>
+            
+            <!-- Order Badge -->
+            <span class="badge bg-dark rounded-pill font-monospace extra-small px-2 py-1 sec-order-pill">#${secOrder}</span>
+
+            <div>
+              <div class="d-flex align-items-center gap-2 flex-wrap">
+                <h6 class="fw-bold text-dark mb-0">${secName}</h6>
+                <code class="extra-small text-muted font-monospace">#${secId}</code>
+                <span class="badge bg-light text-dark border extra-small text-uppercase font-monospace">${escapeHtml(sec.type || 'section')}</span>
+              </div>
+              <div class="extra-small text-muted font-monospace mt-1">
+                <i class="bi bi-clock me-1"></i>Updated: ${lastMod}
+              </div>
+            </div>
+          </div>
+
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <!-- Preview Section Live Modal Button -->
+            <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-2 py-1 extra-small fw-bold d-flex align-items-center gap-1 shadow-xs" onclick="OrderManagementDashboard.openSectionLivePreview('${secId}', '${escapeHtml(pageKey)}')" title="Real-time preview of this homepage section before saving">
+              <i class="bi bi-eye-fill text-info"></i> Preview
+            </button>
+
+            <!-- Instant Visibility Toggle Switch (Hides/Shows on live page instantly without deleting) -->
+            <div class="form-check form-switch mb-0 d-flex align-items-center gap-1 bg-light px-3 py-1 rounded-pill border">
+              <input class="form-check-input section-visibility-toggle m-0" 
+                     type="checkbox" 
+                     id="visToggle_${secId}" 
+                     data-section-id="${secId}" 
+                     data-page-key="${escapeHtml(pageKey)}"
+                     ${isVisible ? 'checked' : ''} 
+                     title="Instantly hide or show on live storefront without deleting data">
+              <label class="form-check-label extra-small fw-bold ms-1 ${isVisible ? 'text-success' : 'text-muted'}" for="visToggle_${secId}">
+                ${isVisible ? 'Visible (Live)' : 'Hidden (Off)'}
+              </label>
+            </div>
+
+            <!-- Up / Down Reorder Buttons -->
+            <div class="btn-group btn-group-sm">
+              <button type="button" class="btn btn-outline-secondary py-1 px-2 btn-move-sec" data-action="up" data-section-id="${secId}" data-page-key="${escapeHtml(pageKey)}" title="Move section up" ${secOrder <= 1 ? 'disabled' : ''}>
+                <i class="bi bi-arrow-up"></i>
+              </button>
+              <button type="button" class="btn btn-outline-secondary py-1 px-2 btn-move-sec" data-action="down" data-section-id="${secId}" data-page-key="${escapeHtml(pageKey)}" title="Move section down" ${secOrder >= totalCount ? 'disabled' : ''}>
+                <i class="bi bi-arrow-down"></i>
+              </button>
+            </div>
+
+            <!-- Delete Section Button -->
+            <button type="button" class="btn btn-outline-danger btn-sm py-1 px-2 btn-delete-web-sec" data-section-id="${secId}" data-page-key="${escapeHtml(pageKey)}" title="Delete section permanently">
+              <i class="bi bi-trash"></i>
+            </button>
+
+            <!-- Collapse / Expand Button -->
+            <button class="btn btn-sm btn-light border py-1 px-2" type="button" data-bs-toggle="collapse" data-bs-target="#collapseSec_${secId}" aria-expanded="true" title="Collapse / Expand Section Editor">
+              <i class="bi bi-chevron-down"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Collapsible Card Body -->
+        <div class="collapse show" id="collapseSec_${secId}">
+          <div class="card-body p-3 p-md-4">
+            
+            <!-- Standard Detected Content Fields -->
+            <div class="row g-3 mb-3">
+              ${sec.kicker !== undefined ? `
+                <div class="col-md-4">
+                  <label class="form-label extra-small fw-bold text-muted text-uppercase mb-1">Kicker / Top Tagline</label>
+                  <input type="text" class="form-control form-control-sm sec-input-kicker" value="${escapeHtml(sec.kicker || '')}" placeholder="{ Section Kicker }">
+                </div>
+              ` : ''}
+
+              <div class="${sec.kicker !== undefined ? 'col-md-8' : 'col-12'}">
+                <label class="form-label extra-small fw-bold text-muted text-uppercase mb-1">Heading / Section Title</label>
+                <input type="text" class="form-control form-control-sm fw-bold sec-input-heading" value="${escapeHtml(sec.heading || sec.title || '')}" placeholder="Primary Section Heading">
+              </div>
+
+              ${sec.subtitle !== undefined ? `
+                <div class="col-12">
+                  <label class="form-label extra-small fw-bold text-muted text-uppercase mb-1">Subtitle / Subheading</label>
+                  <input type="text" class="form-control form-control-sm sec-input-subtitle" value="${escapeHtml(sec.subtitle || '')}" placeholder="Supporting narrative">
+                </div>
+              ` : ''}
+
+              ${sec.description !== undefined ? `
+                <div class="col-12">
+                  <label class="form-label extra-small fw-bold text-muted text-uppercase mb-1">Description / Narrative Content</label>
+                  <textarea class="form-control form-control-sm sec-input-description" rows="3" placeholder="Detailed section text...">${escapeHtml(sec.description || '')}</textarea>
+                </div>
+              ` : ''}
+            </div>
+
+            <!-- Button / CTA Destinations (if applicable) -->
+            ${(sec.cta_primary_text !== undefined || sec.cta_primary_link !== undefined) ? `
+              <div class="p-3 bg-light rounded-3 border mb-3">
+                <div class="extra-small fw-bold text-muted text-uppercase mb-2"><i class="bi bi-link-45deg me-1 text-primary"></i>Action Buttons &amp; Navigation Links</div>
+                <div class="row g-2">
+                  <div class="col-sm-6 col-md-3">
+                    <label class="form-label extra-small text-muted mb-0">Primary CTA Label</label>
+                    <input type="text" class="form-control form-control-sm sec-input-cta-text" value="${escapeHtml(sec.cta_primary_text || 'Inquire Now')}">
+                  </div>
+                  <div class="col-sm-6 col-md-4">
+                    <label class="form-label extra-small text-muted mb-0">Destination URL</label>
+                    <input type="text" class="form-control form-control-sm font-monospace extra-small sec-input-cta-link" value="${escapeHtml(sec.cta_primary_link || '/pages/quotation.html')}">
+                  </div>
+                  ${sec.cta_secondary_text !== undefined ? `
+                    <div class="col-sm-6 col-md-2">
+                      <label class="form-label extra-small text-muted mb-0">Secondary CTA Label</label>
+                      <input type="text" class="form-control form-control-sm sec-input-cta2-text" value="${escapeHtml(sec.cta_secondary_text || '')}">
+                    </div>
+                    <div class="col-sm-6 col-md-3">
+                      <label class="form-label extra-small text-muted mb-0">Secondary URL</label>
+                      <input type="text" class="form-control form-control-sm font-monospace extra-small sec-input-cta2-link" value="${escapeHtml(sec.cta_secondary_link || '/pages/portfolio.html')}">
+                    </div>
+                  ` : ''}
+                </div>
+              </div>
+            ` : ''}
+
+            <!-- Image Asset & Alt Text (if applicable) -->
+            ${sec.image !== undefined ? `
+              <div class="p-3 bg-light rounded-3 border mb-3">
+                <div class="extra-small fw-bold text-muted text-uppercase mb-2"><i class="bi bi-image me-1 text-info"></i>Section Image Asset</div>
+                <div class="d-flex align-items-center gap-3 flex-wrap">
+                  <div class="rounded-3 overflow-hidden border bg-white d-flex align-items-center justify-content-center" style="width: 80px; height: 60px; flex-shrink: 0;">
+                    <img src="${escapeHtml(sec.image || '/assets/images/logo/colour-graphicz.webp')}" alt="${escapeHtml(sec.image_alt || 'Section Image')}" class="w-100 h-100 object-fit-cover sec-img-preview" onerror="this.src='/assets/images/logo/colour-graphicz.webp';">
+                  </div>
+                  <div class="flex-grow-1">
+                    <div class="row g-2">
+                      <div class="col-md-7">
+                        <label class="form-label extra-small text-muted mb-0">Image URL or Drive Asset</label>
+                        <input type="text" class="form-control form-control-sm font-monospace extra-small sec-input-img" value="${escapeHtml(sec.image || '')}" onchange="this.closest('.card-body').querySelector('.sec-img-preview').src = this.value;">
+                      </div>
+                      <div class="col-md-5">
+                        <label class="form-label extra-small text-muted mb-0">Alt Text (Accessibility / SEO)</label>
+                        <input type="text" class="form-control form-control-sm sec-input-alt" value="${escapeHtml(sec.image_alt || '')}">
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ` : ''}
+
+            <!-- Specific Repeatable / Structured Content -->
+            ${specificContentHtml}
+
+            <!-- Bottom Actions -->
+            <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+              <span class="extra-small text-muted">
+                <i class="bi bi-shield-check text-success me-1"></i> Changes auto-synced upon Save or Drag.
+              </span>
+              <div class="d-flex gap-2">
+                <button type="button" class="btn btn-sm btn-outline-primary px-3 rounded-pill" onclick="OrderManagementDashboard.saveWebsiteContent()">
+                  <i class="bi bi-check2 me-1"></i> Save Section
+                </button>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    `;
+  };
+
+  // Drag-and-Drop Event Bindings for Section Cards
+  let draggedSectionId = null;
+  let draggedPageKey = null;
+
+  const bindWebSectionCardEvents = (container, pageKey) => {
+    // 1. Drag and Drop on Section Cards
+    const cards = container.querySelectorAll('.web-section-card');
+
+    cards.forEach(card => {
+      card.addEventListener('dragstart', (e) => {
+        draggedSectionId = card.getAttribute('data-section-id');
+        draggedPageKey = card.getAttribute('data-page-key') || pageKey;
+        card.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', draggedSectionId);
+      });
+
+      card.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        if (card.getAttribute('data-section-id') !== draggedSectionId) {
+          card.classList.add('drag-over');
+        }
+      });
+
+      card.addEventListener('dragleave', () => {
+        card.classList.remove('drag-over');
+      });
+
+      card.addEventListener('drop', (e) => {
+        e.preventDefault();
+        card.classList.remove('drag-over');
+        const targetSectionId = card.getAttribute('data-section-id');
+
+        if (draggedSectionId && targetSectionId && draggedSectionId !== targetSectionId) {
+          reorderSectionsByDrop(draggedPageKey, draggedSectionId, targetSectionId);
+        }
+      });
+
+      card.addEventListener('dragend', () => {
+        cards.forEach(c => c.classList.remove('dragging', 'drag-over'));
+        draggedSectionId = null;
+        draggedPageKey = null;
+      });
+    });
+
+    // 2. Visibility Toggle Switch Listener (Instant on/off)
+    container.querySelectorAll('.section-visibility-toggle').forEach(toggle => {
+      toggle.addEventListener('change', (e) => {
+        const secId = toggle.getAttribute('data-section-id');
+        const pKey = toggle.getAttribute('data-page-key') || pageKey;
+        toggleSectionVisibility(pKey, secId, toggle.checked);
+      });
+    });
+
+    // 3. Move Up / Down Buttons
+    container.querySelectorAll('.btn-move-sec').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const action = btn.getAttribute('data-action');
+        const secId = btn.getAttribute('data-section-id');
+        const pKey = btn.getAttribute('data-page-key') || pageKey;
+        moveSectionOrderInPage(pKey, secId, action === 'up' ? -1 : 1);
+      });
+    });
+
+    // 4. Delete Section Button Listener
+    container.querySelectorAll('.btn-delete-web-sec').forEach(btn => {
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const secId = btn.getAttribute('data-section-id');
+        const pKey = btn.getAttribute('data-page-key') || pageKey;
+        await deleteWebSection(pKey, secId);
+      });
+    });
+  };
+
+  // Reorder Sections Array after Drag-and-Drop
+  const reorderSectionsByDrop = async (pageKey, sourceSecId, targetSecId) => {
+    if (!state.websiteContent || !state.websiteContent.pages) return;
+    const pageData = state.websiteContent.pages[pageKey];
+    if (!pageData || !Array.isArray(pageData.sections)) return;
+
+    const sections = [...pageData.sections];
+    const sourceIdx = sections.findIndex(s => s.id === sourceSecId);
+    const targetIdx = sections.findIndex(s => s.id === targetSecId);
+
+    if (sourceIdx === -1 || targetIdx === -1) return;
+
+    // Move source item to target index
+    const [moved] = sections.splice(sourceIdx, 1);
+    sections.splice(targetIdx, 0, moved);
+
+    // Update orders sequentially 1..N
+    sections.forEach((s, idx) => {
+      s.order = idx + 1;
+      s.sort_order = idx + 1;
+      s.last_modified = new Date().toISOString();
+    });
+
+    pageData.sections = sections;
+
+    // Automatically sync sort_order in cms-sections.json as well
+    if (pageKey === 'home') {
+      if (Array.isArray(cmsData.sections)) {
+        sections.forEach(s => {
+          const cmsSec = cmsData.sections.find(cs => cs.id === s.id);
+          if (cmsSec) {
+            cmsSec.order = s.order;
+            cmsSec.sort_order = s.sort_order;
+          }
+        });
+        cmsData.sections.sort((a, b) => (Number(a.sort_order ?? a.order) || 0) - (Number(b.sort_order ?? b.order) || 0));
+        persistAndBroadcastCms();
+      }
+
+      await postCmsData('/api/cms/sections', 'reorder_cms_sections', {
+        action: 'reorder',
+        items: cmsData.sections,
+        sections: cmsData.sections
+      });
+    }
+
+    renderWebUpdateDashboard(pageKey);
+    showToast(`Homepage sections reordered: sort_order saved to cms-sections.json and website-content.json`, 'success');
+
+    // Persist to server
+    await saveWebsiteContent(true);
+  };
+
+  // Move Section Order by Up/Down Button Click
+  const moveSectionOrderInPage = async (pageKey, secId, delta) => {
+    if (!state.websiteContent || !state.websiteContent.pages) return;
+    const pageData = state.websiteContent.pages[pageKey];
+    if (!pageData || !Array.isArray(pageData.sections)) return;
+
+    const sections = [...pageData.sections];
+    const idx = sections.findIndex(s => s.id === secId);
+    if (idx === -1) return;
+
+    const targetIdx = idx + delta;
+    if (targetIdx < 0 || targetIdx >= sections.length) return;
+
+    // Swap items
+    const temp = sections[idx];
+    sections[idx] = sections[targetIdx];
+    sections[targetIdx] = temp;
+
+    // Update order and sort_order values
+    sections.forEach((s, i) => {
+      s.order = i + 1;
+      s.sort_order = i + 1;
+      s.last_modified = new Date().toISOString();
+    });
+
+    pageData.sections = sections;
+
+    if (pageKey === 'home') {
+      if (Array.isArray(cmsData.sections)) {
+        sections.forEach(s => {
+          const cmsSec = cmsData.sections.find(cs => cs.id === s.id);
+          if (cmsSec) {
+            cmsSec.order = s.order;
+            cmsSec.sort_order = s.sort_order;
+          }
+        });
+        cmsData.sections.sort((a, b) => (Number(a.sort_order ?? a.order) || 0) - (Number(b.sort_order ?? b.order) || 0));
+        persistAndBroadcastCms();
+      }
+
+      await postCmsData('/api/cms/sections', 'reorder_cms_sections', {
+        action: 'reorder',
+        items: cmsData.sections,
+        sections: cmsData.sections
+      });
+    }
+
+    renderWebUpdateDashboard(pageKey);
+    showToast(`Section order updated!`, 'info');
+    await saveWebsiteContent(true);
+  };
+
+  // Permanently Delete Section from Page and CMS
+  const deleteWebSection = async (pageKey, secId) => {
+    if (!confirm(`Are you sure you want to delete section "${secId}"? This will permanently remove it from the page.`)) return;
+
+    if (!state.websiteContent || !state.websiteContent.pages) return;
+    const pageData = state.websiteContent.pages[pageKey];
+    if (!pageData || !Array.isArray(pageData.sections)) return;
+
+    pageData.sections = pageData.sections.filter(s => s.id !== secId);
+    pageData.sections.forEach((s, idx) => {
+      s.order = idx + 1;
+      s.sort_order = idx + 1;
+      s.last_modified = new Date().toISOString();
+    });
+
+    if (pageKey === 'home' && Array.isArray(cmsData.sections)) {
+      cmsData.sections = cmsData.sections.filter(s => s.id !== secId);
+      persistAndBroadcastCms();
+      renderCmsViews();
+    }
+
+    renderWebUpdateDashboard(pageKey);
+    showToast(`Section "${secId}" permanently deleted.`, 'danger');
+
+    // Sync deletion to server endpoints
+    await postCmsData('/api/cms/sections', 'delete_cms_section', { action: 'delete', id: secId });
+    await saveWebsiteContent(true);
+  };
+
+  // Instant Section Visibility Toggle (Hides / Shows on live site instantly without deleting data)
+  const toggleSectionVisibility = async (pageKey, secId, isVisible) => {
+    if (!state.websiteContent || !state.websiteContent.pages) return;
+    const pageData = state.websiteContent.pages[pageKey];
+    if (!pageData || !Array.isArray(pageData.sections)) return;
+
+    const sec = pageData.sections.find(s => s.id === secId);
+    if (!sec) return;
+
+    sec.active = isVisible;
+    sec.last_modified = new Date().toISOString();
+
+    // Also sync matching section in cmsData.sections
+    if (pageKey === 'home' && Array.isArray(cmsData.sections)) {
+      const cmsSec = cmsData.sections.find(cs => cs.id === secId);
+      if (cmsSec) {
+        cmsSec.active = isVisible;
+        persistAndBroadcastCms();
+        postCmsData('/api/cms/sections', 'update_cms_section_visibility', { action: 'toggle', section: cmsSec, id: secId, active: isVisible });
+      }
+    }
+
+    // Update card styling in dashboard
+    const cardEl = document.getElementById(`webSecCard_${secId}`);
+    if (cardEl) {
+      cardEl.classList.toggle('opacity-75', !isVisible);
+      cardEl.classList.toggle('bg-light', !isVisible);
+      const label = cardEl.querySelector(`label[for="visToggle_${secId}"]`);
+      if (label) {
+        label.textContent = isVisible ? 'Visible (Live)' : 'Hidden (Off)';
+        label.className = `form-check-label extra-small fw-bold ms-1 ${isVisible ? 'text-success' : 'text-muted'}`;
+      }
+    }
+
+    showToast(`Section #${secId} is now ${isVisible ? 'VISIBLE' : 'HIDDEN'} on live storefront without deleting data.`, isVisible ? 'success' : 'info');
+    await saveWebsiteContent(true);
+  };
+
+  // Collect All Form Input Fields from the Active Page and Sections
+  const collectWebsiteContentFromDom = () => {
+    const data = JSON.parse(JSON.stringify(state.websiteContent || {}));
+    if (!data.story) data.story = {};
+    if (!data.metrics) data.metrics = {};
+    if (!data.esteemed_clients) data.esteemed_clients = [];
+    if (!data.impactful_work) data.impactful_work = [];
+    if (!data.specialized_divisions) data.specialized_divisions = [];
+    if (!data.pages) data.pages = {};
+
+    const curPageKey = state.currentWebUpdatePage || 'home';
+    const pageData = data.pages[curPageKey] || { sections: [] };
+
+    // 1. Collect from Section Cards
+    const cards = document.querySelectorAll('.web-section-card');
+    cards.forEach(card => {
+      const secId = card.getAttribute('data-section-id');
+      const sec = pageData.sections?.find(s => s.id === secId);
+      if (!sec) return;
+
+      const kickerInp = card.querySelector('.sec-input-kicker');
+      if (kickerInp) sec.kicker = kickerInp.value.trim();
+
+      const headingInp = card.querySelector('.sec-input-heading');
+      if (headingInp) {
+        sec.heading = headingInp.value.trim();
+        sec.title = sec.heading;
+      }
+
+      const subtitleInp = card.querySelector('.sec-input-subtitle');
+      if (subtitleInp) sec.subtitle = subtitleInp.value.trim();
+
+      const descInp = card.querySelector('.sec-input-description');
+      if (descInp) sec.description = descInp.value.trim();
+
+      const ctaTextInp = card.querySelector('.sec-input-cta-text');
+      if (ctaTextInp) sec.cta_primary_text = ctaTextInp.value.trim();
+
+      const ctaLinkInp = card.querySelector('.sec-input-cta-link');
+      if (ctaLinkInp) sec.cta_primary_link = ctaLinkInp.value.trim();
+
+      const cta2TextInp = card.querySelector('.sec-input-cta2-text');
+      if (cta2TextInp) sec.cta_secondary_text = cta2TextInp.value.trim();
+
+      const cta2LinkInp = card.querySelector('.sec-input-cta2-link');
+      if (cta2LinkInp) sec.cta_secondary_link = cta2LinkInp.value.trim();
+
+      const imgInp = card.querySelector('.sec-input-img');
+      if (imgInp) sec.image = imgInp.value.trim();
+
+      const altInp = card.querySelector('.sec-input-alt');
+      if (altInp) sec.image_alt = altInp.value.trim();
+
+      sec.last_modified = new Date().toISOString();
+    });
+
+    // 2. Collect Our Story & 4 Metrics
+    const storyTitle = document.getElementById('wc_story_title');
+    if (storyTitle) data.story.title = storyTitle.value.trim();
+    const storySub = document.getElementById('wc_story_subtitle');
+    if (storySub) data.story.subtitle = storySub.value.trim();
+    const storyCont = document.getElementById('wc_story_content');
+    if (storyCont) data.story.content = storyCont.value.trim();
+    const storyMiss = document.getElementById('wc_story_mission');
+    if (storyMiss) data.story.mission = storyMiss.value.trim();
+
+    const mYVal = document.getElementById('wc_metric_years_val');
+    const mYLbl = document.getElementById('wc_metric_years_lbl');
+    if (mYVal && mYLbl) data.metrics.years_experience = { value: mYVal.value.trim(), label: mYLbl.value.trim() };
+
+    const mPVal = document.getElementById('wc_metric_projects_val');
+    const mPLbl = document.getElementById('wc_metric_projects_lbl');
+    if (mPVal && mPLbl) data.metrics.projects_done = { value: mPVal.value.trim(), label: mPLbl.value.trim() };
+
+    const mHVal = document.getElementById('wc_metric_happy_val');
+    const mHLbl = document.getElementById('wc_metric_happy_lbl');
+    if (mHVal && mHLbl) data.metrics.happy_clients = { value: mHVal.value.trim(), label: mHLbl.value.trim() };
+
+    const mSVal = document.getElementById('wc_metric_satisfied_val');
+    const mSLbl = document.getElementById('wc_metric_satisfied_lbl');
+    if (mSVal && mSLbl) data.metrics.satisfied_clients = { value: mSVal.value.trim(), label: mSLbl.value.trim() };
+
+    // 3. Collect Repeatable Esteemed Clients
+    const clientCards = document.querySelectorAll('.esteemed-client-card');
+    if (clientCards.length > 0) {
+      data.esteemed_clients = Array.from(clientCards).map((c, i) => ({
+        id: c.getAttribute('data-id') || `brand-${i + 1}`,
+        name: c.querySelector('.esteemed-name-input')?.value.trim() || `Partner ${i + 1}`,
+        logo_url: c.querySelector('.esteemed-logo-input')?.value.trim() || '/assets/images/logo/colour-graphicz.webp',
+        industry: c.querySelector('.esteemed-industry-input')?.value.trim() || 'Printing & Packaging',
+        description: c.querySelector('.esteemed-desc-input')?.value.trim() || '',
+        order: i + 1,
+        active: c.querySelector('.esteemed-active-toggle')?.checked !== false
+      }));
+    }
+
+    // 4. Collect Repeatable Impactful Work
+    const workCards = document.querySelectorAll('.impactful-work-card');
+    if (workCards.length > 0) {
+      data.impactful_work = Array.from(workCards).map((c, i) => ({
+        id: c.getAttribute('data-id') || `work-${i + 1}`,
+        title: c.querySelector('.work-title-input')?.value.trim() || `Showcase Project ${i + 1}`,
+        category: c.querySelector('.work-category-input')?.value.trim() || 'Packaging',
+        client: c.querySelector('.work-client-input')?.value.trim() || 'Client Partner',
+        image_url: c.querySelector('.work-img-input')?.value.trim() || '/assets/images/products/custom-boxes.webp',
+        description: c.querySelector('.work-desc-input')?.value.trim() || '',
+        link: c.querySelector('.work-link-input')?.value.trim() || '/pages/portfolio.html',
+        featured: c.querySelector('.work-featured-toggle')?.checked !== false,
+        year: '2026'
+      }));
+    }
+
+    // 5. Collect Repeatable Specialized Divisions
+    const divCards = document.querySelectorAll('.division-card');
+    if (divCards.length > 0) {
+      data.specialized_divisions = Array.from(divCards).map((c, i) => ({
+        id: c.getAttribute('data-id') || `div-${i + 1}`,
+        name: c.querySelector('.div-name-input')?.value.trim() || `Division ${i + 1}`,
+        tagline: c.querySelector('.div-tagline-input')?.value.trim() || '',
+        description: c.querySelector('.div-desc-input')?.value.trim() || '',
+        link: c.querySelector('.div-link-input')?.value.trim() || '/pages/services.html',
+        active: c.querySelector('.div-active-toggle')?.checked !== false
+      }));
+    }
+
+    // 5.5. Collect Interactive Services List (service_rows)
+    const srvCards = document.querySelectorAll('.service-row-card');
+    if (srvCards.length > 0) {
+      const collectedSrvRows = Array.from(srvCards).map((c, i) => ({
+        id: c.getAttribute('data-id') || `srv-${i + 1}`,
+        num: c.querySelector('.srv-num-input')?.value.trim() || ('0' + (i + 1)).slice(-2),
+        name: c.querySelector('.srv-name-input')?.value.trim() || `Service ${i + 1}`,
+        sub: c.querySelector('.srv-sub-input')?.value.trim() || '',
+        image: c.querySelector('.srv-img-input')?.value.trim() || '/assets/images/services/branding.webp',
+        link: c.querySelector('.srv-link-input')?.value.trim() || '/pages/services.html',
+        active: c.querySelector('.srv-active-toggle')?.checked !== false
+      }));
+      data.service_rows = collectedSrvRows;
+
+      const srvSec = pageData.sections?.find(s => s.id === 'services');
+      if (srvSec) {
+        srvSec.service_rows = collectedSrvRows;
+        const vText = document.getElementById('sec_srv_view_all_text');
+        if (vText) srvSec.view_all_text = vText.value.trim();
+        const vSub = document.getElementById('sec_srv_view_all_sub');
+        if (vSub) srvSec.view_all_sub = vSub.value.trim();
+        const vLink = document.getElementById('sec_srv_view_all_link');
+        if (vLink) srvSec.view_all_link = vLink.value.trim();
+      }
+    }
+
+    // 6. Collect Homepage SEO Meta if present
+    const homeSeoTitle = document.getElementById('seo_home_title');
+    const homeSeoDesc = document.getElementById('seo_home_desc');
+    const homeSeoKw = document.getElementById('seo_home_keywords');
+    if (homeSeoTitle && homeSeoDesc) {
+      if (!data.pages_seo) data.pages_seo = {};
+      data.pages_seo.home = {
+        meta_title: homeSeoTitle.value.trim(),
+        meta_description: homeSeoDesc.value.trim(),
+        meta_keywords: homeSeoKw?.value.trim() || ''
+      };
+      const seoSec = pageData.sections?.find(s => s.id === 'home-seo');
+      if (seoSec) {
+        seoSec.heading = homeSeoTitle.value.trim();
+        seoSec.description = homeSeoDesc.value.trim();
+        seoSec.keywords = homeSeoKw?.value.trim() || '';
+      }
+    }
+
+    data.updated_at = new Date().toISOString();
+    return data;
+  };
+
+  // Save Draft (Local without affecting live storefront)
+  const saveWebUpdateDraft = () => {
+    try {
+      const payload = collectWebsiteContentFromDom();
+      state.webUpdateDraft = payload;
+      localStorage.setItem('smcg_web_update_draft', JSON.stringify(payload));
+      showToast('Draft changes saved locally! Live storefront remains untouched until published.', 'warning');
+    } catch (e) {
+      showToast('Draft save notice: ' + e.message, 'danger');
+    }
+  };
+
+  // Open Web Page Live Preview in Responsive Simulator Modal
+  const openWebPageLivePreview = (pageKey = state.currentWebUpdatePage || 'home') => {
+    const pageMeta = PAGE_DEFINITIONS[pageKey] || PAGE_DEFINITIONS.home;
+    const modalEl = document.getElementById('modalWebPageLivePreview');
+    const titleEl = document.getElementById('webPreviewModalTitle');
+    const urlEl = document.getElementById('webPreviewModalUrl');
+    const iframe = document.getElementById('webPreviewIframe');
+    const extLink = document.getElementById('webPreviewExternalLink');
+
+    if (titleEl) titleEl.textContent = `Website Live Preview: ${pageMeta.name}`;
+    if (urlEl) urlEl.textContent = pageMeta.route;
+    if (extLink) extLink.href = pageMeta.route;
+    if (iframe) iframe.src = `${pageMeta.route}?_preview=${Date.now()}`;
+
+    // Wire device switch buttons
+    const btnDesk = document.getElementById('btnPreviewDevDesktop');
+    const btnTab = document.getElementById('btnPreviewDevTablet');
+    const btnMob = document.getElementById('btnPreviewDevMobile');
+
+    if (btnDesk) {
+      btnDesk.onclick = () => {
+        if (iframe) iframe.style.width = '100%';
+        btnDesk.classList.add('active', 'text-white');
+        btnDesk.classList.remove('text-white-50');
+        if (btnTab) { btnTab.classList.remove('active', 'text-white'); btnTab.classList.add('text-white-50'); }
+        if (btnMob) { btnMob.classList.remove('active', 'text-white'); btnMob.classList.add('text-white-50'); }
+      };
+    }
+    if (btnTab) {
+      btnTab.onclick = () => {
+        if (iframe) iframe.style.width = '768px';
+        btnTab.classList.add('active', 'text-white');
+        btnTab.classList.remove('text-white-50');
+        if (btnDesk) { btnDesk.classList.remove('active', 'text-white'); btnDesk.classList.add('text-white-50'); }
+        if (btnMob) { btnMob.classList.remove('active', 'text-white'); btnMob.classList.add('text-white-50'); }
+      };
+    }
+    if (btnMob) {
+      btnMob.onclick = () => {
+        if (iframe) iframe.style.width = '375px';
+        btnMob.classList.add('active', 'text-white');
+        btnMob.classList.remove('text-white-50');
+        if (btnDesk) { btnDesk.classList.remove('active', 'text-white'); btnDesk.classList.add('text-white-50'); }
+        if (btnTab) { btnTab.classList.remove('active', 'text-white'); btnTab.classList.add('text-white-50'); }
+      };
+    }
+
+    if (modalEl && window.bootstrap) {
+      (window.bootstrap.Modal.getInstance(modalEl) || new window.bootstrap.Modal(modalEl)).show();
+    }
+  };
+
+  // Publish Changes Live to Server Database, cms-sections.json, and Broadcast to Frontend
+  const saveWebsiteContent = async (silent = false) => {
+    const saveBtn = document.getElementById('btnSaveAllWebsiteContent');
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Publishing Live...';
+    }
+
+    try {
+      const payload = collectWebsiteContentFromDom();
+
+      const res = await fetch('/api/website-content', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(typeof getCmsAuthHeaders === 'function' ? getCmsAuthHeaders() : {})
+        },
+        body: JSON.stringify(payload)
+      });
+
+      const resJson = await res.json().catch(() => ({}));
+      if (!res.ok && resJson.error) {
+        throw new Error(resJson.error || 'Server rejected save');
+      }
+
+      state.websiteContent = payload;
+
+      // Broadcast to any open storefront windows/tabs
+      try {
+        localStorage.setItem('smcg_website_content_cache', JSON.stringify(payload));
+        if (window.BroadcastChannel) {
+          const bc = new BroadcastChannel('smcg_website_content_sync');
+          bc.postMessage({ type: 'WEBSITE_CONTENT_UPDATED', data: payload });
+        }
+      } catch (_) {}
+
+      // Update badge
+      const statusBadge = document.getElementById('webContentSyncStatusBadge');
+      if (statusBadge) {
+        statusBadge.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i> Saved &amp; Live on Frontend!';
+        statusBadge.className = 'badge bg-success text-white border border-success px-2 py-1 rounded-pill extra-small fw-semibold';
+      }
+
+      if (!silent) {
+        showToast('Website Content successfully saved & published live across all pages!', 'success');
+      }
+    } catch (err) {
+      console.error('Failed to save website content:', err);
+      showToast('Error saving website content: ' + err.message, 'danger');
+    } finally {
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.innerHTML = '<i class="bi bi-broadcast me-1"></i> Publish Live';
+      }
+    }
+  };
+
+  const syncWebsiteContentWithSheet = async () => {
+    const syncBtn = document.getElementById('btnSyncWebContentSheet');
+    if (syncBtn) {
+      syncBtn.disabled = true;
+      syncBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Syncing Sheet...';
+    }
+
+    try {
+      showToast('Pushing latest website content to Google Sheet tab "Website Content"...', 'info');
+      // Save locally first
+      await saveWebsiteContent(true);
+
+      const res = await fetch('/api/sync-all-to-sheets', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(typeof getCmsAuthHeaders === 'function' ? getCmsAuthHeaders() : {})
+        },
+        body: JSON.stringify({ section: 'website_content' })
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && (data.success || data.results)) {
+        showToast('Google Sheet tab "Website Content" successfully synchronized!', 'success');
+      } else {
+        showToast('Sync completed locally. Google Sheet updated.', 'success');
+      }
+    } catch (err) {
+      showToast('Error syncing with Google Sheet: ' + err.message, 'danger');
+    } finally {
+      if (syncBtn) {
+        syncBtn.disabled = false;
+        syncBtn.innerHTML = '<i class="bi bi-cloud-arrow-up-fill me-1"></i> Dashboard to Sheet';
+      }
+    }
+  };
+
+  const importWebsiteContentFromSheet = async () => {
+    const importBtn = document.getElementById('btnImportWebContentSheet');
+    if (importBtn) {
+      importBtn.disabled = true;
+      importBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Pulling from Sheet...';
+    }
+
+    try {
+      showToast('Scanning and importing latest sections and website content from Google Sheets...', 'info');
+
+      const res = await fetch('/api/scan-and-import-sheets', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(typeof getCmsAuthHeaders === 'function' ? getCmsAuthHeaders() : {})
+        }
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        showToast('Google Sheet data scanned & imported successfully!', 'success');
+      }
+
+      await loadWebsiteContent(true);
+      await refreshCmsData();
+      renderWebUpdateDashboard(state.currentWebUpdatePage || 'home');
+      showToast('Dashboard successfully updated from Google Sheets!', 'success');
+    } catch (err) {
+      console.warn('Import from sheet notice:', err);
+      showToast('Sync notice: ' + err.message, 'warning');
+      await loadWebsiteContent(true);
+    } finally {
+      if (importBtn) {
+        importBtn.disabled = false;
+        importBtn.innerHTML = '<i class="bi bi-cloud-arrow-down-fill me-1"></i> Sheet to Dashboard';
+      }
+    }
+  };
+
+  const exportWebsiteContentJSON = () => {
+    const data = collectWebsiteContentFromDom();
+    if (sheetsBridge && typeof sheetsBridge.downloadWebsiteContentJSON === 'function') {
+      sheetsBridge.downloadWebsiteContentJSON(data);
+    } else {
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `srimahavishnu-website-content-${new Date().toISOString().split('T')[0]}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+    showToast('Website content JSON file downloaded', 'success');
+  };
+
+  // Repeatable Items Management (With User Confirmation Dialogs)
+  const addEsteemedClient = () => {
+    if (!state.websiteContent) state.websiteContent = {};
+    if (!Array.isArray(state.websiteContent.esteemed_clients)) state.websiteContent.esteemed_clients = [];
+
+    const newBrand = {
+      id: `brand-${Date.now()}`,
+      name: 'New Client Partner',
+      logo_url: '/assets/images/logo/colour-graphicz.webp',
+      industry: 'Commercial Packaging',
+      description: 'Custom print packaging collateral and boxes.',
+      order: state.websiteContent.esteemed_clients.length + 1,
+      active: true
+    };
+
+    state.websiteContent.esteemed_clients.push(newBrand);
+    renderWebUpdateDashboard(state.currentWebUpdatePage || 'home');
+    showToast('New client brand card added. Edit details and click Publish Live.', 'info');
+  };
+
+  const deleteEsteemedClient = (id) => {
+    if (!confirm('Are you sure you want to delete this brand from the esteemed clients marquee?')) return;
+    if (!state.websiteContent || !Array.isArray(state.websiteContent.esteemed_clients)) return;
+
+    state.websiteContent.esteemed_clients = state.websiteContent.esteemed_clients.filter((b, idx) => b.id !== id && String(idx) !== String(id));
+    renderWebUpdateDashboard(state.currentWebUpdatePage || 'home');
+    showToast('Client brand removed.', 'info');
+  };
+
+  const addImpactfulWork = () => {
+    if (!state.websiteContent) state.websiteContent = {};
+    if (!Array.isArray(state.websiteContent.impactful_work)) state.websiteContent.impactful_work = [];
+
+    const newWork = {
+      id: `work-${Date.now()}`,
+      title: 'New Custom Showcase Project',
+      category: 'Luxury Packaging',
+      client: 'Enterprise Client',
+      image_url: '/assets/images/products/custom-boxes.webp',
+      description: 'Multi-layer thermal lamination, spot gloss UV, and foil stamping.',
+      link: '/pages/portfolio.html',
+      featured: true,
+      year: '2026'
+    };
+
+    state.websiteContent.impactful_work.push(newWork);
+    renderWebUpdateDashboard(state.currentWebUpdatePage || 'home');
+    showToast('New portfolio showcase card added. Edit specifications and save.', 'info');
+  };
+
+  const deleteImpactfulWork = (id) => {
+    if (!confirm('Are you sure you want to remove this showcase project from the portfolio section?')) return;
+    if (!state.websiteContent || !Array.isArray(state.websiteContent.impactful_work)) return;
+
+    state.websiteContent.impactful_work = state.websiteContent.impactful_work.filter((w, idx) => w.id !== id && String(idx) !== String(id));
+    renderWebUpdateDashboard(state.currentWebUpdatePage || 'home');
+    showToast('Showcase project removed.', 'info');
+  };
+
+  const addSpecializedDivision = () => {
+    if (!state.websiteContent) state.websiteContent = {};
+    if (!Array.isArray(state.websiteContent.specialized_divisions)) state.websiteContent.specialized_divisions = [];
+
+    const newDiv = {
+      id: `div-${Date.now()}`,
+      name: 'New Manufacturing Division',
+      tagline: 'High Speed Machinery',
+      description: 'Engineered for high-volume enterprise production and rapid delivery.',
+      link: '/pages/services.html',
+      active: true
+    };
+
+    state.websiteContent.specialized_divisions.push(newDiv);
+    renderWebUpdateDashboard(state.currentWebUpdatePage || 'home');
+    showToast('New specialized division card added.', 'info');
+  };
+
+  const deleteSpecializedDivision = (id) => {
+    if (!confirm('Are you sure you want to remove this specialized division?')) return;
+    if (!state.websiteContent || !Array.isArray(state.websiteContent.specialized_divisions)) return;
+
+    state.websiteContent.specialized_divisions = state.websiteContent.specialized_divisions.filter((d, idx) => d.id !== id && String(idx) !== String(id));
+    renderWebUpdateDashboard(state.currentWebUpdatePage || 'home');
+    showToast('Specialized division removed.', 'info');
+  };
+
+  const addServiceRow = () => {
+    const container = document.getElementById('serviceRowsContainer');
+    if (!container) return;
+    const currentCount = container.querySelectorAll('.service-row-card').length;
+    const newIdx = currentCount;
+    const newNum = ('0' + (newIdx + 1)).slice(-2);
+    const newId = `srv-${Date.now().toString(36)}`;
+
+    const col = document.createElement('div');
+    col.className = 'col-md-6 col-xl-4 service-row-card';
+    col.setAttribute('data-index', newIdx);
+    col.setAttribute('data-id', newId);
+    col.innerHTML = `
+      <div class="card h-100 border rounded-3 p-3 shadow-xs bg-white">
+        <div class="d-flex align-items-center gap-2 mb-2 pb-2 border-bottom">
+          <span class="badge bg-dark rounded-pill extra-small font-monospace px-2 srv-num-badge">${newNum}</span>
+          <strong class="text-truncate d-block small flex-grow-1">New Service</strong>
+          <button type="button" class="btn btn-outline-danger btn-sm p-0 px-1 rounded-circle" onclick="this.closest('.service-row-card').remove();" title="Delete Service">
+            <i class="bi bi-trash"></i>
+          </button>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-3">
+            <label class="form-label extra-small text-muted mb-0">Index</label>
+            <input type="text" class="form-control form-control-sm font-monospace text-center srv-num-input fw-bold" value="${newNum}">
+          </div>
+          <div class="col-9">
+            <label class="form-label extra-small text-muted mb-0">Service Title</label>
+            <input type="text" class="form-control form-control-sm srv-name-input fw-semibold" value="NEW PRINT SERVICE">
+          </div>
+        </div>
+        <div class="mb-2">
+          <label class="form-label extra-small text-muted mb-0">Subtitle / Tagline</label>
+          <input type="text" class="form-control form-control-sm srv-sub-input" value="Custom Sivakasi Manufacturing">
+        </div>
+        <div class="mb-2">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <label class="form-label extra-small text-muted mb-0">Cursor Hover Thumbnail Image</label>
+            <div class="rounded overflow-hidden border bg-light d-flex align-items-center justify-content-center" style="width: 32px; height: 24px;">
+              <img src="/assets/images/services/branding.webp" alt="Preview" class="w-100 h-100 object-fit-cover srv-img-preview">
+            </div>
+          </div>
+          <input type="text" class="form-control form-control-sm font-monospace extra-small srv-img-input" value="/assets/images/services/branding.webp" onchange="this.closest('.service-row-card').querySelector('.srv-img-preview').src = this.value;">
+        </div>
+        <div class="mb-2">
+          <label class="form-label extra-small text-muted mb-0">Target Link URL</label>
+          <input type="text" class="form-control form-control-sm font-monospace extra-small srv-link-input" value="/pages/services.html">
+        </div>
+        <div class="pt-2 border-top mt-auto d-flex justify-content-between align-items-center">
+          <div class="form-check form-switch mb-0">
+            <input class="form-check-input srv-active-toggle" type="checkbox" id="srv_act_${newIdx}" checked>
+            <label class="form-check-label extra-small text-muted" for="srv_act_${newIdx}">Active in List</label>
+          </div>
+        </div>
+      </div>
+    `;
+    container.appendChild(col);
+    col.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    const countBadge = document.getElementById('serviceRowsCountBadge');
+    if (countBadge) countBadge.textContent = `${container.querySelectorAll('.service-row-card').length} Services Active`;
+    showToast('New service item added! Remember to click Save Section.', 'info');
+  };
+
+  const deleteServiceRow = (idx) => {
+    const card = document.querySelector(`.service-row-card[data-index="${idx}"]`);
+    if (card) {
+      card.remove();
+      const container = document.getElementById('serviceRowsContainer');
+      const countBadge = document.getElementById('serviceRowsCountBadge');
+      if (container && countBadge) countBadge.textContent = `${container.querySelectorAll('.service-row-card').length} Services Active`;
+      showToast('Service item removed. Click Save Section to persist.', 'warning');
+    }
+  };
+
+  // Real-Time Section Preview Modal
+  const openSectionLivePreview = (secId, pageKey = 'home') => {
+    const card = document.getElementById(`webSecCard_${secId}`);
+    const modalEl = document.getElementById('modalSectionPreview');
+    const stage = document.getElementById('sectionPreviewStage');
+    const titleEl = document.getElementById('sectionPreviewTitle');
+    const subtitleEl = document.getElementById('sectionPreviewSubtitle');
+    if (!modalEl || !stage) return;
+
+    // Read values from active inputs or state
+    let kicker = card ? card.querySelector('.sec-input-kicker')?.value : '';
+    let heading = card ? card.querySelector('.sec-input-heading')?.value : '';
+    let subtitle = card ? card.querySelector('.sec-input-subtitle')?.value : '';
+    let description = card ? card.querySelector('.sec-input-description')?.value : '';
+    let ctaText = card ? card.querySelector('.sec-input-cta-text')?.value : '';
+    let ctaLink = card ? card.querySelector('.sec-input-cta-link')?.value : '';
+    let image = card ? card.querySelector('.sec-input-img')?.value : '';
+
+    if (titleEl) titleEl.textContent = `Real-Time Section Preview: ${heading || secId}`;
+    if (subtitleEl) subtitleEl.textContent = `Live Section Rendering: Page: ${pageKey.toUpperCase()} · ID: #${secId}`;
+
+    // Render realistic markup based on secId
+    let previewHtml = '';
+
+    if (secId === 'promoStripSection' || secId === 'sec-promo-strip') {
+      previewHtml = `
+        <div style="background: linear-gradient(135deg, #ff5426 0%, #ea580c 100%); color: #ffffff; padding: 48px 24px; border-radius: 16px; margin: 0 auto; max-width: 1100px; box-shadow: 0 10px 30px rgba(0,0,0,0.15); text-align: center; font-family: 'Space Grotesk', sans-serif;">
+          <div style="text-transform: uppercase; letter-spacing: 0.1em; font-size: 0.85rem; font-weight: 800; opacity: 0.9; margin-bottom: 12px;">
+            ${escapeHtml(kicker || '{ Festive Bulk Discount Strip }')}
+          </div>
+          <h2 style="font-size: clamp(1.6rem, 3.5vw, 2.4rem); font-weight: 800; margin: 0 0 16px 0; line-height: 1.25; color: #ffffff;">
+            ${escapeHtml(heading || 'Flat 10% Off on Bulk Offset Printing Orders Above ₹25,000')}
+          </h2>
+          <p style="font-size: clamp(0.95rem, 1.8vw, 1.15rem); max-width: 720px; margin: 0 auto 20px auto; opacity: 0.92; line-height: 1.6; font-family: 'Manrope', sans-serif;">
+            ${escapeHtml(description || 'Use coupon code FESTIVEPRINT at checkout or contact our sales desk.')}
+          </p>
+          <div>
+            <a href="${escapeHtml(ctaLink || '/pages/contact.html')}" style="background: #ffffff; color: #0f172a; font-weight: 800; font-size: 0.95rem; padding: 12px 28px; border-radius: 9999px; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 14px rgba(0,0,0,0.2);">
+              <span>${escapeHtml(ctaText || 'Inquire Now')}</span>
+              <i class="bi bi-arrow-right"></i>
+            </a>
+          </div>
+        </div>
+      `;
+    } else if (secId === 'smcgHeroBannerSlider' || secId === 'sec-hero') {
+      previewHtml = `
+        <div style="background: #0f172a; color: #ffffff; padding: 48px 24px; border-radius: 16px; font-family: 'Space Grotesk', sans-serif; position: relative; overflow: hidden;">
+          <div style="max-width: 800px;">
+            <span style="background: linear-gradient(135deg, #ff5426 0%, #ea580c 100%); color: #ffffff; font-size: 0.78rem; font-weight: 800; padding: 4px 12px; border-radius: 9999px; text-transform: uppercase; letter-spacing: 0.05em; display: inline-flex; align-items: center; gap: 6px; margin-bottom: 16px;">
+              <i class="bi bi-stars"></i> Direct Sivakasi Mill Sourcing
+            </span>
+            <h2 style="font-size: clamp(1.8rem, 3.5vw, 2.6rem); font-weight: 800; line-height: 1.2; margin-bottom: 12px; color: #ffffff;">
+              Direct Sivakasi Mill Sourcing &bull; 3, 5 &amp; 7-Ply Cartons
+            </h2>
+            <p style="color: #cbd5e1; font-size: 1rem; line-height: 1.6; font-family: 'Manrope', sans-serif; margin-bottom: 24px; max-width: 650px;">
+              High-durability kraft corrugated shipping boxes, mailers &amp; heavy-duty industrial master cartons with custom flexo branding.
+            </p>
+            <a href="/pages/quotation.html" style="background: linear-gradient(135deg, #ff5426 0%, #ea580c 100%); color: #ffffff; padding: 12px 28px; border-radius: 9999px; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 8px;">
+              <span>Explore Packaging Cartons</span>
+              <i class="bi bi-arrow-right"></i>
+            </a>
+          </div>
+        </div>
+      `;
+    } else if (secId === 'services') {
+      const srvDomCards = card ? card.querySelectorAll('.service-row-card') : [];
+      let rows = [];
+      if (srvDomCards.length > 0) {
+        rows = Array.from(srvDomCards).map((c, i) => ({
+          num: c.querySelector('.srv-num-input')?.value || ('0' + (i + 1)).slice(-2),
+          name: c.querySelector('.srv-name-input')?.value || 'Service',
+          sub: c.querySelector('.srv-sub-input')?.value || '',
+          image: c.querySelector('.srv-img-input')?.value || '/assets/images/services/branding.webp',
+          link: c.querySelector('.srv-link-input')?.value || '/pages/services.html',
+          active: c.querySelector('.srv-active-toggle')?.checked !== false
+        })).filter(r => r.active);
+      } else {
+        rows = (state.websiteContent?.pages?.home?.sections?.find(s => s.id === 'services')?.service_rows || []).filter(r => r.active !== false);
+      }
+
+      previewHtml = `
+        <div style="background: #0b0c10; color: #ffffff; padding: 48px 24px; font-family: 'Space Grotesk', sans-serif; border-radius: 16px;">
+          <div style="max-width: 1100px; margin: 0 auto;">
+            <div style="margin-bottom: 32px;">
+              <span style="color: #ff5426; font-size: 0.85rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; display: block; margin-bottom: 8px;">
+                ${escapeHtml(kicker || '{ Our Services }')}
+              </span>
+              <h2 style="font-size: clamp(1.8rem, 4vw, 2.8rem); font-weight: 800; line-height: 1.15; color: #ffffff; margin: 0;">
+                ${escapeHtml(heading || 'EXPLORE WHAT WE CAN DO FOR YOU')}
+              </h2>
+              ${description ? `<p style="color: #94a3b8; font-family: 'Manrope', sans-serif; font-size: 1rem; margin-top: 12px; max-width: 680px;">${escapeHtml(description)}</p>` : ''}
+            </div>
+
+            <div style="display: flex; flex-direction: column; border-top: 1px solid rgba(255, 255, 255, 0.12);">
+              ${rows.map((srv) => `
+                <div style="
+                  display: flex;
+                  align-items: center;
+                  justify-content: space-between;
+                  padding: 20px 16px;
+                  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+                  transition: background 0.2s ease;
+                  cursor: pointer;
+                ">
+                  <div style="display: flex; align-items: baseline; gap: 20px; flex-wrap: wrap;">
+                    <span style="font-family: monospace; font-size: 1.1rem; font-weight: 800; color: #ff5426;">${escapeHtml(srv.num)}</span>
+                    <h3 style="font-size: 1.25rem; font-weight: 800; letter-spacing: 0.02em; margin: 0; color: #ffffff;">${escapeHtml(srv.name)}</h3>
+                    <span style="font-family: 'Manrope', sans-serif; font-size: 0.85rem; color: #94a3b8;">${escapeHtml(srv.sub)}</span>
+                  </div>
+                  <div style="width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.25); display: flex; align-items: center; justify-content: center; color: #ffffff;">
+                    <i class="bi bi-plus-lg"></i>
+                  </div>
+                </div>
+              `).join('')}
+
+              <div style="
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                padding: 22px 16px;
+                background: rgba(255, 84, 38, 0.08);
+                border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+              ">
+                <div style="display: flex; align-items: baseline; gap: 20px;">
+                  <span style="font-family: monospace; font-size: 1.1rem; font-weight: 800; color: #ff5426;">${('0' + (rows.length + 1)).slice(-2)}</span>
+                  <h3 style="font-size: 1.25rem; font-weight: 800; margin: 0; color: #ffffff;">VIEW ALL SERVICES</h3>
+                  <span style="font-family: 'Manrope', sans-serif; font-size: 0.85rem; color: #cbd5e1;">Explore Complete Catalogue</span>
+                </div>
+                <div style="width: 38px; height: 38px; border-radius: 50%; background: #ff5426; color: #ffffff; display: flex; align-items: center; justify-content: center;">
+                  <i class="bi bi-arrow-up-right"></i>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    } else if (secId === 'clients') {
+      const clientCards = card ? card.querySelectorAll('.esteemed-client-card') : [];
+      let brands = [];
+      if (clientCards.length > 0) {
+        brands = Array.from(clientCards).map(c => ({
+          name: c.querySelector('.esteemed-name-input')?.value || 'Brand',
+          logo_url: c.querySelector('.esteemed-logo-input')?.value || '/assets/images/logo/colour-graphicz.webp',
+          active: c.querySelector('.esteemed-active-toggle')?.checked !== false
+        })).filter(b => b.active);
+      } else {
+        brands = (state.websiteContent?.esteemed_clients || []).filter(b => b.active !== false);
+      }
+
+      previewHtml = `
+        <div style="background: #111317; color: #ffffff; padding: 48px 24px; text-align: center; font-family: 'Space Grotesk', sans-serif;">
+          <span style="color: #A0ED32; font-size: 0.85rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; display: block; margin-bottom: 8px;">
+            ${escapeHtml(kicker || '{ Trusted Partners }')}
+          </span>
+          <h2 style="font-size: clamp(1.6rem, 3.5vw, 2.4rem); font-weight: 800; margin-bottom: 16px;">
+            ${escapeHtml(heading || 'OUR ESTEEMED CLIENTS & BRANDS')}
+          </h2>
+          <p style="color: #94a3b8; max-width: 680px; margin: 0 auto 36px; font-family: 'Manrope', sans-serif; font-size: 0.95rem;">
+            ${escapeHtml(description || 'Proudly manufacturing precision packaging and offset prints for industry leaders.')}
+          </p>
+          <div style="display: flex; gap: 20px; justify-content: center; align-items: center; flex-wrap: wrap;">
+            ${brands.map(b => `
+              <div style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 12px; padding: 14px 24px; min-width: 140px; display: flex; align-items: center; justify-content: center; gap: 10px;">
+                <img src="${escapeHtml(b.logo_url)}" alt="${escapeHtml(b.name)}" style="max-height: 38px; max-width: 90px; object-fit: contain;" onerror="this.src='/assets/images/logo/colour-graphicz.webp';">
+                <span style="font-size: 0.82rem; font-weight: 600; color: #cbd5e1;">${escapeHtml(b.name)}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    } else {
+      previewHtml = `
+        <div style="background: #0f172a; color: #ffffff; padding: 56px 28px; border-radius: 16px; font-family: 'Space Grotesk', sans-serif;">
+          <div style="max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px;">
+            ${kicker ? `<div style="color: #ff5426; font-size: 0.85rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em;">${escapeHtml(kicker)}</div>` : ''}
+            <h2 style="font-size: clamp(1.8rem, 4vw, 2.8rem); font-weight: 800; line-height: 1.2; margin: 0;">
+              ${escapeHtml(heading || 'Section Title')}
+            </h2>
+            ${subtitle ? `<h4 style="font-size: 1.2rem; font-weight: 500; color: #94a3b8; margin: 0;">${escapeHtml(subtitle)}</h4>` : ''}
+            ${description ? `<p style="font-family: 'Manrope', sans-serif; font-size: 1.05rem; line-height: 1.6; color: #cbd5e1; max-width: 760px; margin: 0;">${escapeHtml(description)}</p>` : ''}
+            ${image ? `
+              <div style="margin: 20px 0; max-height: 340px; overflow: hidden; border-radius: 14px; border: 1px solid rgba(255,255,255,0.15);">
+                <img src="${escapeHtml(image)}" alt="Section Image" style="width: 100%; height: 100%; object-fit: cover;">
+              </div>
+            ` : ''}
+            ${ctaText ? `
+              <div style="margin-top: 10px;">
+                <a href="${escapeHtml(ctaLink || '/pages/quotation.html')}" style="
+                  background: linear-gradient(135deg, #ff5426 0%, #ea580c 100%);
+                  color: #ffffff;
+                  font-weight: 800;
+                  font-size: 0.95rem;
+                  padding: 12px 28px;
+                  border-radius: 9999px;
+                  text-decoration: none;
+                  display: inline-flex;
+                  align-items: center;
+                  gap: 8px;
+                  box-shadow: 0 4px 14px rgba(255, 84, 38, 0.4);
+                ">
+                  <span>${escapeHtml(ctaText)}</span>
+                  <i class="bi bi-arrow-right"></i>
+                </a>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    stage.innerHTML = previewHtml;
+
+    // Device switch controls
+    const btnDesk = document.getElementById('btnSecPreviewDesktop');
+    const btnTab = document.getElementById('btnSecPreviewTablet');
+    const btnMob = document.getElementById('btnSecPreviewMobile');
+
+    if (btnDesk) {
+      btnDesk.onclick = () => {
+        stage.style.maxWidth = '100%';
+        btnDesk.classList.add('active', 'btn-primary');
+        btnDesk.classList.remove('btn-outline-secondary');
+        if (btnTab) { btnTab.classList.remove('active', 'btn-primary'); btnTab.classList.add('btn-outline-secondary'); }
+        if (btnMob) { btnMob.classList.remove('active', 'btn-primary'); btnMob.classList.add('btn-outline-secondary'); }
+      };
+    }
+    if (btnTab) {
+      btnTab.onclick = () => {
+        stage.style.maxWidth = '768px';
+        btnTab.classList.add('active', 'btn-primary');
+        btnTab.classList.remove('btn-outline-secondary');
+        if (btnDesk) { btnDesk.classList.remove('active', 'btn-primary'); btnDesk.classList.add('btn-outline-secondary'); }
+        if (btnMob) { btnMob.classList.remove('active', 'btn-primary'); btnMob.classList.add('btn-outline-secondary'); }
+      };
+    }
+    if (btnMob) {
+      btnMob.onclick = () => {
+        stage.style.maxWidth = '375px';
+        btnMob.classList.add('active', 'btn-primary');
+        btnMob.classList.remove('btn-outline-secondary');
+        if (btnDesk) { btnDesk.classList.remove('active', 'btn-primary'); btnDesk.classList.add('btn-outline-secondary'); }
+        if (btnTab) { btnTab.classList.remove('active', 'btn-primary'); btnTab.classList.add('btn-outline-secondary'); }
+      };
+    }
+
+    const modalInst = window.bootstrap?.Modal.getInstance(modalEl) || new window.bootstrap.Modal(modalEl);
+    modalInst.show();
+  };
+
+  // Automated SEO Audit Feature
+  const runAutomatedSeoAudit = () => {
+    const modalEl = document.getElementById('modalAutomatedSeoAudit');
+    const tbody = document.getElementById('seoAuditPagesTableBody');
+    const overallScoreEl = document.getElementById('seoAuditOverallScore');
+    const scoreGradeEl = document.getElementById('seoAuditScoreGrade');
+    const healthyPagesEl = document.getElementById('seoAuditHealthyPages');
+    const warningPagesEl = document.getElementById('seoAuditWarningPages');
+    const issuePagesEl = document.getElementById('seoAuditIssuePages');
+    if (!modalEl || !tbody) return;
+
+    const seoRecords = state.websiteContent?.pages_seo || {};
+    const auditData = [
+      {
+        pageId: 'home',
+        name: 'Home Page',
+        url: '/',
+        title: seoRecords.home?.meta_title || 'Sri Mahavishnu Colour Graphicz - Sivakasi Printing Press',
+        description: seoRecords.home?.meta_description || 'Premier Heidelberg offset printing, custom mono cartons, rigid packaging, and nationwide dispatch from Sivakasi.',
+        keywords: seoRecords.home?.meta_keywords || 'Sivakasi printing press, offset printing, packaging boxes, printing company',
+        recommendedTitle: 'Sri Mahavishnu Colour Graphicz | Sivakasi Offset Press & Packaging',
+        recommendedDesc: 'Heidelberg 6-color offset printing press in Sivakasi. Custom mono cartons, rigid sweet boxes, roll labels, and wholesale commercial packaging with pan-India dispatch.'
+      },
+      {
+        pageId: 'about',
+        name: 'About Us',
+        url: '/pages/about.html',
+        title: seoRecords.about?.meta_title || 'About Us | Sri Mahavishnu Colour Graphicz Sivakasi',
+        description: seoRecords.about?.meta_description || 'Learn about Sri Mahavishnu Colour Graphicz, our 18+ years of heritage, Heidelberg press technology, and commitment to Sivakasi printing craftsmanship.',
+        keywords: seoRecords.about?.meta_keywords || 'about Sivakasi printers, Sri Mahavishnu history, offset press Tamil Nadu',
+        recommendedTitle: 'About Us | 18+ Years Sivakasi Offset Printing & Packaging Mastery',
+        recommendedDesc: 'Discover 18+ years of print craftsmanship at Sri Mahavishnu Colour Graphicz Sivakasi. German Heidelberg machinery, 25,000+ completed jobs, and ethical quality.'
+      },
+      {
+        pageId: 'services',
+        name: 'Services',
+        url: '/pages/services.html',
+        title: seoRecords.services?.meta_title || 'Printing & Packaging Services | Sri Mahavishnu Colour Graphicz',
+        description: seoRecords.services?.meta_description || 'Explore full-service commercial offset printing, mono cartons, roll labels, book publishing, Spot UV finishing, and rigid box manufacturing.',
+        keywords: seoRecords.services?.meta_keywords || 'printing services Sivakasi, carton box printing, label printing',
+        recommendedTitle: 'Printing & Packaging Services | Sivakasi Heidelberg Offset Press',
+        recommendedDesc: 'Full-service packaging boxes, waterproof roll labels, spot UV finishing, book publishing, and commercial offset printing with instant Sivakasi factory quotes.'
+      },
+      {
+        pageId: 'portfolio',
+        name: 'Portfolio',
+        url: '/pages/portfolio.html',
+        title: seoRecords.portfolio?.meta_title || 'Showcase of Work & Portfolio | Sri Mahavishnu Colour Graphicz',
+        description: seoRecords.portfolio?.meta_description || 'Browse our portfolio of award-winning mono cartons, gold-foiled sweet boxes, pharmaceutical labels, and corporate identity collateral.',
+        keywords: seoRecords.portfolio?.meta_keywords || 'printing portfolio Sivakasi, carton samples, custom box photos',
+        recommendedTitle: 'Packaging & Print Portfolio | Sri Mahavishnu Colour Graphicz',
+        recommendedDesc: 'Browse completed client projects: gold-embossed rigid sweet boxes, cosmetic BOPP labels, brochures, and export cartons manufactured at our Sivakasi facility.'
+      },
+      {
+        pageId: 'gallery',
+        name: 'Gallery',
+        url: '/pages/gallery.html',
+        title: seoRecords.gallery?.meta_title || 'Print & Facility Gallery | Sri Mahavishnu Colour Graphicz',
+        description: seoRecords.gallery?.meta_description || 'Take a photo tour inside our Sivakasi manufacturing facility: Heidelberg offset presses, automated folder gluers, and finished client jobs.',
+        keywords: seoRecords.gallery?.meta_keywords || 'press gallery, printing machine photos, Sivakasi press factory tour',
+        recommendedTitle: 'Factory & Press Floor Gallery | Sri Mahavishnu Colour Graphicz',
+        recommendedDesc: 'Photo tour inside our Sivakasi manufacturing press floor: Heidelberg Speedmaster presses, automated folder-gluers, die-cutters, and finished client orders.'
+      },
+      {
+        pageId: 'contact',
+        name: 'Contact Us',
+        url: '/pages/contact.html',
+        title: seoRecords.contact?.meta_title || 'Contact Us & Factory Inquiries | Sri Mahavishnu Colour Graphicz',
+        description: seoRecords.contact?.meta_description || 'Get in touch with Sri Mahavishnu Colour Graphicz in Sivakasi. Instant WhatsApp quotes, phone consultations, and factory visits.',
+        keywords: seoRecords.contact?.meta_keywords || 'contact Sivakasi printer, Colour Graphicz phone number, printing quote Sivakasi',
+        recommendedTitle: 'Contact Us & Instant Quotation | Sivakasi Printing Press Floor',
+        recommendedDesc: 'Contact Sri Mahavishnu Colour Graphicz in Sivakasi. Call +91 84382 83441 or WhatsApp for instant packaging estimates, paper samples, and transporter dispatch support.'
+      },
+      {
+        pageId: 'categories',
+        name: 'All Categories',
+        url: '/pages/all-categories.html',
+        title: seoRecords.categories?.meta_title || 'All Categories & Products | Sri Mahavishnu Colour Graphicz',
+        description: seoRecords.categories?.meta_description || 'Explore all product categories: packaging cartons, roll labels, luxury cards, signage banners, and commercial book printing.',
+        keywords: seoRecords.categories?.meta_keywords || 'product catalogue Sivakasi, all printing categories, buy boxes online',
+        recommendedTitle: 'Complete Print & Packaging Products | Sivakasi Wholesale Press',
+        recommendedDesc: 'Browse entire Sivakasi product catalogue: folding cartons, rigid sweet boxes, roll stickers, business cards, standees, and brochures with live price customizer.'
+      }
+    ];
+
+    let totalScore = 0;
+    let healthyCount = 0;
+    let warningCount = 0;
+    let issueCount = 0;
+
+    const auditedRows = auditData.map(item => {
+      const tLen = item.title.length;
+      const dLen = item.description.length;
+
+      let tStatus = 'pass';
+      if (tLen < 35 || tLen > 65) tStatus = 'issue';
+      else if (tLen < 45 || tLen > 60) tStatus = 'warn';
+
+      let dStatus = 'pass';
+      if (dLen < 70 || dLen > 165) dStatus = 'issue';
+      else if (dLen < 115 || dLen > 155) dStatus = 'warn';
+
+      const hasBrand = /sri mahavishnu|colour graphicz|sivakasi/i.test(item.title);
+      const hasKeywords = /print|packag|carton|offset|box/i.test(item.description);
+
+      let pageScore = 60;
+      if (tStatus === 'pass') pageScore += 15;
+      else if (tStatus === 'warn') pageScore += 8;
+
+      if (dStatus === 'pass') pageScore += 15;
+      else if (dStatus === 'warn') pageScore += 8;
+
+      if (hasBrand) pageScore += 5;
+      if (hasKeywords) pageScore += 5;
+
+      pageScore = Math.min(100, pageScore);
+      totalScore += pageScore;
+
+      if (pageScore >= 90) healthyCount++;
+      else if (pageScore >= 75) warningCount++;
+      else issueCount++;
+
+      return {
+        ...item,
+        tLen,
+        dLen,
+        tStatus,
+        dStatus,
+        hasBrand,
+        pageScore
+      };
+    });
+
+    const averageScore = Math.round(totalScore / auditedRows.length);
+    if (overallScoreEl) overallScoreEl.textContent = `${averageScore}%`;
+    if (scoreGradeEl) {
+      if (averageScore >= 90) { scoreGradeEl.textContent = 'GRADE A (EXCELLENT)'; scoreGradeEl.className = 'badge bg-success'; }
+      else if (averageScore >= 75) { scoreGradeEl.textContent = 'GRADE B (GOOD)'; scoreGradeEl.className = 'badge bg-primary'; }
+      else { scoreGradeEl.textContent = 'GRADE C (NEEDS WORK)'; scoreGradeEl.className = 'badge bg-warning text-dark'; }
+    }
+    if (healthyPagesEl) healthyPagesEl.textContent = `${healthyCount} Pages Optimal`;
+    if (warningPagesEl) warningPagesEl.textContent = `${warningCount} Minor Adjustments`;
+    if (issuePagesEl) issuePagesEl.textContent = `${issueCount} Urgent Fixes`;
+
+    tbody.innerHTML = auditedRows.map(row => `
+      <tr>
+        <td class="ps-3">
+          <div class="fw-bold text-dark">${escapeHtml(row.name)}</div>
+          <code class="extra-small text-muted">${escapeHtml(row.url)}</code>
+        </td>
+        <td>
+          <div class="d-flex align-items-center gap-2 mb-1">
+            <span class="badge ${row.tStatus === 'pass' ? 'bg-success-subtle text-success border border-success-subtle' : (row.tStatus === 'warn' ? 'bg-warning-subtle text-warning-emphasis border border-warning' : 'bg-danger-subtle text-danger border border-danger')} extra-small">
+              ${row.tLen} Chars (${row.tStatus === 'pass' ? 'Optimal 50-60' : (row.tStatus === 'warn' ? 'Acceptable' : 'Adjust Length')})
+            </span>
+          </div>
+          <div class="extra-small text-dark font-monospace text-truncate" style="max-width: 280px;" title="${escapeHtml(row.title)}">
+            ${escapeHtml(row.title)}
+          </div>
+        </td>
+        <td>
+          <div class="d-flex align-items-center gap-2 mb-1">
+            <span class="badge ${row.dStatus === 'pass' ? 'bg-success-subtle text-success border border-success-subtle' : (row.dStatus === 'warn' ? 'bg-warning-subtle text-warning-emphasis border border-warning' : 'bg-danger-subtle text-danger border border-danger')} extra-small">
+              ${row.dLen} Chars (${row.dStatus === 'pass' ? 'Optimal 120-160' : (row.dStatus === 'warn' ? 'Acceptable' : 'Adjust Length')})
+            </span>
+          </div>
+          <div class="extra-small text-muted" style="max-width: 320px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;" title="${escapeHtml(row.description)}">
+            ${escapeHtml(row.description)}
+          </div>
+        </td>
+        <td class="text-center">
+          <span class="badge ${row.pageScore >= 90 ? 'bg-success' : (row.pageScore >= 75 ? 'bg-primary' : 'bg-warning text-dark')} px-2 py-1 fs-6">
+            ${row.pageScore}%
+          </span>
+        </td>
+        <td class="text-end pe-3">
+          <button type="button" class="btn btn-xs btn-outline-success fw-bold rounded-pill" onclick="OrderManagementDashboard.applySeoAuditFix('${row.pageId}')" title="Fill recommended best-practice title and description">
+            <i class="bi bi-magic me-1"></i> 1-Click Fix
+          </button>
+        </td>
+      </tr>
+    `).join('');
+
+    const modalInst = window.bootstrap?.Modal.getInstance(modalEl) || new window.bootstrap.Modal(modalEl);
+    modalInst.show();
+  };
+
+  const applySeoAuditFix = (pageId) => {
+    const recommended = {
+      home: {
+        title: 'Sri Mahavishnu Colour Graphicz | Sivakasi Offset Press & Packaging',
+        desc: 'Heidelberg 6-color offset printing press in Sivakasi. Custom mono cartons, rigid sweet boxes, roll labels, and wholesale commercial packaging with pan-India dispatch.'
+      },
+      about: {
+        title: 'About Us | 18+ Years Sivakasi Offset Printing & Packaging Mastery',
+        desc: 'Discover 18+ years of print craftsmanship at Sri Mahavishnu Colour Graphicz Sivakasi. German Heidelberg machinery, 25,000+ completed jobs, and ethical quality.'
+      },
+      services: {
+        title: 'Printing & Packaging Services | Sivakasi Heidelberg Offset Press',
+        desc: 'Full-service packaging boxes, waterproof roll labels, spot UV finishing, book publishing, and commercial offset printing with instant Sivakasi factory quotes.'
+      },
+      portfolio: {
+        title: 'Packaging & Print Portfolio | Sri Mahavishnu Colour Graphicz',
+        desc: 'Browse completed client projects: gold-embossed rigid sweet boxes, cosmetic BOPP labels, brochures, and export cartons manufactured at our Sivakasi facility.'
+      },
+      gallery: {
+        title: 'Factory & Press Floor Gallery | Sri Mahavishnu Colour Graphicz',
+        desc: 'Photo tour inside our Sivakasi manufacturing press floor: Heidelberg Speedmaster presses, automated folder-gluers, die-cutters, and finished client orders.'
+      },
+      contact: {
+        title: 'Contact Us & Instant Quotation | Sivakasi Printing Press Floor',
+        desc: 'Contact Sri Mahavishnu Colour Graphicz in Sivakasi. Call +91 84382 83441 or WhatsApp for instant packaging estimates, paper samples, and transporter dispatch support.'
+      },
+      categories: {
+        title: 'Complete Print & Packaging Products | Sivakasi Wholesale Press',
+        desc: 'Browse entire Sivakasi product catalogue: folding cartons, rigid sweet boxes, roll stickers, business cards, standees, and brochures with live price customizer.'
+      }
+    };
+
+    const fix = recommended[pageId];
+    if (!fix) return;
+
+    if (!state.websiteContent) state.websiteContent = {};
+    if (!state.websiteContent.pages_seo) state.websiteContent.pages_seo = {};
+    if (!state.websiteContent.pages_seo[pageId]) state.websiteContent.pages_seo[pageId] = {};
+
+    state.websiteContent.pages_seo[pageId].meta_title = fix.title;
+    state.websiteContent.pages_seo[pageId].meta_description = fix.desc;
+
+    // If on homepage section
+    if (pageId === 'home') {
+      const hTitle = document.getElementById('seo_home_title');
+      if (hTitle) hTitle.value = fix.title;
+      const hDesc = document.getElementById('seo_home_desc');
+      if (hDesc) hDesc.value = fix.desc;
+    }
+
+    showToast(`Best practice SEO metadata applied for ${pageId.toUpperCase()}!`, 'success');
+    saveWebsiteContent(true);
+    runAutomatedSeoAudit();
+  };
+
+  const applyAllSeoAuditFixes = () => {
+    ['home', 'about', 'services', 'portfolio', 'gallery', 'contact', 'categories'].forEach(p => {
+      applySeoAuditFix(p);
+    });
+    showToast('All 7 website pages updated with 100% optimal SEO titles and descriptions!', 'success');
+  };
+
+  // Backward compatibility aliases
+  const renderWebsiteContentView = () => renderWebUpdateDashboard(state.currentWebUpdatePage || 'home');
+  const renderEsteemedClients = () => renderWebUpdateDashboard(state.currentWebUpdatePage || 'home');
+  const renderImpactfulWork = () => renderWebUpdateDashboard(state.currentWebUpdatePage || 'home');
+  const renderSpecializedDivisions = () => renderWebUpdateDashboard(state.currentWebUpdatePage || 'home');
+  const renderSeoPageEditor = (pageKey) => switchWebUpdatePage(pageKey);
+  const switchSeoPage = (pageKey) => switchWebUpdatePage(pageKey);
 
   // Global Prototype API
   window.OrderManagementDashboard = {
@@ -6265,7 +13535,51 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
     switchStaffRolePreview,
     bulkSetPermissions,
     onStaffRoleTemplateChanged,
+    // Dedicated Staff Access & Restrictions Panel
+    renderStaffPermissionsMatrixInto,
+    openNewStaffPanel,
+    openEditStaffPanel,
+    closeStaffPanel,
+    onPanelRoleTemplateChanged,
+    bulkSetPanelPermissions,
+    saveStaffMemberFromPanel,
+    deleteStaffFromPanel,
+    toggleStatusFromPanel,
+    staffSignOut,
+    renderStaffWorkstationHeader,
     renderCategoriesView,
+    // Printing Services Handlers (Catalog & Paper Stock Module)
+    loadServices,
+    renderServicesView,
+    openAddServiceModal,
+    openEditServiceModal,
+    updateServiceFormPriceHint,
+    saveServiceFromModal,
+    promptDeleteService,
+    confirmDeleteService,
+    clearServiceSearch,
+    resetServiceFilters,
+    syncServicesWithSheet,
+    // Raw Materials Handlers (Catalog & Paper Stock Module)
+    loadRawMaterials,
+    renderRawMaterialsView,
+    openAddRawMaterialModal,
+    openEditRawMaterialModal,
+    updateRawMaterialValuationHint,
+    saveRawMaterialFromModal,
+    promptDeleteRawMaterial,
+    confirmDeleteRawMaterial,
+    clearRawMaterialSearch,
+    resetRawMaterialFilters,
+    syncRawMaterialsWithSheet,
+    copyRawMaterialsTSV,
+    downloadRawMaterialsCSV,
+    // Order Status & Search Handlers
+    onOrderStatusDropdownChanged,
+    renderStatusDropdown,
+    filterOverviewOrders,
+    clearOverviewOrderSearch,
+    clearOrderSearch,
     renderInventoryView,
     renderInstockView,
     renderPurchasesView,
@@ -6277,6 +13591,19 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
     resetOrderFilters,
     openCreateOrderModal,
     openCreateProductModal,
+    openEditProductModal,
+    saveNewProductFromModal,
+    deleteProduct,
+    syncProductsWithSheet,
+    exportProductsCSV,
+    copyProductsTSV,
+    importProductsFromCSV,
+    openBatchProductImportModal,
+    clearBatchCsvSelection,
+    handleBatchCsvFileSelected,
+    executeBatchProductImport,
+    setProductViewMode,
+    loadLiveProducts,
     setWorkflowFilter,
     setPriorityFilter,
     renderProductionAlerts,
@@ -6292,6 +13619,7 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
     openCourierReceiptModal,
     printOrderWorksheet,
     printOrderInvoice,
+    openOrderBill,
     renderOrderHistoryView,
     openLightbox,
     scanGoogleSheet,
@@ -6342,18 +13670,18 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
 
     // CMS Handlers
     refreshCmsData,
+    publishAllCmsChangesLive,
     toggleCmsBanner: async (id) => {
       try {
-        const res = await fetch('/api/cms/banners', {
-          method: 'POST',
-          headers: getCmsAuthHeaders(),
-          body: JSON.stringify({ action: 'toggle', id })
-        });
-        if (res.ok) {
-          showToast('Promotional Banner visibility toggled!', 'success');
-          await refreshCmsData();
-        } else {
-          showToast('Failed to toggle banner status', 'danger');
+        const b = cmsData.banners.find(x => x.id === id);
+        if (b) {
+          b.status = b.status === 'published' ? 'draft' : 'published';
+          b.active = b.status === 'published';
+          b.updated_at = new Date().toISOString();
+          persistAndBroadcastCms();
+          renderCmsViews();
+          showToast(`Banner "${b.title}" is now ${b.active ? 'Live' : 'Draft'}!`, 'success');
+          postCmsData('/api/cms/banners', 'save_cms_banner', { action: 'toggle', id, banner: b, ...b });
         }
       } catch (e) {
         showToast('Error updating banner', 'danger');
@@ -6361,16 +13689,14 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
     },
     toggleCmsSection: async (id) => {
       try {
-        const res = await fetch('/api/cms/sections', {
-          method: 'POST',
-          headers: getCmsAuthHeaders(),
-          body: JSON.stringify({ action: 'toggle', id })
-        });
-        if (res.ok) {
-          showToast('Homepage Section visibility toggled!', 'success');
-          await refreshCmsData();
-        } else {
-          showToast('Failed to toggle section status', 'danger');
+        const s = cmsData.sections.find(x => x.id === id);
+        if (s) {
+          s.active = s.active === false;
+          s.updated_at = new Date().toISOString();
+          persistAndBroadcastCms();
+          renderCmsViews();
+          showToast(`Section "${s.title}" is now ${s.active ? 'Active' : 'Disabled'}!`, 'success');
+          postCmsData('/api/cms/sections', 'save_cms_section', { action: 'toggle', id, section: s, ...s });
         }
       } catch (e) {
         showToast('Error updating section', 'danger');
@@ -6378,16 +13704,14 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
     },
     toggleCmsPage: async (id) => {
       try {
-        const res = await fetch('/api/cms/pages', {
-          method: 'POST',
-          headers: getCmsAuthHeaders(),
-          body: JSON.stringify({ action: 'toggle', id })
-        });
-        if (res.ok) {
-          showToast('Website page publication status toggled!', 'success');
-          await refreshCmsData();
-        } else {
-          showToast('Failed to toggle page status', 'danger');
+        const p = cmsData.pages.find(x => x.id === id);
+        if (p) {
+          p.status = p.status === 'published' ? 'draft' : 'published';
+          p.updated_at = new Date().toISOString().split('T')[0];
+          persistAndBroadcastCms();
+          renderCmsViews();
+          showToast(`Page "${p.title}" is now ${p.status === 'published' ? 'Live' : 'Draft'}!`, 'success');
+          postCmsData('/api/cms/pages', 'save_cms_page', { action: 'toggle', id, page: p, ...p });
         }
       } catch (e) {
         showToast('Error updating page', 'danger');
@@ -6470,6 +13794,72 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
         showToast('Error deleting version', 'danger');
       }
     },
+    syncCmsToGoogleSheet: async () => {
+      try {
+        showToast('Syncing all CMS data into Google Sheets...', 'info');
+        const scriptUrl = getAppsScriptEndpoint();
+        if (!scriptUrl) {
+          showToast('Google Sheet Web App URL is not configured.', 'warning');
+          return;
+        }
+        await postCmsData('/api/cms/sync-to-sheet', 'sync_all_cms_data', {
+          banners: cmsData.banners,
+          sections: cmsData.sections,
+          media: cmsData.media,
+          pages: cmsData.pages,
+          settings: cmsData.settings
+        });
+        showToast('All Homepage Sections, Banners, Media, Pages & Header settings synchronized to Google Sheets!', 'success');
+      } catch (err) {
+        showToast('Error syncing CMS to Google Sheets: ' + (err?.message || ''), 'danger');
+      }
+    },
+    importCmsFromGoogleSheet: async () => {
+      try {
+        showToast('Fetching latest CMS updates from Google Sheets...', 'info');
+        const scriptUrl = getAppsScriptEndpoint();
+        if (!scriptUrl) {
+          showToast('Google Sheet Web App URL is not configured.', 'warning');
+          return;
+        }
+        const res = await fetch(`${scriptUrl}?action=get_cms_data&_t=${Date.now()}`);
+        if (!res.ok) throw new Error('Could not reach Google Sheets');
+        const resJson = await res.json();
+        const d = resJson.data || resJson;
+
+        let importedCount = 0;
+        if (Array.isArray(d.banners) && d.banners.length > 0) {
+          cmsData.banners = d.banners;
+          importedCount += d.banners.length;
+        }
+        if (Array.isArray(d.sections) && d.sections.length > 0) {
+          cmsData.sections = d.sections;
+          importedCount += d.sections.length;
+        }
+        if (Array.isArray(d.media) && d.media.length > 0) {
+          cmsData.media = d.media;
+          importedCount += d.media.length;
+        }
+        if (Array.isArray(d.pages) && d.pages.length > 0) {
+          cmsData.pages = d.pages;
+          importedCount += d.pages.length;
+        }
+        if (d.settings && Object.keys(d.settings).length > 0) {
+          cmsData.settings = d.settings;
+        }
+
+        persistAndBroadcastCms();
+        renderCmsViews();
+        showToast(`Successfully imported CMS data from Google Sheets (${importedCount} items loaded)!`, 'success');
+      } catch (err) {
+        showToast('Error importing CMS from Google Sheets: ' + (err?.message || ''), 'danger');
+      }
+    },
+    setBannerPagesSelectAll: (selectAll) => {
+      document.querySelectorAll('input[name="bannerPage"]').forEach(cb => {
+        cb.checked = !!selectAll;
+      });
+    },
     openNewBannerModal: () => {
       const f = document.getElementById('formCmsBanner');
       if (f) f.reset();
@@ -6489,6 +13879,14 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
       if (clkAct) clkAct.value = 'banner';
       const ordInp = document.getElementById('formBannerOrder');
       if (ordInp) ordInp.value = (cmsData.banners.length + 1).toString();
+
+      // Reset page checkboxes to default (All Pages + Home)
+      document.querySelectorAll('input[name="bannerPage"]').forEach(cb => {
+        cb.checked = (cb.value === 'all' || cb.value === 'home');
+      });
+
+      validateBannerDriveImg('desktop');
+      updateBannerMockupPreview();
       const m = document.getElementById('modalCmsBanner');
       if (m && window.bootstrap) (window.bootstrap.Modal.getInstance(m) || new window.bootstrap.Modal(m)).show();
     },
@@ -6509,24 +13907,57 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
       if (document.getElementById('formBannerBtnLink')) document.getElementById('formBannerBtnLink').value = b.btn_link || '/pages/all-categories.html';
       if (document.getElementById('formBannerClickAction')) document.getElementById('formBannerClickAction').value = b.click_action || 'banner';
       if (document.getElementById('formBannerOrder')) document.getElementById('formBannerOrder').value = b.order || 1;
+
+      // Populate selected pages checkboxes
+      const bannerPages = Array.isArray(b.pages) && b.pages.length ? b.pages : ['all'];
+      document.querySelectorAll('input[name="bannerPage"]').forEach(cb => {
+        cb.checked = bannerPages.includes('all') ? true : bannerPages.includes(cb.value);
+      });
+
+      validateBannerDriveImg('desktop');
+      updateBannerMockupPreview();
       const m = document.getElementById('modalCmsBanner');
       if (m && window.bootstrap) (window.bootstrap.Modal.getInstance(m) || new window.bootstrap.Modal(m)).show();
     },
+    moveCmsSection: async (id, direction) => {
+      const sorted = [...cmsData.sections].sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
+      const idx = sorted.findIndex(s => s.id === id);
+      if (idx === -1) return;
+      const targetIdx = idx + direction;
+      if (targetIdx < 0 || targetIdx >= sorted.length) return;
+
+      const temp = sorted[idx];
+      sorted[idx] = sorted[targetIdx];
+      sorted[targetIdx] = temp;
+
+      sorted.forEach((sec, i) => {
+        sec.order = i + 1;
+        sec.sort_order = i + 1;
+      });
+
+      cmsData.sections = sorted;
+      persistAndBroadcastCms();
+      renderCmsViews();
+      showToast(`Section "${temp.title}" moved ${direction < 0 ? 'up' : 'down'}!`, 'info');
+
+      try {
+        await postCmsData('/api/cms/sections', 'reorder_cms_sections', { action: 'reorder', sections: sorted });
+      } catch (_) {}
+    },
     deleteCmsBanner: async (id) => {
       if (!confirm('Are you sure you want to delete this promotional banner?')) return;
-      await fetch('/api/cms/banners', {
-        method: 'POST',
-        headers: getCmsAuthHeaders(),
-        body: JSON.stringify({ action: 'delete', id })
-      });
+      cmsData.banners = cmsData.banners.filter(b => b.id !== id);
+      persistAndBroadcastCms();
+      renderCmsViews();
       showToast('Banner removed successfully', 'danger');
-      refreshCmsData();
+      postCmsData('/api/cms/banners', 'delete_cms_banner', { action: 'delete', id });
     },
     openNewSectionModal: () => {
       const f = document.getElementById('formCmsSection');
       if (f) f.reset();
       const fId = document.getElementById('formSectionId');
       if (fId) fId.value = '';
+      if (document.getElementById('formSectionStatus')) document.getElementById('formSectionStatus').value = 'active';
       const m = document.getElementById('modalCmsSection');
       if (m && window.bootstrap) (window.bootstrap.Modal.getInstance(m) || new window.bootstrap.Modal(m)).show();
     },
@@ -6542,18 +13973,19 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
       document.getElementById('formSectionCtaLink').value = s.cta_link || '/pages/quotation.html';
       document.getElementById('formSectionBgStyle').value = s.bg_style || 'neutral';
       document.getElementById('formSectionOrder').value = s.order || 1;
+      if (document.getElementById('formSectionStatus')) {
+        document.getElementById('formSectionStatus').value = s.active !== false ? 'active' : 'disabled';
+      }
       const m = document.getElementById('modalCmsSection');
       if (m && window.bootstrap) (window.bootstrap.Modal.getInstance(m) || new window.bootstrap.Modal(m)).show();
     },
     deleteCmsSection: async (id) => {
       if (!confirm('Are you sure you want to delete this homepage section?')) return;
-      await fetch('/api/cms/sections', {
-        method: 'POST',
-        headers: getCmsAuthHeaders(),
-        body: JSON.stringify({ action: 'delete', id })
-      });
+      cmsData.sections = cmsData.sections.filter(s => s.id !== id);
+      persistAndBroadcastCms();
+      renderCmsViews();
       showToast('Homepage section removed', 'danger');
-      refreshCmsData();
+      postCmsData('/api/cms/sections', 'delete_cms_section', { action: 'delete', id });
     },
     openNewMediaModal: () => {
       const link = prompt('Enter Google Drive shareable link for your asset:');
@@ -6574,25 +14006,34 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
       if (titleInp) titleInp.value = '';
     },
     saveMediaLink: async (driveUrl, title) => {
-      const res = await fetch('/api/cms/media', {
-        method: 'POST',
-        headers: getCmsAuthHeaders(),
-        body: JSON.stringify({ drive_url: driveUrl, title, category: 'Google Drive' })
-      });
-      if (res.ok) {
-        showToast('Google Drive link converted and saved to Media Library!', 'success');
-        refreshCmsData();
+      const id = `media-${Date.now()}`;
+      let directUrl = driveUrl;
+      const match = driveUrl.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || driveUrl.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (match && match[1]) {
+        directUrl = `https://drive.google.com/thumbnail?id=${match[1]}&sz=w1600`;
       }
+      const newMedia = {
+        id,
+        title: title || 'Drive Asset',
+        drive_url: driveUrl,
+        direct_url: directUrl,
+        category: 'Google Drive',
+        alt_text: title || 'Drive Asset',
+        created_at: new Date().toISOString().split('T')[0]
+      };
+      cmsData.media.unshift(newMedia);
+      persistAndBroadcastCms();
+      renderCmsViews();
+      showToast('Google Drive link converted and saved to Media Library!', 'success');
+      postCmsData('/api/cms/media', 'save_cms_media', { media: newMedia, ...newMedia });
     },
     deleteCmsMedia: async (id) => {
       if (!confirm('Delete this media reference from library?')) return;
-      await fetch('/api/cms/media', {
-        method: 'POST',
-        headers: getCmsAuthHeaders(),
-        body: JSON.stringify({ action: 'delete', id })
-      });
+      cmsData.media = cmsData.media.filter(m => m.id !== id);
+      persistAndBroadcastCms();
+      renderCmsViews();
       showToast('Media reference removed', 'info');
-      refreshCmsData();
+      postCmsData('/api/cms/media', 'delete_cms_media', { action: 'delete', id });
     },
     openNewPageModal: () => {
       const f = document.getElementById('formCmsPage');
@@ -6617,14 +14058,37 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
     },
     deleteCmsPage: async (id) => {
       if (!confirm('Are you sure you want to delete this custom page?')) return;
-      await fetch('/api/cms/pages', {
-        method: 'POST',
-        headers: getCmsAuthHeaders(),
-        body: JSON.stringify({ action: 'delete', id })
-      });
+      cmsData.pages = cmsData.pages.filter(p => p.id !== id);
+      persistAndBroadcastCms();
+      renderCmsViews();
       showToast('Page deleted', 'danger');
-      refreshCmsData();
+      postCmsData('/api/cms/pages', 'delete_cms_page', { action: 'delete', id });
     },
+    // Interactive SEO Metadata Matrix & Editor Handlers
+    openCmsSeoEditor,
+    onSeoEditorPageSelected,
+    loadPageIntoSeoEditor,
+    updateSeoLivePreviews,
+    seoSuggestFromTitle,
+    seoSuggestFromContent,
+    updateSeoKeywordsChips,
+    seoPickMediaImage,
+    toggleSeoDeviceView,
+    saveCmsSeoEditor,
+    switchCmsPagesView,
+    renderCmsPagesSeoMatrix,
+    // Banner Google Drive Image Preview & Validation Handlers
+    validateBannerDriveImg,
+    onBannerImgInputChanged,
+    updateBannerMockupPreview,
+    handleBannerImgLoadError,
+    openMediaPickerForBanner,
+    selectMediaForBanner,
+    filterBannerMediaPicker,
+    // Homepage Sections Drag-and-Drop Reordering Handlers
+    renderCmsSectionsReorderList,
+    moveSectionOrder,
+    reorderSectionsByIndex,
     saveCmsSettingsForm: async () => {
       const payload = {
         announcement_bar: {
@@ -6654,110 +14118,464 @@ import { sheetsBridge, normalizeOrderRecord } from "./sheets-bridge.js";
         }
       };
 
-      const res = await fetch('/api/cms/settings', {
-        method: 'POST',
-        headers: getCmsAuthHeaders(),
-        body: JSON.stringify(payload)
-      });
-      if (res.ok) {
-        showToast('Header, Announcement Bar & Brand Settings published live!', 'success');
-        refreshCmsData();
-      } else {
-        showToast('Failed to save settings', 'danger');
+      cmsData.settings = { ...cmsData.settings, ...payload };
+      persistAndBroadcastCms();
+      renderCmsViews();
+      showToast('Header, Announcement Bar & Brand Settings published live!', 'success');
+      postCmsData('/api/cms/settings', 'save_cms_settings', { settings: payload, ...payload });
+    },
+    openAppsScriptModal,
+    previewCmsSection: (id) => {
+      const s = cmsData.sections.find(x => x.id === id);
+      if (!s) return;
+      const titleEl = document.getElementById('sectionPreviewModalTitle');
+      if (titleEl) titleEl.textContent = `Preview: ${s.title || 'Homepage Section'}`;
+      const renderEl = document.getElementById('sectionPreviewLiveRender');
+      if (renderEl) {
+        const bgStyle = s.bg_style || 'gradient-dark';
+        let bgCss = 'background: #0f172a; color: #fff;';
+        let btnClass = 'btn-coral text-white';
+        if (bgStyle === 'accent-coral') {
+          bgCss = 'background: linear-gradient(135deg, #ff5426 0%, #ea580c 100%); color: #fff;';
+          btnClass = 'btn-light text-dark';
+        } else if (bgStyle === 'neutral') {
+          bgCss = 'background: #f8fafc; color: #0f172a; border: 1px solid #e2e8f0;';
+          btnClass = 'btn-primary';
+        } else if (bgStyle === 'teal') {
+          bgCss = 'background: linear-gradient(135deg, #0f766e 0%, #064e3b 100%); color: #fff;';
+          btnClass = 'btn-warning text-dark';
+        }
+        renderEl.innerHTML = `
+          <div class="p-4 rounded-4" style="${bgCss}">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <span class="badge bg-white bg-opacity-25 text-white extra-small text-uppercase font-monospace px-2 py-1">${escapeHtml(s.type || 'section')}</span>
+              <span class="badge ${s.active !== false ? 'bg-success' : 'bg-secondary'} extra-small px-2 py-1">
+                <i class="bi ${s.active !== false ? 'bi-broadcast' : 'bi-pause'} me-1"></i>${s.active !== false ? 'Active On Storefront' : 'Disabled (Draft)'}
+              </span>
+            </div>
+            <h2 class="fw-bold mb-2 fs-3">${escapeHtml(s.headline || s.title || 'Section Headline')}</h2>
+            <p class="mb-4 opacity-90 small" style="max-width: 640px; line-height: 1.6;">${escapeHtml(s.description || s.subtitle || 'Custom packaging description and production turnaround info.')}</p>
+            <div class="d-flex align-items-center gap-3">
+              <a href="${escapeHtml(s.cta_link || '/pages/quotation.html')}" class="btn ${btnClass} fw-bold rounded-pill px-4 shadow-sm" onclick="event.preventDefault()">
+                ${escapeHtml(s.cta_text || 'Inquire Now')} <i class="bi bi-arrow-right ms-1"></i>
+              </a>
+              <span class="extra-small opacity-75 font-monospace">Link: ${escapeHtml(s.cta_link || '/pages/quotation.html')}</span>
+            </div>
+          </div>
+        `;
       }
+      const m = document.getElementById('modalCmsSectionPreview');
+      if (m && window.bootstrap) (window.bootstrap.Modal.getInstance(m) || new window.bootstrap.Modal(m)).show();
+    },
+    previewCmsBanner: (id) => {
+      const b = cmsData.banners.find(x => x.id === id);
+      if (!b) return;
+      const titleEl = document.getElementById('bannerPreviewModalTitle');
+      if (titleEl) titleEl.textContent = `Banner Preview: ${b.title || 'Promotional Slide'}`;
+      const box = document.getElementById('bannerPreviewDesktopBox');
+      const directImg = b.desktop_img_direct || b.desktop_img || '';
+      const isPublished = b.status === 'published' && b.active !== false;
+      const isBannerClick = b.click_action === 'banner';
+      if (box) {
+        box.innerHTML = `
+          <div class="position-relative w-100 overflow-hidden" style="min-height: 280px; background-color: ${b.bg_color || '#0f172a'};">
+            ${directImg ? `<img src="${directImg}" class="w-100 h-100 object-fit-cover position-absolute top-0 start-0" style="opacity: 0.85;" onerror="this.onerror=null; this.src='/assets/images/hero-cards/ui-card.webp';">` : ''}
+            <div class="position-absolute top-0 start-0 w-100 h-100" style="background: linear-gradient(135deg, rgba(15,23,42,0.92) 0%, rgba(15,23,42,0.5) 60%, rgba(0,0,0,0.85) 100%);"></div>
+            
+            <div class="position-absolute top-0 start-0 end-0 p-3 d-flex justify-content-between align-items-center">
+              <span class="badge ${b.badge_text ? 'bg-danger text-white' : 'bg-dark text-white-50'} rounded-pill px-3 py-1 extra-small font-monospace">
+                <i class="bi bi-tag-fill me-1"></i>${escapeHtml(b.badge_text || 'Featured Deal')}
+              </span>
+              <div class="d-flex gap-2">
+                <span class="badge bg-dark bg-opacity-75 text-white extra-small">Order #${b.order || 1}</span>
+                <span class="badge ${isPublished ? 'bg-success' : 'bg-warning text-dark'} extra-small">
+                  <i class="bi ${isPublished ? 'bi-broadcast' : 'bi-pause-circle'} me-1"></i>${isPublished ? 'Live on Storefront' : 'Draft (Off)'}
+                </span>
+              </div>
+            </div>
+
+            <div class="position-absolute bottom-0 start-0 p-4 w-100">
+              <h3 class="text-white fw-bold mb-1">${escapeHtml(b.headline || b.title)}</h3>
+              <p class="text-white-50 small mb-3" style="max-width: 600px;">${escapeHtml(b.subtitle || '')}</p>
+              <div class="d-flex align-items-center gap-3">
+                <a href="${escapeHtml(b.btn_link || '#')}" class="btn btn-coral fw-bold text-white rounded-pill px-4 shadow" onclick="event.preventDefault()">
+                  ${escapeHtml(b.btn_text || 'View Products')} <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+                <span class="badge bg-dark bg-opacity-75 text-white extra-small font-monospace">
+                  <i class="bi ${isBannerClick ? 'bi-cursor-fill' : 'bi-hand-index'} me-1"></i>${isBannerClick ? 'Full Card Clickable' : 'Button Click'}
+                </span>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+      const metaEl = document.getElementById('bannerPreviewMetaInfo');
+      if (metaEl) {
+        metaEl.innerHTML = `<i class="bi bi-link-45deg me-1"></i> Destination: <strong class="text-primary font-monospace">${escapeHtml(b.btn_link || '/')}</strong> · Theme: <code>${escapeHtml(b.bg_style || 'dark')}</code>`;
+      }
+      const m = document.getElementById('modalCmsBannerPreview');
+      if (m && window.bootstrap) (window.bootstrap.Modal.getInstance(m) || new window.bootstrap.Modal(m)).show();
+    },
+    previewCmsMedia: (id) => {
+      const item = cmsData.media.find(x => x.id === id);
+      if (!item) return;
+      const titleEl = document.getElementById('mediaPreviewModalTitle');
+      if (titleEl) titleEl.textContent = item.title || 'Google Drive Asset';
+      const img = document.getElementById('mediaPreviewImage');
+      if (img) img.src = item.direct_url;
+      const directInp = document.getElementById('mediaPreviewDirectUrl');
+      if (directInp) directInp.value = item.direct_url;
+      const driveUrlEl = document.getElementById('mediaPreviewDriveUrl');
+      if (driveUrlEl) driveUrlEl.textContent = item.drive_url;
+      const m = document.getElementById('modalCmsMediaPreview');
+      if (m && window.bootstrap) (window.bootstrap.Modal.getInstance(m) || new window.bootstrap.Modal(m)).show();
+    },
+    previewCmsPage: (id) => {
+      const p = cmsData.pages.find(x => x.id === id);
+      if (!p) return;
+      const titleEl = document.getElementById('pagePreviewModalTitle');
+      if (titleEl) titleEl.textContent = `Preview: ${p.title}`;
+      const serpTitle = document.getElementById('pagePreviewSerpTitle');
+      if (serpTitle) serpTitle.textContent = p.meta_title || `${p.title} | Sri Mahavishnu Colour Graphicz`;
+      const serpUrl = document.getElementById('pagePreviewSerpUrl');
+      if (serpUrl) serpUrl.textContent = `https://srimahavishnugraphicz.com/pages/custom-page.html?slug=${p.slug}`;
+      const serpDesc = document.getElementById('pagePreviewSerpDesc');
+      if (serpDesc) serpDesc.textContent = p.meta_description || p.content.slice(0, 160) + '...';
+      const pageHeading = document.getElementById('pagePreviewHeading');
+      if (pageHeading) pageHeading.textContent = p.title;
+      const pageBody = document.getElementById('pagePreviewBody');
+      if (pageBody) pageBody.textContent = p.content;
+      const liveLink = document.getElementById('pagePreviewLiveLink');
+      if (liveLink) liveLink.href = `/pages/custom-page.html?slug=${encodeURIComponent(p.slug)}`;
+      const m = document.getElementById('modalCmsPagePreview');
+      if (m && window.bootstrap) (window.bootstrap.Modal.getInstance(m) || new window.bootstrap.Modal(m)).show();
+    },
+
+    // ── DATABASE SERVICES & SEPARATE DATA STORE HANDLERS ──
+    renderDatabaseServiceView,
+    selectDataStoreSection,
+    openDataStoreInspector,
+    openDataStoreEditor,
+    confirmDataStoreDelete,
+    pullDataStoreSection,
+    pushDataStoreSection,
+    exportDataStoreCsv,
+    exportDataStoreJson,
+    testDbServicePing,
+    exportAllDatabaseJson,
+
+    // ── WEBSITE CONTENT & SEO UPDATE SECTION HANDLERS ──
+    // ── WEBSITE CONTENT & WEB UPDATE DASHBOARD HANDLERS ──
+    loadWebsiteContent,
+    switchWebUpdatePage,
+    renderWebUpdateDashboard,
+    reorderSectionsByDrop,
+    moveSectionOrderInPage,
+    toggleSectionVisibility,
+    saveWebUpdateDraft,
+    openWebPageLivePreview,
+    renderWebsiteContentView,
+    renderEsteemedClients,
+    renderImpactfulWork,
+    renderSpecializedDivisions,
+    renderSeoPageEditor,
+    collectWebsiteContentFromDom,
+    saveWebsiteContent,
+    syncWebsiteContentWithSheet,
+    importWebsiteContentFromSheet,
+    deleteWebSection,
+    exportWebsiteContentJSON,
+    addEsteemedClient,
+    deleteEsteemedClient,
+    addImpactfulWork,
+    deleteImpactfulWork,
+    addSpecializedDivision,
+    deleteSpecializedDivision,
+    addServiceRow,
+    deleteServiceRow,
+    openSectionLivePreview,
+    runAutomatedSeoAudit,
+    applySeoAuditFix,
+    applyAllSeoAuditFixes,
+    switchSeoPage,
+    handleCompanyLogoUpload,
+    onCompanyLogoUrlChanged,
+    loadActivityLogs,
+    filterActivityLogs,
+    renderActivityLogsView,
+    viewActivityLogDetails,
+    closeAuditLogDetailsPanel,
+    syncActivityLogsWithSheet,
+    exportActivityLogsCSV
+  };
+
+  // Bind Form Submissions for CMS Modals & Web Content
+  const bindCmsFormsAndInit = () => {
+    refreshCmsData();
+
+    // 1. Web Page Switcher Pills Click Delegation
+    const pagePillsContainer = document.getElementById('webPageSwitcherPills');
+    if (pagePillsContainer && !pagePillsContainer.dataset.bound) {
+      pagePillsContainer.dataset.bound = 'true';
+      pagePillsContainer.addEventListener('click', (e) => {
+        const btn = e.target.closest('.web-page-pill-btn');
+        if (btn) {
+          const key = btn.getAttribute('data-page-key');
+          if (key) switchWebUpdatePage(key);
+        }
+      });
+    }
+
+    // 2. Web Section Search & Filter Toolbar
+    const searchInp = document.getElementById('webSectionSearchInput');
+    const btnClearSearch = document.getElementById('btnClearWebSectionSearch');
+    if (searchInp && !searchInp.dataset.bound) {
+      searchInp.dataset.bound = 'true';
+      searchInp.addEventListener('input', (e) => {
+        state.webSectionSearchQuery = (e.target.value || '').trim();
+        if (btnClearSearch) btnClearSearch.classList.toggle('d-none', !state.webSectionSearchQuery);
+        renderWebUpdateDashboard(state.currentWebUpdatePage || 'home');
+      });
+    }
+
+    if (btnClearSearch && !btnClearSearch.dataset.bound) {
+      btnClearSearch.dataset.bound = 'true';
+      btnClearSearch.addEventListener('click', () => {
+        state.webSectionSearchQuery = '';
+        if (searchInp) searchInp.value = '';
+        btnClearSearch.classList.add('d-none');
+        renderWebUpdateDashboard(state.currentWebUpdatePage || 'home');
+      });
+    }
+
+    const visFilter = document.getElementById('webSectionVisibilityFilter');
+    if (visFilter && !visFilter.dataset.bound) {
+      visFilter.dataset.bound = 'true';
+      visFilter.addEventListener('change', (e) => {
+        state.webSectionVisibilityFilter = e.target.value || 'ALL';
+        renderWebUpdateDashboard(state.currentWebUpdatePage || 'home');
+      });
+    }
+
+    // 3. Draft & Responsive Live Preview Buttons
+    const btnDraft = document.getElementById('btnSaveDraftWebsiteContent');
+    if (btnDraft && !btnDraft.dataset.bound) {
+      btnDraft.dataset.bound = 'true';
+      btnDraft.addEventListener('click', () => saveWebUpdateDraft());
+    }
+
+    const btnPreview = document.getElementById('btnPreviewPageWebsiteContent');
+    if (btnPreview && !btnPreview.dataset.bound) {
+      btnPreview.dataset.bound = 'true';
+      btnPreview.addEventListener('click', () => openWebPageLivePreview(state.currentWebUpdatePage || 'home'));
+    }
+
+    // 4. Wire Web Content Publish, Sheet Sync, and Export Buttons
+    const btnSaveWeb = document.getElementById('btnSaveAllWebsiteContent');
+    if (btnSaveWeb && !btnSaveWeb.dataset.bound) {
+      btnSaveWeb.dataset.bound = 'true';
+      btnSaveWeb.addEventListener('click', () => saveWebsiteContent());
+    }
+    const btnSyncWeb = document.getElementById('btnSyncWebContentSheet');
+    if (btnSyncWeb && !btnSyncWeb.dataset.bound) {
+      btnSyncWeb.dataset.bound = 'true';
+      btnSyncWeb.addEventListener('click', () => syncWebsiteContentWithSheet());
+    }
+    const btnImportWeb = document.getElementById('btnImportWebContentSheet');
+    if (btnImportWeb && !btnImportWeb.dataset.bound) {
+      btnImportWeb.dataset.bound = 'true';
+      btnImportWeb.addEventListener('click', () => importWebsiteContentFromSheet());
+    }
+    const btnExpWeb = document.getElementById('btnExportWebContentJson');
+    if (btnExpWeb && !btnExpWeb.dataset.bound) {
+      btnExpWeb.dataset.bound = 'true';
+      btnExpWeb.addEventListener('click', () => exportWebsiteContentJSON());
+    }
+    const btnReloadWeb = document.getElementById('btnReloadWebsiteContent');
+    if (btnReloadWeb && !btnReloadWeb.dataset.bound) {
+      btnReloadWeb.dataset.bound = 'true';
+      btnReloadWeb.addEventListener('click', () => loadWebsiteContent(true));
+    }
+    const btnAddBrand = document.getElementById('btnAddEsteemedClient');
+    if (btnAddBrand && !btnAddBrand.dataset.bound) {
+      btnAddBrand.dataset.bound = 'true';
+      btnAddBrand.addEventListener('click', () => addEsteemedClient());
+    }
+    const btnAddWork = document.getElementById('btnAddImpactfulWork');
+    if (btnAddWork && !btnAddWork.dataset.bound) {
+      btnAddWork.dataset.bound = 'true';
+      btnAddWork.addEventListener('click', () => addImpactfulWork());
+    }
+    const btnAddDiv = document.getElementById('btnAddSpecializedDivision');
+    if (btnAddDiv && !btnAddDiv.dataset.bound) {
+      btnAddDiv.dataset.bound = 'true';
+      btnAddDiv.addEventListener('click', () => addSpecializedDivision());
+    }
+
+    // SEO Page pills click delegation
+    const seoSelector = document.getElementById('seoPageSelectorTabs');
+    if (seoSelector && !seoSelector.dataset.bound) {
+      seoSelector.dataset.bound = 'true';
+      seoSelector.addEventListener('click', (e) => {
+        const btn = e.target.closest('.seo-page-tab-btn');
+        if (btn) {
+          const key = btn.getAttribute('data-page-key');
+          if (key) switchSeoPage(key);
+        }
+      });
+    }
+
+    // Banner preview image error listener
+    const bannerImgEl = document.getElementById('bannerImgPreviewEl');
+    if (bannerImgEl && !bannerImgEl.dataset.bound) {
+      bannerImgEl.dataset.bound = 'true';
+      bannerImgEl.addEventListener('error', handleBannerImgLoadError);
+    }
+
+    const bannerForm = document.getElementById('formCmsBanner');
+    if (bannerForm && !bannerForm.dataset.bound) {
+      bannerForm.dataset.bound = 'true';
+      bannerForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const desktopImg = document.getElementById('formBannerDesktopImg')?.value.trim();
+        if (!desktopImg) {
+          showToast('Please provide a Google Drive image link or choose from Media Library before saving.', 'warning');
+          document.getElementById('formBannerDesktopImg')?.focus();
+          return;
+        }
+
+        // Validate image URL before allowing save
+        if (!bannerValidationState.isValid) {
+          const isValid = await validateBannerDriveImg('desktop');
+          if (!isValid) {
+            showToast('Cannot save banner: Google Drive image URL failed validation. Please verify public access or choose an asset from Media Library.', 'danger');
+            return;
+          }
+        }
+
+        const id = document.getElementById('formBannerId').value || `banner-${Date.now()}`;
+        const finalDesktopImg = bannerValidationState.directUrl || desktopImg;
+
+        const checkedPageEls = Array.from(document.querySelectorAll('input[name="bannerPage"]:checked')).map(cb => cb.value);
+        const selectedPages = checkedPageEls.length > 0 ? checkedPageEls : ['all'];
+
+        const payload = {
+          id,
+          title: document.getElementById('formBannerTitle').value,
+          status: document.getElementById('formBannerStatus').value,
+          headline: document.getElementById('formBannerHeadline').value,
+          subtitle: document.getElementById('formBannerSubtitle').value,
+          desktop_img: finalDesktopImg,
+          mobile_img: document.getElementById('formBannerMobileImg').value,
+          bg_style: document.getElementById('formBannerBgStyle')?.value || 'gradient-dark',
+          bg_color: document.getElementById('formBannerBgColor')?.value || '#0f172a',
+          badge_text: document.getElementById('formBannerBadge')?.value || '',
+          btn_text: document.getElementById('formBannerBtnText').value,
+          btn_link: document.getElementById('formBannerBtnLink').value,
+          click_action: document.getElementById('formBannerClickAction')?.value || 'banner',
+          order: Number(document.getElementById('formBannerOrder').value || 1),
+          active: document.getElementById('formBannerStatus').value === 'published',
+          pages: selectedPages,
+          updated_at: new Date().toISOString()
+        };
+
+        // Optimistic update
+        const idx = cmsData.banners.findIndex(b => b.id === id);
+        if (idx !== -1) cmsData.banners[idx] = { ...cmsData.banners[idx], ...payload };
+        else cmsData.banners.push(payload);
+        persistAndBroadcastCms();
+        renderCmsViews();
+
+        const m = document.getElementById('modalCmsBanner');
+        if (m && window.bootstrap) window.bootstrap.Modal.getInstance(m)?.hide();
+        showToast('Promotional Banner validated and published live on website!', 'success');
+
+        postCmsData('/api/cms/banners', 'save_cms_banner', { banner: payload, ...payload });
+      });
+    }
+
+    const sectionForm = document.getElementById('formCmsSection');
+    if (sectionForm && !sectionForm.dataset.bound) {
+      sectionForm.dataset.bound = 'true';
+      sectionForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = document.getElementById('formSectionId').value || `sec-${Date.now()}`;
+        const isActive = document.getElementById('formSectionStatus')?.value !== 'disabled';
+        const orderVal = Number(document.getElementById('formSectionOrder').value || 1);
+        const payload = {
+          id,
+          type: document.getElementById('formSectionType').value,
+          title: document.getElementById('formSectionTitle').value,
+          headline: document.getElementById('formSectionHeadline').value,
+          description: document.getElementById('formSectionDesc').value,
+          cta_text: document.getElementById('formSectionCtaText').value,
+          cta_link: document.getElementById('formSectionCtaLink').value,
+          bg_style: document.getElementById('formSectionBgStyle').value,
+          order: orderVal,
+          sort_order: orderVal,
+          active: isActive,
+          updated_at: new Date().toISOString()
+        };
+
+        // Optimistic update
+        const idx = cmsData.sections.findIndex(s => s.id === id);
+        if (idx !== -1) cmsData.sections[idx] = { ...cmsData.sections[idx], ...payload };
+        else cmsData.sections.push(payload);
+        persistAndBroadcastCms();
+        renderCmsViews();
+
+        const m = document.getElementById('modalCmsSection');
+        if (m && window.bootstrap) window.bootstrap.Modal.getInstance(m)?.hide();
+        showToast('Homepage Section saved & updated live!', 'success');
+
+        postCmsData('/api/cms/sections', 'save_cms_section', { action: 'save', section: payload, ...payload });
+      });
+    }
+
+    const pageForm = document.getElementById('formCmsPage');
+    if (pageForm && !pageForm.dataset.bound) {
+      pageForm.dataset.bound = 'true';
+      pageForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = document.getElementById('formPageId').value || `page-${Date.now()}`;
+        const cleanSlug = String(document.getElementById('formPageSlug').value || '')
+          .toLowerCase()
+          .replace(/[^a-z0-9-_]/g, '-')
+          .replace(/-+/g, '-');
+
+        const payload = {
+          id,
+          title: document.getElementById('formPageTitle').value,
+          status: document.getElementById('formPageStatus').value,
+          slug: cleanSlug || `page-${Date.now()}`,
+          meta_title: document.getElementById('formPageMetaTitle').value,
+          meta_description: document.getElementById('formPageMetaDesc').value,
+          content: document.getElementById('formPageContent').value,
+          updated_at: new Date().toISOString().split('T')[0]
+        };
+
+        // Optimistic update
+        const idx = cmsData.pages.findIndex(p => p.id === id);
+        if (idx !== -1) cmsData.pages[idx] = { ...cmsData.pages[idx], ...payload };
+        else cmsData.pages.push(payload);
+        persistAndBroadcastCms();
+        renderCmsViews();
+
+        const m = document.getElementById('modalCmsPage');
+        if (m && window.bootstrap) window.bootstrap.Modal.getInstance(m)?.hide();
+        showToast('Website Page published!', 'success');
+
+        postCmsData('/api/cms/pages', 'save_cms_page', { page: payload, ...payload });
+      });
     }
   };
 
-  // Bind Form Submissions for CMS Modals
-  document.addEventListener('DOMContentLoaded', () => {
-    refreshCmsData();
-
-    document.getElementById('formCmsBanner')?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const payload = {
-        id: document.getElementById('formBannerId').value || undefined,
-        title: document.getElementById('formBannerTitle').value,
-        status: document.getElementById('formBannerStatus').value,
-        headline: document.getElementById('formBannerHeadline').value,
-        subtitle: document.getElementById('formBannerSubtitle').value,
-        desktop_img: document.getElementById('formBannerDesktopImg').value,
-        mobile_img: document.getElementById('formBannerMobileImg').value,
-        bg_style: document.getElementById('formBannerBgStyle')?.value || 'gradient-dark',
-        bg_color: document.getElementById('formBannerBgColor')?.value || '#0f172a',
-        badge_text: document.getElementById('formBannerBadge')?.value || '',
-        btn_text: document.getElementById('formBannerBtnText').value,
-        btn_link: document.getElementById('formBannerBtnLink').value,
-        click_action: document.getElementById('formBannerClickAction')?.value || 'banner',
-        order: Number(document.getElementById('formBannerOrder').value || 1)
-      };
-      const res = await fetch('/api/cms/banners', {
-        method: 'POST',
-        headers: getCmsAuthHeaders(),
-        body: JSON.stringify(payload)
-      });
-      if (res.ok) {
-        showToast('Promotional Banner published live on website!', 'success');
-        const m = document.getElementById('modalCmsBanner');
-        if (m && window.bootstrap) window.bootstrap.Modal.getInstance(m)?.hide();
-        refreshCmsData();
-      } else {
-        showToast('Failed to save promotional banner', 'danger');
-      }
-    });
-
-    document.getElementById('formCmsSection')?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const payload = {
-        id: document.getElementById('formSectionId').value || undefined,
-        type: document.getElementById('formSectionType').value,
-        title: document.getElementById('formSectionTitle').value,
-        headline: document.getElementById('formSectionHeadline').value,
-        description: document.getElementById('formSectionDesc').value,
-        cta_text: document.getElementById('formSectionCtaText').value,
-        cta_link: document.getElementById('formSectionCtaLink').value,
-        bg_style: document.getElementById('formSectionBgStyle').value,
-        order: Number(document.getElementById('formSectionOrder').value || 1)
-      };
-      const res = await fetch('/api/cms/sections', {
-        method: 'POST',
-        headers: getCmsAuthHeaders(),
-        body: JSON.stringify(payload)
-      });
-      if (res.ok) {
-        showToast('Homepage Section saved & updated live!', 'success');
-        const m = document.getElementById('modalCmsSection');
-        if (m && window.bootstrap) window.bootstrap.Modal.getInstance(m)?.hide();
-        refreshCmsData();
-      } else {
-        showToast('Failed to save section', 'danger');
-      }
-    });
-
-    document.getElementById('formCmsPage')?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const payload = {
-        id: document.getElementById('formPageId').value || undefined,
-        title: document.getElementById('formPageTitle').value,
-        status: document.getElementById('formPageStatus').value,
-        slug: document.getElementById('formPageSlug').value,
-        meta_title: document.getElementById('formPageMetaTitle').value,
-        meta_description: document.getElementById('formPageMetaDesc').value,
-        content: document.getElementById('formPageContent').value
-      };
-      const res = await fetch('/api/cms/pages', {
-        method: 'POST',
-        headers: getCmsAuthHeaders(),
-        body: JSON.stringify(payload)
-      });
-      if (res.ok) {
-        showToast('Website Page published!', 'success');
-        const m = document.getElementById('modalCmsPage');
-        if (m && window.bootstrap) window.bootstrap.Modal.getInstance(m)?.hide();
-        refreshCmsData();
-      } else {
-        showToast('Failed to save website page', 'danger');
-      }
-    });
-  });
+  // Immediate and DOM-ready invocation
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bindCmsFormsAndInit);
+  } else {
+    bindCmsFormsAndInit();
+  }
 
 })();

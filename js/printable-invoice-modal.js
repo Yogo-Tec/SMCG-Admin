@@ -6,6 +6,7 @@
 
 export const DEFAULT_BILL_SETTINGS = {
   company_name: "Sri Mahavishnu Colour Graphicz",
+  company_logo: "/assets/images/logo/colour-graphicz.webp",
   gstin: "33AAYFS8344M1ZV",
   tagline: "Designs That Speak; Prints That Impress",
   address_line1: "1073/3 P.K.N. Road, Near Bus Stand",
@@ -102,9 +103,15 @@ export function generateInvoiceHtml(order, customSettings = {}) {
       <!-- INVOICE TOP BAR -->
       <div style="display:flex; justify-content:space-between; align-items:flex-start; border-bottom:2px solid #0f172a; padding-bottom:18px; margin-bottom:18px;">
         <div style="display:flex; align-items:center; gap:14px;">
-          <div style="width:48px; height:48px; border-radius:12px; background:#ff5426; color:#ffffff; display:flex; align-items:center; justify-content:center; font-size:24px; font-weight:800;">
-            <i class="bi bi-printer-fill"></i>
-          </div>
+          ${settings.company_logo ? `
+            <div style="width:58px; height:58px; border-radius:12px; overflow:hidden; display:flex; align-items:center; justify-content:center; background:#ffffff; border:1px solid #e2e8f0; padding:3px; flex-shrink:0;">
+              <img src="${settings.company_logo}" alt="${settings.company_name}" style="max-width:100%; max-height:100%; object-fit:contain;" onerror="this.parentElement.innerHTML='<div style=\\\'width:48px;height:48px;border-radius:12px;background:#ff5426;color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800;\\\'><i class=\\\'bi bi-printer-fill\\\'></i></div>';">
+            </div>
+          ` : `
+            <div style="width:48px; height:48px; border-radius:12px; background:#ff5426; color:#ffffff; display:flex; align-items:center; justify-content:center; font-size:24px; font-weight:800; flex-shrink:0;">
+              <i class="bi bi-printer-fill"></i>
+            </div>
+          `}
           <div>
             <h2 style="font-family:'Space Grotesk',sans-serif; font-size:1.35rem; font-weight:800; color:#0f172a; margin:0 0 2px 0; letter-spacing:-0.02em;">
               ${settings.company_name}
@@ -277,27 +284,33 @@ export function openPrintableInvoiceModal(order, customSettings = {}) {
     modalEl.innerHTML = `
       <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
         <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
-          <div class="modal-header bg-dark text-white border-0 py-3 px-4 d-flex align-items-center justify-content-between no-print">
+          <div class="modal-header bg-dark text-white border-0 py-3 px-4 d-flex align-items-center justify-content-between no-print flex-wrap gap-2">
             <div class="d-flex align-items-center gap-2">
               <span class="badge bg-success-subtle text-success border border-success extra-small fw-bold px-2 py-1">GST Tax Invoice</span>
               <h5 class="modal-title fw-bold mb-0 text-white" id="invoiceModalTitle">Printable Invoice</h5>
             </div>
-            <div class="d-flex align-items-center gap-2">
-              <button type="button" class="btn btn-sm btn-light fw-bold rounded-3 px-3" id="btnPrintModalInvoice">
+            <div class="d-flex align-items-center gap-2 flex-wrap" id="invoiceModalActionsBar">
+              <button type="button" class="btn btn-sm btn-light fw-bold rounded-3 px-3 shadow-sm" id="btnPrintModalInvoice">
                 <i class="bi bi-printer-fill me-1 text-primary"></i> Print Invoice
               </button>
-              <button type="button" class="btn btn-sm btn-outline-light rounded-3 px-3" id="btnDownloadModalPdf">
-                <i class="bi bi-file-earmark-pdf-fill me-1 text-danger"></i> Save PDF
+              <button type="button" class="btn btn-sm btn-danger fw-bold rounded-3 px-3 shadow-sm" id="btnDownloadModalPdf">
+                <i class="bi bi-file-earmark-pdf-fill me-1"></i> Download PDF
               </button>
-              <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+              <span id="invoiceModalDriveLinkContainer"></span>
+              <button type="button" class="btn-close btn-close-white ms-2" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
           </div>
           <div class="modal-body p-4 bg-light" id="invoiceModalBody">
             <!-- Rendered Sheet -->
           </div>
           <div class="modal-footer bg-white border-top py-2 px-4 d-flex justify-content-between no-print">
-            <span class="extra-small text-muted">Sri Mahavishnu Colour Graphicz &bull; Sivakasi Print Hub</span>
-            <button type="button" class="btn btn-sm btn-secondary rounded-3 px-3" data-bs-dismiss="modal">Close</button>
+            <span class="extra-small text-muted">Sri Mahavishnu Colour Graphicz &bull; Sivakasi Print Hub &bull; Direct Factory Hotline: +91 84382 83441</span>
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-sm btn-outline-dark rounded-3 px-3" id="btnDownloadModalPdfFooter">
+                <i class="bi bi-download me-1"></i> Download Invoice PDF
+              </button>
+              <button type="button" class="btn btn-sm btn-secondary rounded-3 px-3" data-bs-dismiss="modal">Close</button>
+            </div>
           </div>
         </div>
       </div>
@@ -312,6 +325,20 @@ export function openPrintableInvoiceModal(order, customSettings = {}) {
   if (titleEl) titleEl.textContent = `Invoice for ${orderId}`;
   if (bodyEl) bodyEl.innerHTML = generateInvoiceHtml(order, customSettings);
 
+  // Drive link container
+  const driveContainer = modalEl.querySelector("#invoiceModalDriveLinkContainer");
+  if (driveContainer) {
+    if (order.bill_drive_link && order.bill_drive_link.trim() && !order.bill_drive_link.includes("Drive Error")) {
+      driveContainer.innerHTML = `
+        <a href="${order.bill_drive_link}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-info rounded-3 px-2 text-white" title="Open Google Drive File Backup">
+          <i class="bi bi-google me-1"></i> Drive File
+        </a>
+      `;
+    } else {
+      driveContainer.innerHTML = "";
+    }
+  }
+
   // Wire Print Button
   const btnPrint = modalEl.querySelector("#btnPrintModalInvoice");
   if (btnPrint) {
@@ -320,18 +347,38 @@ export function openPrintableInvoiceModal(order, customSettings = {}) {
     };
   }
 
-  // Wire Download PDF button
-  const btnDownload = modalEl.querySelector("#btnDownloadModalPdf");
-  if (btnDownload) {
-    btnDownload.onclick = () => {
-      downloadInvoicePdf(orderId);
-    };
-  }
+  // Wire Download PDF buttons
+  const wireDownload = (btn) => {
+    if (btn) {
+      btn.onclick = async () => {
+        const origText = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1" role="status"></span> Generating PDF...`;
+        try {
+          await downloadInvoicePdf(orderId);
+        } finally {
+          setTimeout(() => {
+            btn.disabled = false;
+            btn.innerHTML = origText;
+          }, 1500);
+        }
+      };
+    }
+  };
+  wireDownload(modalEl.querySelector("#btnDownloadModalPdf"));
+  wireDownload(modalEl.querySelector("#btnDownloadModalPdfFooter"));
 
   // Show Modal using Bootstrap
   if (window.bootstrap) {
     const modal = window.bootstrap.Modal.getOrCreateInstance(modalEl);
     modal.show();
+  }
+
+  // Auto-download if requested
+  if (customSettings && customSettings.autoDownload) {
+    setTimeout(() => {
+      downloadInvoicePdf(orderId);
+    }, 700);
   }
 }
 
@@ -359,7 +406,7 @@ export function printInvoiceDocument(orderId = "Invoice") {
           <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
           <style>
             body { background: #ffffff; padding: 20px; font-family: 'Manrope', sans-serif; }
-            @page { size: A4; margin: 12mm; }
+            @page { size: A4; margin: 10mm; }
             @media print {
               body { padding: 0; }
               .no-print { display: none !important; }
@@ -385,21 +432,40 @@ export function printInvoiceDocument(orderId = "Invoice") {
 }
 
 /**
+ * Helper to ensure html2pdf is dynamically loaded
+ */
+async function ensureHtml2PdfBundle() {
+  if (window.html2pdf) return window.html2pdf;
+  return new Promise((resolve) => {
+    const s = document.createElement("script");
+    s.src = "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js";
+    s.onload = () => resolve(window.html2pdf);
+    s.onerror = () => resolve(null);
+    document.head.appendChild(s);
+  });
+}
+
+/**
  * Client-side crisp PDF file generation using html2pdf.js bundle
  */
-export function downloadInvoicePdf(orderId = "Invoice") {
-  const invoiceSheet = document.getElementById("invoicePaperSheet");
-  if (!invoiceSheet) return;
+export async function downloadInvoicePdf(orderId = "Invoice", targetEl = null) {
+  const invoiceSheet = targetEl || document.getElementById("invoicePaperSheet") || document.querySelector(".print-invoice-sheet");
+  if (!invoiceSheet) {
+    console.warn("Invoice sheet not found for PDF download");
+    return;
+  }
+
+  await ensureHtml2PdfBundle();
 
   if (window.html2pdf) {
     const opt = {
-      margin: 10,
+      margin: [6, 6, 6, 6],
       filename: `SMCG_Invoice_${orderId}.pdf`,
       image: { type: "jpeg", quality: 0.98 },
       html2canvas: { scale: 2, useCORS: true, letterRendering: true },
       jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
     };
-    window.html2pdf().set(opt).from(invoiceSheet).save();
+    return window.html2pdf().set(opt).from(invoiceSheet).save();
   } else {
     printInvoiceDocument(orderId);
   }

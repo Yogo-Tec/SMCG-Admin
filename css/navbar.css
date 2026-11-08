@@ -566,6 +566,17 @@ body.dark-mode .mobile-menu-btn .menu-text {
     display: none !important;
   }
 
+  /* CRITICAL: No internal buttons inside menu - header button is the sole trigger */
+  #siteNavigation button,
+  .navbar-collapse button,
+  .navbar-capsule .navbar-collapse button,
+  #siteNavigation .mobile-menu-btn,
+  #siteNavigation .nav-toggle,
+  #siteNavigation .mobile-drawer-header,
+  #siteNavigation .mobile-drawer-close {
+    display: none !important;
+  }
+
   /* When expanded or transitioning on mobile: Full-width modern floating sheet */
   .navbar-capsule .navbar-collapse.show,
   .navbar-collapse.show,
@@ -575,22 +586,22 @@ body.dark-mode .mobile-menu-btn .menu-text {
   #siteNavigation.collapsing {
     display: flex !important;
     position: fixed !important;
-    top: 70px !important;
+    top: var(--mobile-menu-top, 76px) !important;
     left: 12px !important;
     right: 12px !important;
     width: calc(100vw - 24px) !important;
-    max-width: 500px !important;
+    max-width: 480px !important;
     margin: 0 auto !important;
-    max-height: calc(100vh - 86px) !important;
+    max-height: calc(100dvh - var(--mobile-menu-top, 76px) - 20px) !important;
     overflow-y: auto !important;
     -webkit-overflow-scrolling: touch !important;
-    background: rgba(24, 25, 29, 0.98) !important;
+    background: rgba(22, 23, 27, 0.98) !important;
     backdrop-filter: blur(28px) saturate(180%) !important;
     -webkit-backdrop-filter: blur(28px) saturate(180%) !important;
     border: 1px solid rgba(255, 255, 255, 0.16) !important;
     border-radius: 24px !important;
     padding: 16px 18px 20px !important;
-    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65), 0 0 1px rgba(255, 255, 255, 0.2) !important;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.75), 0 0 1px rgba(255, 255, 255, 0.2) !important;
     z-index: 1060 !important;
     flex-direction: column !important;
     align-items: stretch !important;
@@ -606,9 +617,43 @@ body.dark-mode .mobile-menu-btn .menu-text {
   body.dark-mode .navbar-collapse.collapsing,
   body.dark-mode #siteNavigation.collapsing {
     background: rgba(18, 19, 22, 0.98) !important;
-    border-color: rgba(255, 255, 255, 0.12) !important;
-    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.75), 0 0 1px rgba(255, 255, 255, 0.15) !important;
+    border-color: rgba(255, 255, 255, 0.14) !important;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.85), 0 0 1px rgba(255, 255, 255, 0.15) !important;
   }
+
+  /* Full Screen Navigation Backdrop */
+  .navbar-backdrop {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    background: rgba(0, 0, 0, 0.6) !important;
+    backdrop-filter: blur(6px) !important;
+    -webkit-backdrop-filter: blur(6px) !important;
+    z-index: 1045 !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    transition: opacity 250ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+  }
+
+  .navbar-backdrop.active {
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+
+  /* When mobile nav is open: lock scroll and hide floating bottom triggers to prevent collision */
+  body.mobile-nav-open {
+    overflow: hidden !important;
+  }
+
+  body.mobile-nav-open #smcgOfferReopenPill,
+  body.mobile-nav-open .floating-cart-btn {
+    opacity: 0 !important;
+    pointer-events: none !important;
+    transform: translateY(20px) !important;
+  }
+
 
   .nav-links,
   .navbar-capsule .nav-links,
@@ -716,14 +761,20 @@ body.dark-mode .mobile-menu-btn .menu-text {
 @media (max-width: 576px) {
   .navbar-collapse.show,
   #siteNavigation.show,
+  .navbar-capsule .navbar-collapse.show,
   .navbar-collapse.collapsing,
-  #siteNavigation.collapsing {
-    top: 64px !important;
-    left: 10px !important;
-    right: 10px !important;
-    width: calc(100vw - 20px) !important;
-    padding: 14px 14px 18px !important;
+  #siteNavigation.collapsing,
+  .navbar-capsule .navbar-collapse.collapsing {
+    top: var(--mobile-menu-top, 64px) !important;
+    left: 12px !important;
+    right: 12px !important;
+    width: calc(100vw - 24px) !important;
+    max-width: 480px !important;
+    margin: 0 auto !important;
+    padding: 16px 16px 20px !important;
     border-radius: 20px !important;
+    background: rgba(22, 23, 27, 0.98) !important;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.75) !important;
   }
 
   .header-cart-btn {
@@ -748,6 +799,170 @@ body.dark-mode .mobile-menu-btn .menu-text {
 
   .brand-copy strong {
     font-size: 13px !important;
+  }
+
+  /* 1. Remove slider arrow buttons in mobile view */
+  #smcgBannerPrevBtn,
+  #smcgBannerNextBtn,
+  .smcg-banner-nav-btn {
+    display: none !important;
+  }
+
+  /* 2. Ongoing offer always on Left side bottom, compact Gift Box icon only, animated */
+  #smcgOfferReopenPill,
+  .smcg-offer-floating-pill {
+    bottom: 16px !important;
+    left: 16px !important;
+    right: auto !important;
+    width: 46px !important;
+    height: 46px !important;
+    min-width: 46px !important;
+    min-height: 46px !important;
+    padding: 0 !important;
+    border-radius: 50% !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    z-index: 9997 !important;
+    box-shadow: 0 6px 20px rgba(255, 84, 38, 0.55), 0 0 0 2px rgba(255, 255, 255, 0.35) !important;
+  }
+
+  #smcgOfferReopenPill .smcg-offer-pill-text,
+  .smcg-offer-floating-pill .smcg-offer-pill-text {
+    display: none !important;
+  }
+
+  #smcgOfferReopenPill .smcg-gift-icon-box,
+  .smcg-offer-floating-pill .smcg-gift-icon-box {
+    font-size: 1.45rem !important;
+    margin: 0 !important;
+    line-height: 1 !important;
+  }
+
+  /* 3. Floating cart stays on Right side bottom */
+  .floating-cart-btn {
+    bottom: 16px !important;
+    right: 16px !important;
+    left: auto !important;
+    z-index: 9998 !important;
+  }
+
+  /* 4. Top Announcement Ribbon: Auto-scroll from right side, remove Explore Now button */
+  #smcgTopAnnouncementRibbon,
+  .smcg-top-ribbon,
+  .site-announcement-bar {
+    overflow: hidden !important;
+    padding: 8px 36px 8px 12px !important;
+    white-space: nowrap !important;
+    position: relative !important;
+    display: flex !important;
+    align-items: center !important;
+    height: 40px !important;
+    box-sizing: border-box !important;
+  }
+
+  /* Remove Explore Now button in mobile & tablet responsive version */
+  .ribbon-cta-btn,
+  .smcg-ribbon-cta,
+  #smcgTopAnnouncementRibbon .ribbon-cta-btn {
+    display: none !important;
+  }
+
+  /* Auto scroll ticker starting as an OUTRO (visible immediately from 0, zero delay) */
+  .smcg-ribbon-wrapper,
+  .ribbon-text {
+    overflow: hidden !important;
+    width: 100% !important;
+    white-space: nowrap !important;
+    display: block !important;
+    position: relative !important;
+  }
+
+  .smcg-ribbon-ticker-content {
+    display: block !important;
+    width: 100% !important;
+    overflow: hidden !important;
+  }
+
+  .smcg-ribbon-track {
+    display: inline-flex !important;
+    align-items: center !important;
+    white-space: nowrap !important;
+    width: max-content !important;
+    will-change: transform !important;
+    animation: smcgRibbonMarquee 35s linear infinite !important;
+    animation-delay: 0s !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .smcg-ribbon-item {
+    display: inline-flex !important;
+    align-items: center !important;
+    padding-right: 64px !important;
+    flex-shrink: 0 !important;
+    white-space: nowrap !important;
+  }
+
+  /* Single-element fallback if track is not present */
+  .smcg-ribbon-ticker-content:not(:has(.smcg-ribbon-track)),
+  .smcg-ribbon-msg {
+    white-space: nowrap !important;
+  }
+
+  /* Pause on hover/tap: Retain existing pause/resume functionality */
+  .smcg-ribbon-track:hover,
+  .smcg-ribbon-track:active,
+  .smcg-ribbon-track.is-paused,
+  .smcg-ribbon-ticker-content:hover .smcg-ribbon-track,
+  .smcg-ribbon-ticker-content:active .smcg-ribbon-track,
+  .smcg-ribbon-ticker-content.is-paused .smcg-ribbon-track,
+  .smcg-ribbon-wrapper:hover .smcg-ribbon-track,
+  .smcg-ribbon-wrapper:active .smcg-ribbon-track,
+  #smcgTopAnnouncementRibbon:hover .smcg-ribbon-track,
+  #smcgTopAnnouncementRibbon:active .smcg-ribbon-track,
+  #smcgTopAnnouncementRibbon.is-paused .smcg-ribbon-track,
+  .smcg-ribbon-ticker-content:hover,
+  .smcg-ribbon-ticker-content:active,
+  .smcg-ribbon-ticker-content.is-paused,
+  .smcg-ribbon-msg:hover,
+  .smcg-ribbon-msg:active {
+    animation-play-state: paused !important;
+  }
+
+  .smcg-ribbon-close-btn,
+  #smcgTopAnnouncementRibbon button[aria-label="Dismiss Announcement"] {
+    position: absolute !important;
+    right: 8px !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    z-index: 25 !important;
+    background: rgba(0, 0, 0, 0.4) !important;
+    color: #ffffff !important;
+    border: none !important;
+    border-radius: 50% !important;
+    width: 24px !important;
+    height: 24px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 15px !important;
+    cursor: pointer !important;
+    line-height: 1 !important;
+  }
+}
+
+/* Auto-scroll marquee keyframes:
+   - Start (Outro): Text starts directly visible inside the ribbon at 0 (no intro delay).
+   - Middle: Moves smoothly from right to left (linear).
+   - End & Loop: Seamlessly repeats at -50% where the duplicate track item matches position 0.
+   - Duration: 35s. */
+@keyframes smcgRibbonMarquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
   }
 }
 

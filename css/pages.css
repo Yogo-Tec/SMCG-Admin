@@ -1627,11 +1627,15 @@ body.dark-mode .btn-product-detail:hover {
 
 .product-card.is-hidden,
 .all-cat-card.is-hidden,
+.catalogue-container.view-gallery .all-cat-card.is-hidden,
+.catalogue-container.view-list .all-cat-card.is-hidden,
 .is-hidden {
   display: none !important;
+  visibility: hidden !important;
 }
 
-.product-card.animate-in {
+.product-card.animate-in,
+.all-cat-card.animate-in {
   animation: productCardFadeIn 280ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 

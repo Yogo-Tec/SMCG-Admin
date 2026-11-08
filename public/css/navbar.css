@@ -101,56 +101,64 @@ body.dark-mode .brand-copy strong {
 }
 
 /* ==========================================================================
-   Auto-Adjusting Dark Frosted Glass Capsule Navigation Container
+   Auto-Adjusting Dark Frosted Glass Capsule Navigation Container (Desktop Only)
    Snug pill with no unwanted spaces and balanced spacing
    ========================================================================== */
-.navbar-capsule {
-  position: relative !important;
-  flex: 0 1 auto !important;
-  width: auto !important;
-  max-width: fit-content !important;
-  min-height: 48px !important;
-  padding: 4px 6px 4px 14px !important;
-  border-radius: 999px !important;
-  background: rgba(45, 46, 50, 0.88) !important;
-  color: #f9f9f7 !important;
-  backdrop-filter: blur(20px) !important;
-  -webkit-backdrop-filter: blur(20px) !important;
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18) !important;
-  transition: background 250ms ease, border-color 250ms ease, box-shadow 250ms ease, backdrop-filter 250ms ease !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-}
+@media (min-width: 992px) {
+  .navbar-capsule {
+    position: relative !important;
+    flex: 0 1 auto !important;
+    width: auto !important;
+    max-width: fit-content !important;
+    min-height: 48px !important;
+    padding: 4px 6px 4px 14px !important;
+    border-radius: 999px !important;
+    background: rgba(45, 46, 50, 0.88) !important;
+    color: #f9f9f7 !important;
+    backdrop-filter: blur(20px) !important;
+    -webkit-backdrop-filter: blur(20px) !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18) !important;
+    transition: background 250ms ease, border-color 250ms ease, box-shadow 250ms ease, backdrop-filter 250ms ease !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
 
-.site-header.is-scrolled .navbar-capsule {
-  background: rgba(24, 25, 28, 0.92) !important;
-  backdrop-filter: blur(20px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.18) !important;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28) !important;
-}
+  .site-header.is-scrolled .navbar-capsule {
+    background: rgba(24, 25, 28, 0.92) !important;
+    backdrop-filter: blur(20px) saturate(180%) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.18) !important;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28) !important;
+  }
 
-body.dark-mode .navbar-capsule {
-  background: rgba(28, 29, 32, 0.9) !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4) !important;
-}
+  body.dark-mode .navbar-capsule {
+    background: rgba(28, 29, 32, 0.9) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4) !important;
+  }
 
-body.dark-mode .site-header.is-scrolled .navbar-capsule {
-  background: rgba(18, 19, 22, 0.92) !important;
-  border: 1px solid rgba(255, 255, 255, 0.18) !important;
-}
+  body.dark-mode .site-header.is-scrolled .navbar-capsule {
+    background: rgba(18, 19, 22, 0.92) !important;
+    border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  }
 
-/* Desktop Collapse container inside Capsule */
-.navbar-capsule .navbar-collapse {
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  gap: 8px !important;
-  width: auto !important;
-  flex-grow: 0 !important;
+  .navbar-capsule .navbar-collapse {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 8px !important;
+    width: auto !important;
+    flex-grow: 0 !important;
+    position: static !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    padding: 0 !important;
+  }
 }
 
 /* Nav Links inside Capsule */
@@ -527,56 +535,221 @@ body.dark-mode .mobile-menu-btn .menu-text {
     display: inline-flex !important;
   }
 
-  .navbar-capsule {
+  /* CRITICAL: Neutralize capsule on mobile so it cannot constrain or trap fixed drawer */
+  .navbar-capsule,
+  .site-header.is-scrolled .navbar-capsule,
+  body.dark-mode .navbar-capsule,
+  body.dark-mode .site-header.is-scrolled .navbar-capsule {
+    position: static !important;
+    display: contents !important;
     background: transparent !important;
     border: none !important;
     box-shadow: none !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
-    width: auto !important;
-    min-height: auto !important;
+    transform: none !important;
+    filter: none !important;
+    width: 0 !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: 0 !important;
+    min-height: 0 !important;
     padding: 0 !important;
+    margin: 0 !important;
     border-radius: 0 !important;
-    flex: 0 0 auto !important;
   }
 
-  .navbar-capsule .navbar-collapse {
+  /* CRITICAL: Mobile menu must be strictly hidden when closed */
+  .navbar-collapse:not(.show):not(.collapsing),
+  .navbar-capsule .navbar-collapse:not(.show):not(.collapsing),
+  #siteNavigation:not(.show):not(.collapsing) {
+    display: none !important;
+  }
+
+  /* CRITICAL: No internal buttons inside menu - header button is the sole trigger */
+  #siteNavigation button,
+  .navbar-collapse button,
+  .navbar-capsule .navbar-collapse button,
+  #siteNavigation .mobile-menu-btn,
+  #siteNavigation .nav-toggle,
+  #siteNavigation .mobile-drawer-header,
+  #siteNavigation .mobile-drawer-close {
+    display: none !important;
+  }
+
+  /* When expanded or transitioning on mobile: Full-width modern floating sheet */
+  .navbar-capsule .navbar-collapse.show,
+  .navbar-collapse.show,
+  #siteNavigation.show,
+  .navbar-capsule .navbar-collapse.collapsing,
+  .navbar-collapse.collapsing,
+  #siteNavigation.collapsing {
+    display: flex !important;
     position: fixed !important;
-    top: 68px !important;
+    top: var(--mobile-menu-top, 76px) !important;
     left: 12px !important;
     right: 12px !important;
-    background: rgba(30, 30, 32, 0.98) !important;
-    backdrop-filter: blur(24px) !important;
-    -webkit-backdrop-filter: blur(24px) !important;
-    border: 1px solid rgba(255, 255, 255, 0.15) !important;
+    width: calc(100vw - 24px) !important;
+    max-width: 480px !important;
+    margin: 0 auto !important;
+    max-height: calc(100dvh - var(--mobile-menu-top, 76px) - 20px) !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    background: rgba(22, 23, 27, 0.98) !important;
+    backdrop-filter: blur(28px) saturate(180%) !important;
+    -webkit-backdrop-filter: blur(28px) saturate(180%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.16) !important;
     border-radius: 24px !important;
-    padding: 20px !important;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5) !important;
-    z-index: 1040 !important;
+    padding: 16px 18px 20px !important;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.75), 0 0 1px rgba(255, 255, 255, 0.2) !important;
+    z-index: 1060 !important;
     flex-direction: column !important;
     align-items: stretch !important;
-    gap: 12px !important;
+    gap: 10px !important;
+    box-sizing: border-box !important;
+    animation: mobileNavFadeIn 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
   }
 
-  .navbar-capsule .nav-links {
+  body.dark-mode .navbar-capsule .navbar-collapse.show,
+  body.dark-mode .navbar-collapse.show,
+  body.dark-mode #siteNavigation.show,
+  body.dark-mode .navbar-capsule .navbar-collapse.collapsing,
+  body.dark-mode .navbar-collapse.collapsing,
+  body.dark-mode #siteNavigation.collapsing {
+    background: rgba(18, 19, 22, 0.98) !important;
+    border-color: rgba(255, 255, 255, 0.14) !important;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.85), 0 0 1px rgba(255, 255, 255, 0.15) !important;
+  }
+
+  /* Full Screen Navigation Backdrop */
+  .navbar-backdrop {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    background: rgba(0, 0, 0, 0.6) !important;
+    backdrop-filter: blur(6px) !important;
+    -webkit-backdrop-filter: blur(6px) !important;
+    z-index: 1045 !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    transition: opacity 250ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+  }
+
+  .navbar-backdrop.active {
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+
+  /* When mobile nav is open: lock scroll and hide floating bottom triggers to prevent collision */
+  body.mobile-nav-open {
+    overflow: hidden !important;
+  }
+
+  body.mobile-nav-open #smcgOfferReopenPill,
+  body.mobile-nav-open .floating-cart-btn {
+    opacity: 0 !important;
+    pointer-events: none !important;
+    transform: translateY(20px) !important;
+  }
+
+
+  .nav-links,
+  .navbar-capsule .nav-links,
+  #siteNavigation .nav-links {
+    display: flex !important;
     flex-direction: column !important;
     align-items: stretch !important;
-    gap: 6px !important;
-    margin-bottom: 8px !important;
-  }
-
-  .navbar-capsule .nav-links .nav-link {
-    padding: 12px 18px !important;
-    font-size: 14px !important;
-    border-radius: 12px !important;
-  }
-
-  .navbar-capsule .quote-button {
     width: 100% !important;
-    justify-content: center !important;
-    min-height: 44px !important;
+    gap: 4px !important;
+    margin: 0 0 6px 0 !important;
+    padding: 0 !important;
+    list-style: none !important;
+    box-sizing: border-box !important;
+  }
+
+  .nav-links .nav-item,
+  .navbar-capsule .nav-links .nav-item,
+  #siteNavigation .nav-links .nav-item {
+    width: 100% !important;
     margin: 0 !important;
-    font-size: 13px !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+  }
+
+  .nav-links .nav-link,
+  .navbar-capsule .nav-links .nav-link,
+  #siteNavigation .nav-links .nav-link {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+    min-height: 44px !important;
+    padding: 11px 16px !important;
+    font-size: 14.5px !important;
+    font-weight: 700 !important;
+    color: #f0f0f3 !important;
+    border-radius: 12px !important;
+    text-decoration: none !important;
+    background: transparent !important;
+    box-sizing: border-box !important;
+    transition: background 160ms ease, color 160ms ease, transform 160ms ease !important;
+  }
+
+  .nav-links .nav-link:hover,
+  .nav-links .nav-link:active,
+  .navbar-capsule .nav-links .nav-link:hover,
+  .navbar-capsule .nav-links .nav-link:active,
+  #siteNavigation .nav-links .nav-link:hover,
+  #siteNavigation .nav-links .nav-link:active {
+    background: rgba(255, 255, 255, 0.08) !important;
+    color: var(--accent, #A0ED32) !important;
+    transform: translateX(3px) !important;
+  }
+
+  .nav-links .nav-link.active,
+  .navbar-capsule .nav-links .nav-link.active,
+  #siteNavigation .nav-links .nav-link.active {
+    background: rgba(160, 237, 50, 0.16) !important;
+    color: var(--accent, #A0ED32) !important;
+    font-weight: 800 !important;
+  }
+
+  .quote-button,
+  .navbar-capsule .quote-button,
+  #siteNavigation .quote-button {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 8px !important;
+    width: 100% !important;
+    min-height: 48px !important;
+    margin: 4px 0 0 0 !important;
+    padding: 12px 20px !important;
+    border-radius: 14px !important;
+    background: var(--accent, #A0ED32) !important;
+    color: #12150e !important;
+    font-family: var(--sans, 'Manrope', sans-serif) !important;
+    font-size: 14px !important;
+    font-weight: 800 !important;
+    text-decoration: none !important;
+    white-space: nowrap !important;
+    box-shadow: 0 4px 18px rgba(160, 237, 50, 0.35) !important;
+    box-sizing: border-box !important;
+    transition: background 180ms ease, transform 180ms ease, box-shadow 180ms ease !important;
+  }
+
+  .quote-button:hover,
+  .quote-button:active,
+  .navbar-capsule .quote-button:hover,
+  .navbar-capsule .quote-button:active,
+  #siteNavigation .quote-button:hover,
+  #siteNavigation .quote-button:active {
+    background: #bcf74a !important;
+    color: #0b0d09 !important;
+    transform: translateY(-1px) !important;
+    box-shadow: 0 6px 22px rgba(160, 237, 50, 0.5) !important;
   }
 
   .flip-clock {
@@ -586,6 +759,24 @@ body.dark-mode .mobile-menu-btn .menu-text {
 
 /* Small mobile devices */
 @media (max-width: 576px) {
+  .navbar-collapse.show,
+  #siteNavigation.show,
+  .navbar-capsule .navbar-collapse.show,
+  .navbar-collapse.collapsing,
+  #siteNavigation.collapsing,
+  .navbar-capsule .navbar-collapse.collapsing {
+    top: var(--mobile-menu-top, 64px) !important;
+    left: 12px !important;
+    right: 12px !important;
+    width: calc(100vw - 24px) !important;
+    max-width: 480px !important;
+    margin: 0 auto !important;
+    padding: 16px 16px 20px !important;
+    border-radius: 20px !important;
+    background: rgba(22, 23, 27, 0.98) !important;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.75) !important;
+  }
+
   .header-cart-btn {
     padding: 0 10px !important;
   }
@@ -609,4 +800,198 @@ body.dark-mode .mobile-menu-btn .menu-text {
   .brand-copy strong {
     font-size: 13px !important;
   }
+
+  /* 1. Remove slider arrow buttons in mobile view */
+  #smcgBannerPrevBtn,
+  #smcgBannerNextBtn,
+  .smcg-banner-nav-btn {
+    display: none !important;
+  }
+
+  /* 2. Ongoing offer always on Left side bottom, compact Gift Box icon only, animated */
+  #smcgOfferReopenPill,
+  .smcg-offer-floating-pill {
+    bottom: 16px !important;
+    left: 16px !important;
+    right: auto !important;
+    width: 46px !important;
+    height: 46px !important;
+    min-width: 46px !important;
+    min-height: 46px !important;
+    padding: 0 !important;
+    border-radius: 50% !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    z-index: 9997 !important;
+    box-shadow: 0 6px 20px rgba(255, 84, 38, 0.55), 0 0 0 2px rgba(255, 255, 255, 0.35) !important;
+  }
+
+  #smcgOfferReopenPill .smcg-offer-pill-text,
+  .smcg-offer-floating-pill .smcg-offer-pill-text {
+    display: none !important;
+  }
+
+  #smcgOfferReopenPill .smcg-gift-icon-box,
+  .smcg-offer-floating-pill .smcg-gift-icon-box {
+    font-size: 1.45rem !important;
+    margin: 0 !important;
+    line-height: 1 !important;
+  }
+
+  /* 3. Floating cart stays on Right side bottom */
+  .floating-cart-btn {
+    bottom: 16px !important;
+    right: 16px !important;
+    left: auto !important;
+    z-index: 9998 !important;
+  }
+
+  /* 4. Top Announcement Ribbon: Auto-scroll from right side, remove Explore Now button */
+  #smcgTopAnnouncementRibbon,
+  .smcg-top-ribbon,
+  .site-announcement-bar {
+    overflow: hidden !important;
+    padding: 8px 36px 8px 12px !important;
+    white-space: nowrap !important;
+    position: relative !important;
+    display: flex !important;
+    align-items: center !important;
+    height: 40px !important;
+    box-sizing: border-box !important;
+  }
+
+  /* Remove Explore Now button in mobile & tablet responsive version */
+  .ribbon-cta-btn,
+  .smcg-ribbon-cta,
+  #smcgTopAnnouncementRibbon .ribbon-cta-btn {
+    display: none !important;
+  }
+
+  /* Auto scroll ticker starting as an OUTRO (visible immediately from 0, zero delay) */
+  .smcg-ribbon-wrapper,
+  .ribbon-text {
+    overflow: hidden !important;
+    width: 100% !important;
+    white-space: nowrap !important;
+    display: block !important;
+    position: relative !important;
+  }
+
+  .smcg-ribbon-ticker-content {
+    display: block !important;
+    width: 100% !important;
+    overflow: hidden !important;
+  }
+
+  .smcg-ribbon-track {
+    display: inline-flex !important;
+    align-items: center !important;
+    white-space: nowrap !important;
+    width: max-content !important;
+    will-change: transform !important;
+    animation: smcgRibbonMarquee 35s linear infinite !important;
+    animation-delay: 0s !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .smcg-ribbon-item {
+    display: inline-flex !important;
+    align-items: center !important;
+    padding-right: 64px !important;
+    flex-shrink: 0 !important;
+    white-space: nowrap !important;
+  }
+
+  /* Single-element fallback if track is not present */
+  .smcg-ribbon-ticker-content:not(:has(.smcg-ribbon-track)),
+  .smcg-ribbon-msg {
+    white-space: nowrap !important;
+  }
+
+  /* Pause on hover/tap: Retain existing pause/resume functionality */
+  .smcg-ribbon-track:hover,
+  .smcg-ribbon-track:active,
+  .smcg-ribbon-track.is-paused,
+  .smcg-ribbon-ticker-content:hover .smcg-ribbon-track,
+  .smcg-ribbon-ticker-content:active .smcg-ribbon-track,
+  .smcg-ribbon-ticker-content.is-paused .smcg-ribbon-track,
+  .smcg-ribbon-wrapper:hover .smcg-ribbon-track,
+  .smcg-ribbon-wrapper:active .smcg-ribbon-track,
+  #smcgTopAnnouncementRibbon:hover .smcg-ribbon-track,
+  #smcgTopAnnouncementRibbon:active .smcg-ribbon-track,
+  #smcgTopAnnouncementRibbon.is-paused .smcg-ribbon-track,
+  .smcg-ribbon-ticker-content:hover,
+  .smcg-ribbon-ticker-content:active,
+  .smcg-ribbon-ticker-content.is-paused,
+  .smcg-ribbon-msg:hover,
+  .smcg-ribbon-msg:active {
+    animation-play-state: paused !important;
+  }
+
+  .smcg-ribbon-close-btn,
+  #smcgTopAnnouncementRibbon button[aria-label="Dismiss Announcement"] {
+    position: absolute !important;
+    right: 8px !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    z-index: 25 !important;
+    background: rgba(0, 0, 0, 0.4) !important;
+    color: #ffffff !important;
+    border: none !important;
+    border-radius: 50% !important;
+    width: 24px !important;
+    height: 24px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 15px !important;
+    cursor: pointer !important;
+    line-height: 1 !important;
+  }
+}
+
+/* Auto-scroll marquee keyframes:
+   - Start (Outro): Text starts directly visible inside the ribbon at 0 (no intro delay).
+   - Middle: Moves smoothly from right to left (linear).
+   - End & Loop: Seamlessly repeats at -50% where the duplicate track item matches position 0.
+   - Duration: 35s. */
+@keyframes smcgRibbonMarquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+/* Smooth fade-in animation for mobile drawer */
+@keyframes mobileNavFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Mobile Navigation Backdrop Overlay */
+.navbar-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  z-index: 1035;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms ease;
+}
+
+.navbar-backdrop.active {
+  opacity: 1;
+  pointer-events: auto;
 }

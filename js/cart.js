@@ -11,6 +11,7 @@
  * - Direct WhatsApp integration with official number +91 84382 83441
  * - Automatic Standalone Invoice HTML Download upon Place Order
  */
+import { generateInvoiceHtml, downloadInvoicePdf, DEFAULT_BILL_SETTINGS } from "./printable-invoice-modal.js";
 
 const SMCG_WHATSAPP_NUMBER = "918438283441";
 const SMCG_CART_STORAGE_KEY = "smcg_cart_items_v2";
@@ -1751,11 +1752,153 @@ _Please confirm production schedule and dispatch details._`;
       if (bsModal) bsModal.hide();
     }
 
-    // Launch WhatsApp
-    window.open(waUrl, "_blank");
+    // Launch WhatsApp in background tab
+    try {
+      window.open(waUrl, "_blank");
+    } catch (_) {}
 
-    this.showToast(`Order #${invoiceId} created! Opening WhatsApp...`);
+    this.showToast(`Order #${invoiceId} received! Generating Invoice PDF...`);
     this.clearCart();
+
+    // Automatically display the Invoice PDF modal and trigger automatic PDF download
+    this.showOrderInvoiceSuccessModal(orderRecord, waUrl, invoiceUrl);
+  }
+
+  showOrderInvoiceSuccessModal(orderRecord, waUrl, invoiceUrl) {
+    let modalEl = document.getElementById("smcgOrderInvoiceSuccessModal");
+    if (!modalEl) {
+      modalEl = document.createElement("div");
+      modalEl.id = "smcgOrderInvoiceSuccessModal";
+      modalEl.className = "modal fade";
+      modalEl.setAttribute("tabindex", "-1");
+      modalEl.setAttribute("aria-hidden", "true");
+      modalEl.innerHTML = `
+        <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+          <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+            <div class="modal-header bg-dark text-white border-0 py-3 px-4 d-flex align-items-center justify-content-between flex-wrap gap-2">
+              <div class="d-flex align-items-center gap-2">
+                <span class="badge bg-success-subtle text-success border border-success extra-small fw-bold px-2 py-1">Order Confirmed</span>
+                <h5 class="modal-title fw-bold mb-0 text-white" id="cartSuccessModalTitle">Tax Invoice Generated</h5>
+              </div>
+              <div class="d-flex align-items-center gap-2 flex-wrap">
+                <button type="button" class="btn btn-sm btn-danger fw-bold rounded-3 px-3 shadow-sm" id="btnCartSuccessDownloadPdf">
+                  <i class="bi bi-file-earmark-pdf-fill me-1"></i> Download Invoice PDF
+                </button>
+                <a href="#" target="_blank" class="btn btn-sm btn-outline-light rounded-3 px-3" id="btnCartSuccessViewWeb">
+                  <i class="bi bi-box-arrow-up-right me-1"></i> Full Screen Bill
+                </a>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+              </div>
+            </div>
+
+            <div class="modal-body p-4 bg-light">
+              <!-- Top Banner & Quick Controls -->
+              <div class="card border-0 rounded-4 shadow-sm p-3 mb-3" style="background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); border: 1px solid #bbf7d0 !important;">
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+                  <div class="d-flex align-items-center gap-3">
+                    <div style="width:48px; height:48px; border-radius:14px; background:#16a34a; color:#fff; display:flex; align-items:center; justify-content:center; font-size:24px;">
+                      <i class="bi bi-check2-circle"></i>
+                    </div>
+                    <div>
+                      <div class="fw-bold text-dark fs-6" id="cartSuccessHeadline">Thank you! Your order has been placed successfully.</div>
+                      <div class="small text-muted" id="cartAutoDownloadNote">
+                        <span class="spinner-border spinner-border-sm text-success me-1" role="status"></span>
+                        <span>Auto-downloading your official GST Invoice PDF... Please check your device downloads.</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <button type="button" class="btn btn-danger fw-bold px-4 py-2 rounded-3 shadow-sm" id="btnCartSuccessDownloadPdfHero">
+                      <i class="bi bi-download me-1"></i> Download Invoice PDF
+                    </button>
+                    <a href="#" target="_blank" class="btn btn-success fw-bold px-3 py-2 rounded-3 shadow-sm" id="btnCartSuccessWhatsAppLink">
+                      <i class="bi bi-whatsapp me-1"></i> Open WhatsApp Chat
+                    </a>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Live Invoice Preview Paper -->
+              <div class="bg-white rounded-4 border p-2 shadow-sm overflow-hidden" id="cartModalInvoicePreviewWrap" style="max-height: 540px; overflow-y: auto;">
+                <!-- Rendered GST Tax Invoice HTML -->
+              </div>
+            </div>
+
+            <div class="modal-footer bg-white border-top py-2 px-4 d-flex justify-content-between flex-wrap gap-2">
+              <span class="extra-small text-muted">
+                Sri Mahavishnu Colour Graphicz &bull; 1073/3 P.K.N. Road, Sivakasi &bull; Factory Hotline: +91 84382 83441
+              </span>
+              <div class="d-flex gap-2">
+                <button type="button" class="btn btn-sm btn-outline-dark rounded-3 px-3" id="btnCartCopyInvoiceLink">
+                  <i class="bi bi-link-45deg me-1"></i> Copy Invoice Link
+                </button>
+                <button type="button" class="btn btn-sm btn-secondary rounded-3 px-3" data-bs-dismiss="modal">Close</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modalEl);
+    }
+
+    const orderId = orderRecord.order_id || orderRecord.id;
+    const titleEl = modalEl.querySelector("#cartSuccessModalTitle");
+    const headlineEl = modalEl.querySelector("#cartSuccessHeadline");
+    const previewWrap = modalEl.querySelector("#cartModalInvoicePreviewWrap");
+    const btnViewWeb = modalEl.querySelector("#btnCartSuccessViewWeb");
+    const btnWhatsApp = modalEl.querySelector("#btnCartSuccessWhatsAppLink");
+    const btnCopyLink = modalEl.querySelector("#btnCartCopyInvoiceLink");
+    const autoNote = modalEl.querySelector("#cartAutoDownloadNote");
+
+    if (titleEl) titleEl.textContent = `Tax Invoice #${orderId}`;
+    if (headlineEl) headlineEl.textContent = `Order #${orderId} Confirmed for ${orderRecord.customer_name || "Valued Client"}!`;
+    if (btnViewWeb) btnViewWeb.href = invoiceUrl;
+    if (btnWhatsApp) btnWhatsApp.href = waUrl;
+
+    if (previewWrap) {
+      previewWrap.innerHTML = generateInvoiceHtml(orderRecord, DEFAULT_BILL_SETTINGS);
+    }
+
+    const triggerDownload = async () => {
+      const sheet = previewWrap?.querySelector(".print-invoice-sheet") || document.getElementById("invoicePaperSheet");
+      if (autoNote) {
+        autoNote.innerHTML = `<span class="spinner-border spinner-border-sm text-success me-1"></span> Generating PDF file...`;
+      }
+      try {
+        await downloadInvoicePdf(orderId, sheet);
+        if (autoNote) {
+          autoNote.innerHTML = `<i class="bi bi-check-circle-fill text-success me-1"></i> <strong>Invoice PDF Downloaded!</strong> File saved as <code>SMCG_Invoice_${orderId}.pdf</code>.`;
+        }
+        this.showToast(`Invoice PDF downloaded for #${orderId}!`);
+      } catch (err) {
+        console.warn("Auto-download notice:", err);
+        if (autoNote) {
+          autoNote.innerHTML = `<span class="text-dark">Click the red <strong>Download Invoice PDF</strong> button above.</span>`;
+        }
+      }
+    };
+
+    const btnHero = modalEl.querySelector("#btnCartSuccessDownloadPdfHero");
+    const btnTop = modalEl.querySelector("#btnCartSuccessDownloadPdf");
+    if (btnHero) btnHero.onclick = triggerDownload;
+    if (btnTop) btnTop.onclick = triggerDownload;
+
+    if (btnCopyLink) {
+      btnCopyLink.onclick = () => {
+        navigator.clipboard.writeText(invoiceUrl);
+        this.showToast("Invoice link copied to clipboard!");
+      };
+    }
+
+    if (window.bootstrap && bootstrap.Modal) {
+      const bsModal = bootstrap.Modal.getOrCreateInstance(modalEl);
+      bsModal.show();
+    }
+
+    // Automatically trigger Invoice PDF download after 1.2 seconds
+    setTimeout(() => {
+      triggerDownload();
+    }, 1200);
   }
 
   showToast(message) {

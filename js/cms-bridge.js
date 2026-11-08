@@ -48,20 +48,40 @@
   let heroSliderTimer = null;
   let currentSlideIndex = 0;
 
+  function getCurrentPageKey() {
+    const path = window.location.pathname.toLowerCase();
+    if (path === '/' || path.endsWith('/index.html') || path === '' || path === '/index.html') return 'home';
+    if (path.includes('about')) return 'about';
+    if (path.includes('services')) return 'services';
+    if (path.includes('all-categories') || path.includes('categories')) return 'all-categories';
+    if (path.includes('portfolio')) return 'portfolio';
+    if (path.includes('gallery')) return 'gallery';
+    if (path.includes('contact')) return 'contact';
+    if (path.includes('quotation')) return 'quotation';
+    return 'home';
+  }
+
   /**
-   * Render High-Impact Interactive Hero Banner Slider on Homepage
+   * Render High-Impact Interactive Hero Banner Slider on Configured Pages
    */
   function renderHeroBannerSlider(banners) {
     const existing = document.getElementById('smcgCmsHeroBannersWrapper');
     if (existing) existing.remove();
 
     if (!Array.isArray(banners)) return;
-    const activeBanners = banners.filter(b => b.status === 'published' && b.active !== false);
+    const pageKey = getCurrentPageKey();
+    const activeBanners = banners.filter(b => {
+      if (b.status !== 'published' || b.active === false) return false;
+      const pages = Array.isArray(b.pages) && b.pages.length ? b.pages : ['all'];
+      if (pages.includes('all')) return true;
+      return pages.includes(pageKey);
+    });
     if (activeBanners.length === 0) return;
 
-    // Target mounting location: just before #heroDeckSection or under header
-    const heroSection = document.getElementById('heroDeckSection') || document.querySelector('main');
-    if (!heroSection) return;
+    // Target mounting location: just before #heroDeckSection or at the top of <main>
+    const heroSection = document.getElementById('heroDeckSection');
+    const mainEl = document.querySelector('main');
+    if (!heroSection && !mainEl) return;
 
     const wrapper = document.createElement('div');
     wrapper.id = 'smcgCmsHeroBannersWrapper';
@@ -195,8 +215,8 @@
 
       <!-- Controls (Dots & Arrows if > 1 slide) -->
       ${activeBanners.length > 1 ? `
-        <!-- Prev Button -->
-        <button type="button" id="smcgBannerPrevBtn" aria-label="Previous Slide" style="
+        <!-- Prev Button (Hidden on Mobile) -->
+        <button type="button" id="smcgBannerPrevBtn" class="smcg-banner-nav-btn smcg-banner-prev" aria-label="Previous Slide" style="
           position: absolute;
           left: 16px;
           top: 50%;
@@ -215,8 +235,8 @@
           backdrop-filter: blur(4px);
         ">&#10094;</button>
 
-        <!-- Next Button -->
-        <button type="button" id="smcgBannerNextBtn" aria-label="Next Slide" style="
+        <!-- Next Button (Hidden on Mobile) -->
+        <button type="button" id="smcgBannerNextBtn" class="smcg-banner-nav-btn smcg-banner-next" aria-label="Next Slide" style="
           position: absolute;
           right: 16px;
           top: 50%;
@@ -261,7 +281,23 @@
       ` : ''}
     `;
 
-    heroSection.parentNode.insertBefore(wrapper, heroSection);
+    // Mounting placement
+    const isAllCategories = pageKey === 'all-categories' || window.location.pathname.includes('all-categories');
+    if (isAllCategories && mainEl) {
+      // In all Categories section, banner will be TOP of all section
+      mainEl.insertBefore(wrapper, mainEl.firstChild);
+    } else if (mainEl && heroSection) {
+      // GUARANTEE: { Sivakasi Premier Offset & Digital Press } (#heroDeckSection) is ALWAYS first on homepage!
+      if (mainEl.firstElementChild !== heroSection) {
+        mainEl.insertBefore(heroSection, mainEl.firstChild);
+      }
+      // Mount banner slider right after #heroDeckSection
+      if (heroSection.parentNode) {
+        heroSection.parentNode.insertBefore(wrapper, heroSection.nextSibling);
+      }
+    } else if (mainEl) {
+      mainEl.insertBefore(wrapper, mainEl.firstChild);
+    }
 
     // Slide Switching Logic
     if (activeBanners.length > 1) {
@@ -296,6 +332,27 @@
         });
       });
 
+      // Touch swipe support on mobile (for natural swipe when arrows are hidden)
+      let touchStartX = 0;
+      let touchEndX = 0;
+      wrapper.addEventListener('touchstart', (e) => {
+        if (e.changedTouches && e.changedTouches[0]) {
+          touchStartX = e.changedTouches[0].screenX;
+        }
+      }, { passive: true });
+      wrapper.addEventListener('touchend', (e) => {
+        if (e.changedTouches && e.changedTouches[0]) {
+          touchEndX = e.changedTouches[0].screenX;
+          if (touchStartX - touchEndX > 45) {
+            goToSlide(currentSlideIndex + 1);
+            resetTimer();
+          } else if (touchEndX - touchStartX > 45) {
+            goToSlide(currentSlideIndex - 1);
+            resetTimer();
+          }
+        }
+      }, { passive: true });
+
       function startAutoSlide() {
         if (heroSliderTimer) clearInterval(heroSliderTimer);
         heroSliderTimer = setInterval(() => {
@@ -320,28 +377,162 @@
 
   /**
    * Apply dynamic Homepage Section Builder settings
+   * Strict Homepage Only: Never injects into inner pages like All Categories, About, etc.
+   * Enforces that { Sivakasi Premier Offset & Digital Press } (#heroDeckSection) is ALWAYS first.
    */
   function applyHomepageSections(sections) {
     if (!Array.isArray(sections)) return;
+
+    // Strictly Homepage Only Guard
+    const pageKey = getCurrentPageKey();
+    if (pageKey !== 'home') {
+      const strayContainer = document.getElementById('smcgDynamicSectionsContainer');
+      if (strayContainer) strayContainer.remove();
+      return;
+    }
+
+    const heroDeck = document.getElementById('heroDeckSection');
+    const whoWeAreSection = document.getElementById('about');
+    const mainEl = document.querySelector('main') || document.querySelector('.main-content');
+
+    // CRITICAL GUARANTEE: { Sivakasi Premier Offset & Digital Press } (#heroDeckSection) is ALWAYS the very first section in default
+    if (mainEl && heroDeck) {
+      if (mainEl.firstElementChild !== heroDeck) {
+        mainEl.insertBefore(heroDeck, mainEl.firstChild);
+      }
+    }
+
+    const servicesSection = document.getElementById('services');
+
+    // Container for custom dynamic CMS sections (strictly BELOW { Our Services })
+    let dynamicContainer = document.getElementById('smcgDynamicSectionsContainer');
+    if (!dynamicContainer) {
+      dynamicContainer = document.createElement('div');
+      dynamicContainer.id = 'smcgDynamicSectionsContainer';
+      if (servicesSection && servicesSection.parentNode) {
+        servicesSection.parentNode.insertBefore(dynamicContainer, servicesSection.nextSibling);
+      } else {
+        const targetMount = document.getElementById('howWeWorkSection') || document.querySelector('footer');
+        if (targetMount && targetMount.parentNode) {
+          targetMount.parentNode.insertBefore(dynamicContainer, targetMount);
+        }
+      }
+    } else if (servicesSection && servicesSection.parentNode && (dynamicContainer.compareDocumentPosition(servicesSection) & Node.DOCUMENT_POSITION_FOLLOWING)) {
+      servicesSection.parentNode.insertBefore(dynamicContainer, servicesSection.nextSibling);
+    }
+
     sections.forEach(sec => {
       let el = null;
-      if (sec.id === 'sec-hero' || sec.type === 'hero') el = document.getElementById('heroDeckSection');
+      if (sec.id === 'sec-hero' || sec.type === 'hero') el = heroDeck;
       else if (sec.id === 'sec-promo-strip' || sec.type === 'promo_strip') el = document.getElementById('promoStripSection') || document.querySelector('.site-promo-strip');
       else if (sec.id === 'sec-featured-cats' || sec.type === 'featured_categories') el = document.getElementById('services');
       else if (sec.id) el = document.getElementById(sec.id);
 
+      // If this is an existing DOM section
       if (el) {
+        // Guarantee Festive Bulk Discount Strip is ALWAYS strictly placed BELOW { Our Services }
+        if ((sec.id === 'sec-promo-strip' || sec.type === 'promo_strip') && servicesSection && servicesSection.parentNode) {
+          if (el.previousElementSibling !== servicesSection) {
+            servicesSection.parentNode.insertBefore(el, servicesSection.nextSibling);
+          }
+        }
         if (sec.active === false) {
           el.style.display = 'none';
         } else {
           el.style.display = '';
           if (sec.headline) {
             const h = el.querySelector('h1, h2, .section-title');
-            if (h && sec.headline) h.textContent = sec.headline;
+            if (h) h.textContent = sec.headline;
+          }
+          if (sec.description) {
+            const d = el.querySelector('.section-desc, .hero-subheading, p');
+            if (d && !d.classList.contains('card-desc')) d.textContent = sec.description;
           }
         }
+        return;
+      }
+
+      // If it is a new custom section created via CMS and is active:
+      if (sec.active !== false && dynamicContainer) {
+        let customEl = document.getElementById(sec.id);
+        if (!customEl) {
+          customEl = document.createElement('section');
+          customEl.id = sec.id;
+          customEl.className = 'smcg-dynamic-custom-section py-5 my-4';
+          dynamicContainer.appendChild(customEl);
+        }
+
+        // If it is promo strip, guarantee placement strictly below Our Services
+        if ((sec.id === 'sec-promo-strip' || sec.type === 'promo_strip') && servicesSection && servicesSection.parentNode) {
+          if (customEl.previousElementSibling !== servicesSection) {
+            servicesSection.parentNode.insertBefore(customEl, servicesSection.nextSibling);
+          }
+        }
+
+        // Apply background style
+        let bgCss = 'background: #0f172a; color: #ffffff;';
+        if (sec.bg_style === 'accent-coral') bgCss = 'background: linear-gradient(135deg, #ff5426 0%, #ea580c 100%); color: #ffffff;';
+        else if (sec.bg_style === 'teal') bgCss = 'background: #064e3b; color: #ffffff;';
+        else if (sec.bg_style === 'neutral') bgCss = 'background: #1e293b; color: #ffffff;';
+        else if (sec.bg_style === 'light') bgCss = 'background: #f8fafc; color: #0f172a; border-top: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0;';
+
+        customEl.style.cssText = `
+          ${bgCss}
+          padding: 48px 24px;
+          border-radius: 16px;
+          margin: 32px auto;
+          max-width: 1240px;
+          box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+          position: relative;
+          overflow: hidden;
+        `;
+
+        customEl.innerHTML = `
+          <div class="site-container" style="max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; text-align: center; align-items: center;">
+            ${sec.title ? `<div style="text-transform: uppercase; letter-spacing: 0.1em; font-size: 0.82rem; font-weight: 800; opacity: 0.85;">{ ${escapeHtml(sec.title)} }</div>` : ''}
+            <h2 style="font-size: clamp(1.6rem, 3.5vw, 2.4rem); font-weight: 800; margin: 0; line-height: 1.25; font-family: 'Space Grotesk', sans-serif;">
+              ${escapeHtml(sec.headline || sec.title || 'Special Announcement')}
+            </h2>
+            ${sec.description ? `<p style="font-size: clamp(0.95rem, 1.8vw, 1.15rem); max-width: 720px; margin: 0 auto; opacity: 0.9; line-height: 1.6;">${escapeHtml(sec.description)}</p>` : ''}
+            ${sec.cta_text ? `
+              <div style="margin-top: 12px;">
+                <a href="${escapeHtml(sec.cta_link || '/pages/quotation.html')}" style="
+                  background: #ffffff;
+                  color: #0f172a;
+                  font-weight: 800;
+                  font-size: 0.95rem;
+                  padding: 12px 28px;
+                  border-radius: 9999px;
+                  text-decoration: none;
+                  display: inline-flex;
+                  align-items: center;
+                  gap: 8px;
+                  box-shadow: 0 4px 14px rgba(0,0,0,0.2);
+                  transition: transform 0.2s ease;
+                ">
+                  <span>${escapeHtml(sec.cta_text)}</span>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                </a>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      } else if (sec.active === false) {
+        const customEl = document.getElementById(sec.id);
+        if (customEl) customEl.style.display = 'none';
       }
     });
+
+    // Enforce DOM Section Ordering on Homepage:
+    // Hero Deck is ALWAYS first and strictly ABOVE { Who We Are } (#about)
+    if (mainEl && heroDeck && whoWeAreSection) {
+      if (mainEl.firstElementChild !== heroDeck) {
+        mainEl.insertBefore(heroDeck, mainEl.firstElementChild);
+      }
+      if (heroDeck.nextElementSibling !== whoWeAreSection) {
+        mainEl.insertBefore(whoWeAreSection, heroDeck.nextSibling);
+      }
+    }
   }
 
   /**
@@ -383,9 +574,9 @@
       letter-spacing: -0.01em;
     `;
 
-    ribbon.innerHTML = `
-      <div class="ribbon-text" style="display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:center;">
-        <span>${escapeHtml(ann.text)}</span>
+    const itemHtml = `
+      <span class="smcg-ribbon-item">
+        <span class="smcg-ribbon-msg">${escapeHtml(ann.text)}</span>
         ${ann.link ? `
           <a href="${escapeHtml(ann.link)}" class="ribbon-cta-btn" style="
             background: rgba(255, 255, 255, 0.15);
@@ -400,13 +591,25 @@
             align-items: center;
             gap: 4px;
             transition: all 0.2s ease;
+            margin-left: 10px;
           ">
             <span>Explore Now</span>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
           </a>
         ` : ''}
+      </span>
+    `;
+
+    ribbon.innerHTML = `
+      <div class="smcg-ribbon-wrapper ribbon-text">
+        <div class="smcg-ribbon-ticker-content">
+          <div class="smcg-ribbon-track">
+            ${itemHtml}
+            ${itemHtml.replace('class="smcg-ribbon-item"', 'class="smcg-ribbon-item" aria-hidden="true"')}
+          </div>
+        </div>
       </div>
-      <button type="button" aria-label="Dismiss Announcement" style="
+      <button type="button" class="smcg-ribbon-close-btn" aria-label="Dismiss Announcement" style="
         background: transparent;
         border: none;
         color: inherit;
@@ -419,6 +622,20 @@
         right: 14px;
       " onclick="document.getElementById('smcgTopAnnouncementRibbon').style.display='none';">&times;</button>
     `;
+
+    // Interactive pause/resume on tap/click for mobile and touch devices
+    const tickerEl = ribbon.querySelector('.smcg-ribbon-ticker-content');
+    if (tickerEl) {
+      let isPaused = false;
+      const togglePause = (e) => {
+        if (e.target.closest('.smcg-ribbon-close-btn') || e.target.closest('.ribbon-cta-btn')) return;
+        isPaused = !isPaused;
+        tickerEl.classList.toggle('is-paused', isPaused);
+        ribbon.classList.toggle('is-paused', isPaused);
+      };
+      tickerEl.addEventListener('click', togglePause);
+      tickerEl.addEventListener('touchend', togglePause, { passive: true });
+    }
   }
 
   /**
@@ -444,6 +661,7 @@
     if (!triggerPill) {
       triggerPill = document.createElement('div');
       triggerPill.id = 'smcgOfferReopenPill';
+      triggerPill.className = 'smcg-offer-floating-pill';
       triggerPill.style.cssText = `
         position: fixed;
         bottom: 20px;
@@ -464,8 +682,8 @@
         border: 2px solid rgba(255, 255, 255, 0.3);
       `;
       triggerPill.innerHTML = `
-        <span style="font-size: 1rem;">🎁</span>
-        <span>Ongoing Offer: <strong style="color: #fef08a;">${escapeHtml(discountBadge)}</strong> [${escapeHtml(couponCode)}]</span>
+        <span class="smcg-gift-icon-box" style="font-size: 1.25rem; display: inline-flex; align-items: center; justify-content: center; line-height: 1;">🎁</span>
+        <span class="smcg-offer-pill-text">Ongoing Offer: <strong style="color: #fef08a;">${escapeHtml(discountBadge)}</strong> [${escapeHtml(couponCode)}]</span>
       `;
       triggerPill.addEventListener('mouseenter', () => { triggerPill.style.transform = 'translateY(-2px) scale(1.03)'; });
       triggerPill.addEventListener('mouseleave', () => { triggerPill.style.transform = 'translateY(0) scale(1)'; });
@@ -840,54 +1058,589 @@
       countdownInterval = setInterval(updateClock, 1000);
     }
 
-    // Auto open modal on website launch after brief pause if not dismissed
-    if (!isDismissed) {
-      setTimeout(() => {
-        openModal();
-      }, 1200);
-    } else {
-      if (triggerPill) triggerPill.style.display = 'inline-flex';
+    // Ongoing offer will always remain visible on Left side bottom for user interaction
+    if (triggerPill) {
+      triggerPill.style.display = 'inline-flex';
     }
   }
 
-  // Hydrate content
-  async function hydrateCmsContent() {
+  /**
+   * Apply full CMS content payload to DOM
+   */
+  function applyCmsPayload(data) {
+    if (!data || typeof data !== 'object') return;
+
+    // 1. Render Homepage Hero Banner Slider
+    if (Array.isArray(data.banners)) {
+      renderHeroBannerSlider(data.banners);
+    }
+
+    // 2. Render top announcement ribbon
+    if (data.settings && data.settings.announcement_bar) {
+      renderAnnouncementRibbon(data.settings.announcement_bar);
+    }
+
+    // 3. Render ongoing offer popup modal
+    if (data.settings && data.settings.promo_popup) {
+      renderOfferPopup(data.settings.promo_popup);
+    }
+
+    // 4. Hydrate Homepage Section Builder
+    if (Array.isArray(data.sections)) {
+      applyHomepageSections(data.sections);
+    }
+
+    // 5. Hydrate dynamic brand contact info
+    if (data.settings && data.settings.contact) {
+      const c = data.settings.contact;
+      if (c.phone) {
+        document.querySelectorAll('a[href^="tel:"]').forEach(el => {
+          el.href = `tel:${c.phone.replace(/\s+/g, '')}`;
+          el.textContent = c.phone;
+        });
+      }
+      if (c.whatsapp) {
+        const cleanWa = c.whatsapp.replace(/\D/g, '');
+        document.querySelectorAll('a[href*="wa.me"]').forEach(el => {
+          el.href = `https://wa.me/91${cleanWa.startsWith('91') ? cleanWa.slice(2) : cleanWa}`;
+        });
+      }
+      if (c.email) {
+        document.querySelectorAll('a[href^="mailto:"]').forEach(el => {
+          el.href = `mailto:${c.email}`;
+          el.textContent = c.email;
+        });
+      }
+    }
+
+    // 6. Update SEO Meta Tags
+    if (data.settings && data.settings.seo) {
+      const seo = data.settings.seo;
+      if (seo.meta_title && document.title && !document.title.includes('|')) {
+        document.title = seo.meta_title;
+      }
+      if (seo.meta_description) {
+        const descEl = document.querySelector('meta[name="description"]');
+        if (descEl) descEl.setAttribute('content', seo.meta_description);
+      }
+    }
+
+    // Cache to localStorage for instant future loads
     try {
-      const res = await fetch(CMS_API_ENDPOINT);
-      if (!res.ok) return;
-      const data = await res.json();
-      if (!data || !data.success) return;
+      localStorage.setItem('smcg_cms_published_cache', JSON.stringify(data));
+    } catch (_) {}
 
-      // 1. Render Homepage Hero Banner Slider
-      if (Array.isArray(data.banners)) {
-        renderHeroBannerSlider(data.banners);
+    window.dispatchEvent(new CustomEvent('smcg:cms-loaded', { detail: data }));
+  }
+
+  // Hydrate content with multi-tier fallback (LocalStorage -> API -> Static /data JSON)
+  async function hydrateCmsContent() {
+    // Tier 0: Immediate zero-latency render from localStorage cache
+    try {
+      const cachedStr = localStorage.getItem('smcg_cms_published_cache');
+      if (cachedStr) {
+        const cached = JSON.parse(cachedStr);
+        if (cached && (cached.banners || cached.sections || cached.settings)) {
+          applyCmsPayload(cached);
+        }
       }
+    } catch (_) {}
 
-      // 2. Render top announcement ribbon
-      if (data.settings && data.settings.announcement_bar) {
-        renderAnnouncementRibbon(data.settings.announcement_bar);
+    // Tier 1: Live API endpoint /api/cms/content
+    try {
+      const res = await fetch(`${CMS_API_ENDPOINT}?_t=${Date.now()}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.success) {
+          applyCmsPayload(data);
+          return;
+        }
       }
-
-      // 3. Render ongoing offer popup modal
-      if (data.settings && data.settings.promo_popup) {
-        renderOfferPopup(data.settings.promo_popup);
-      }
-
-      // 4. Hydrate Homepage Section Builder
-      if (Array.isArray(data.sections)) {
-        applyHomepageSections(data.sections);
-      }
-
-      // Dispatch loaded event
-      window.dispatchEvent(new CustomEvent('smcg:cms-loaded', { detail: data }));
     } catch (err) {
-      console.warn('[SMCG CMS Bridge] Hydration notice:', err);
+      console.warn('[SMCG CMS Bridge] Live API unreachable, using static fallback:', err.message);
+    }
+
+    // Tier 2: Static Published Website Fallback (/data/cms-content.json)
+    try {
+      const staticRes = await fetch(`/data/cms-content.json?_t=${Date.now()}`);
+      if (staticRes.ok) {
+        const staticData = await staticRes.json();
+        if (staticData && staticData.success) {
+          applyCmsPayload(staticData);
+          return;
+        }
+      }
+    } catch (_) {}
+
+    // Tier 3: Fetch separate static JSONs if combined file is unavailable
+    try {
+      const [bannersRes, sectionsRes, settingsRes] = await Promise.all([
+        fetch(`/data/cms-banners.json?_t=${Date.now()}`).then(r => r.ok ? r.json() : []).catch(() => []),
+        fetch(`/data/cms-sections.json?_t=${Date.now()}`).then(r => r.ok ? r.json() : []).catch(() => []),
+        fetch(`/data/cms-settings.json?_t=${Date.now()}`).then(r => r.ok ? r.json() : {}).catch(() => ({}))
+      ]);
+
+      const reconstructed = {
+        success: true,
+        banners: Array.isArray(bannersRes) ? bannersRes.filter(b => b.status === 'published' && b.active !== false) : [],
+        sections: Array.isArray(sectionsRes) ? sectionsRes.filter(s => s.active !== false) : [],
+        settings: settingsRes || {}
+      };
+
+      // Tier 4: Direct Google Apps Script Web App fallback if static content is empty
+      if (reconstructed.banners.length === 0 || reconstructed.sections.length === 0) {
+        try {
+          const appsScriptUrl = (window.SMCG_SHEETS && window.SMCG_SHEETS.appsScriptUrl) ||
+                                localStorage.getItem('smcg_apps_script_url') ||
+                                'https://script.google.com/macros/s/AKfycbw2eX2RMjS5F0iI6KoXdqoJYlmflDautQjn3dvwVsYkFKdOUpCGb-dqifEMrD_DbKFy/exec';
+          const gasRes = await fetch(`${appsScriptUrl}?action=get_cms_data&_t=${Date.now()}`);
+          if (gasRes.ok) {
+            const gasJson = await gasRes.json();
+            const d = gasJson.data || gasJson;
+            if (Array.isArray(d.banners) && d.banners.length > 0) {
+              reconstructed.banners = d.banners.filter(b => b.status === 'published' && b.active !== false);
+            }
+            if (Array.isArray(d.sections) && d.sections.length > 0) {
+              reconstructed.sections = d.sections.filter(s => s.active !== false);
+            }
+            if (d.settings && Object.keys(d.settings).length > 0) {
+              reconstructed.settings = { ...reconstructed.settings, ...d.settings };
+            }
+          }
+        } catch (_) {}
+      }
+
+      applyCmsPayload(reconstructed);
+    } catch (e) {
+      console.warn('[SMCG CMS Bridge] Final fallback notice:', e);
     }
   }
+
+  // ==============================================================================
+  // WEBSITE CONTENT HYDRATION (OUR STORY, METRICS, ESTEEMED CLIENTS, IMPACTFUL WORK,
+  // SPECIALIZED DIVISIONS & PAGE SEO)
+  // ==============================================================================
+
+  function applyWebsiteContentPayload(data) {
+    if (!data || typeof data !== 'object') return;
+
+    // 1. Metrics / Key Statistics (.who-stats-row)
+    if (data.metrics) {
+      const statsRow = document.querySelector('.who-stats-row');
+      if (statsRow) {
+        const items = statsRow.querySelectorAll('.who-stat-item');
+        items.forEach(item => {
+          const lbl = item.querySelector('.who-stat-lbl')?.textContent?.trim().toLowerCase() || '';
+          const valEl = item.querySelector('.who-stat-val');
+          if (!valEl) return;
+
+          const formatStatVal = (val) => {
+            if (!val) return '';
+            const s = String(val);
+            if (s.endsWith('+')) {
+              return `${escapeHtml(s.slice(0, -1))}<sup>+</sup>`;
+            }
+            if (s.endsWith('%')) {
+              return `${escapeHtml(s.slice(0, -1))}<sup>%</sup>`;
+            }
+            return escapeHtml(s);
+          };
+
+          if (lbl.includes('years') && data.metrics.years_experience) {
+            valEl.innerHTML = formatStatVal(data.metrics.years_experience.value);
+          } else if (lbl.includes('projects') && data.metrics.projects_done) {
+            valEl.innerHTML = formatStatVal(data.metrics.projects_done.value);
+          } else if (lbl.includes('happy') && data.metrics.happy_clients) {
+            valEl.innerHTML = formatStatVal(data.metrics.happy_clients.value);
+          } else if (lbl.includes('satisfied') && data.metrics.satisfied_clients) {
+            valEl.innerHTML = formatStatVal(data.metrics.satisfied_clients.value);
+          }
+        });
+      }
+    }
+
+    // 2. Our Story & Mission (About page or homepage)
+    if (data.story) {
+      const aboutCards = document.querySelectorAll('.about-card');
+      aboutCards.forEach(card => {
+        const h3 = card.querySelector('h3')?.textContent?.trim().toLowerCase() || '';
+        const p = card.querySelector('p');
+        if (!p) return;
+        if (h3.includes('story') && data.story.content) {
+          p.textContent = data.story.content;
+        } else if (h3.includes('mission') && data.story.mission) {
+          p.textContent = data.story.mission;
+        }
+      });
+    }
+
+    // 3. Esteemed Clients & Brands (#clients)
+    if (Array.isArray(data.esteemed_clients) && data.esteemed_clients.length > 0) {
+      const activeBrands = data.esteemed_clients.filter(b => b.active !== false);
+      if (activeBrands.length > 0) {
+        // Update description if present
+        const clientsDesc = document.querySelector('#clients .clients-desc');
+        if (clientsDesc && activeBrands[0]?.description) {
+          clientsDesc.textContent = activeBrands[0].description;
+        }
+
+        // Update marquee tracks
+        const marqueeTracks = document.querySelectorAll('#clients .marquee-track');
+        if (marqueeTracks.length > 0) {
+          let displayBrands = [...activeBrands];
+          while (displayBrands.length > 0 && displayBrands.length < 12) {
+            displayBrands = displayBrands.concat(activeBrands);
+          }
+          const brandCardsHtml = displayBrands.map(b => `
+            <div class="client-logo-card" title="${escapeHtml(b.name || '')}">
+              <img src="${escapeHtml(b.logo_url || '/assets/images/logo/colour-graphicz.webp')}" alt="${escapeHtml(b.name || 'Client Logo')}" class="client-logo-img" onerror="this.onerror=null; this.src='/assets/images/logo/colour-graphicz.webp';">
+            </div>
+          `).join('');
+
+          marqueeTracks.forEach(track => {
+            track.innerHTML = brandCardsHtml;
+          });
+        }
+      }
+    }
+
+    // 4. Showcasing Our Most Impactful Work (#impactfulWorkSection)
+    if (Array.isArray(data.impactful_work) && data.impactful_work.length > 0) {
+      const activeWorks = data.impactful_work.filter(w => w.featured !== false);
+      const stackContainer = document.getElementById('scrollStackContainer');
+      if (stackContainer && activeWorks.length > 0) {
+        const follower = stackContainer.querySelector('#cardViewFollower');
+        const cardsHtml = activeWorks.map(w => `
+          <div class="stack-card" onclick="window.location.href='${escapeHtml(w.link || '/pages/portfolio.html')}'" style="cursor: pointer;">
+            <img src="${escapeHtml(w.image_url || '/assets/images/products/custom-boxes.webp')}" alt="${escapeHtml(w.title)}" class="stack-card-bg" onerror="this.onerror=null; this.src='/assets/images/products/custom-boxes.webp';">
+            <div class="stack-card-overlay"></div>
+            <div class="stack-card-header">
+              <span class="stack-card-tag">${escapeHtml(w.category || 'Packaging')}</span>
+              <h3 class="stack-card-name">${escapeHtml(w.title)}</h3>
+            </div>
+            <div class="stack-card-bottom">
+              <p class="stack-card-sub">${escapeHtml(w.description || '')}</p>
+            </div>
+          </div>
+        `).join('');
+
+        stackContainer.innerHTML = (follower ? follower.outerHTML : '') + cardsHtml;
+      }
+    }
+
+    // 5. Explore Specialized Divisions
+    if (Array.isArray(data.specialized_divisions) && data.specialized_divisions.length > 0) {
+      // Ensure "VIEW ALL SERVICES" or division links are wired to Our Services
+      const viewAllServicesLink = document.querySelector('a.service-view-more-row, a[href="#services-all"]');
+      if (viewAllServicesLink) {
+        viewAllServicesLink.href = '/pages/services.html';
+      }
+    }
+
+    // 6. Page-Specific SEO & Content Hydration
+    if (data.pages_seo && typeof data.pages_seo === 'object') {
+      const path = window.location.pathname.toLowerCase();
+      let pageKey = 'home';
+      if (path.includes('about')) pageKey = 'about';
+      else if (path.includes('services')) pageKey = 'services';
+      else if (path.includes('portfolio')) pageKey = 'portfolio';
+      else if (path.includes('gallery')) pageKey = 'gallery';
+      else if (path.includes('contact')) pageKey = 'contact';
+      else if (path.includes('categories')) pageKey = 'categories';
+
+      const pageSeo = data.pages_seo[pageKey];
+      if (pageSeo) {
+        if (pageSeo.meta_title) {
+          document.title = pageSeo.meta_title;
+        }
+        if (pageSeo.meta_description) {
+          let descMeta = document.querySelector('meta[name="description"]');
+          if (!descMeta) {
+            descMeta = document.createElement('meta');
+            descMeta.name = 'description';
+            document.head.appendChild(descMeta);
+          }
+          descMeta.setAttribute('content', pageSeo.meta_description);
+        }
+        if (pageSeo.meta_keywords) {
+          let kwMeta = document.querySelector('meta[name="keywords"]');
+          if (!kwMeta) {
+            kwMeta = document.createElement('meta');
+            kwMeta.name = 'keywords';
+            document.head.appendChild(kwMeta);
+          }
+          kwMeta.setAttribute('content', pageSeo.meta_keywords);
+        }
+
+        // Dynamic Hero Title & Subtitle updates on page
+        if (pageSeo.hero_title) {
+          const heroH1 = document.querySelector('.banner-title, .page-header-title, .hero-title');
+          if (heroH1) heroH1.textContent = pageSeo.hero_title;
+        }
+        if (pageSeo.hero_subtitle) {
+          const heroSub = document.querySelector('.banner-subtitle, .page-header-sub, .hero-subtitle');
+          if (heroSub) heroSub.textContent = pageSeo.hero_subtitle;
+        }
+      }
+    }
+
+    // 7. Dynamic Page-Specific Sections (Homepage sections: Ordering, Visibility & Headings)
+    const homeSections = data.pages?.home?.sections;
+    if (Array.isArray(homeSections) && (window.location.pathname === '/' || window.location.pathname.endsWith('index.html'))) {
+      const mainEl = document.querySelector('main') || document.querySelector('.main-content');
+      
+      // A. Visibility & Content Hydration
+      homeSections.forEach(sec => {
+        if (!sec || !sec.id) return;
+        let el = document.getElementById(sec.id);
+        if (sec.id === 'smcgHeroBannerSlider') {
+          el = document.getElementById('smcgCmsHeroBannersWrapper') || document.getElementById('smcgHeroBannerSlider');
+        }
+        if (!el) return;
+
+        // Visibility Toggle Enforcement
+        if (sec.active === false) {
+          el.style.display = 'none';
+          el.setAttribute('aria-hidden', 'true');
+        } else {
+          el.style.display = '';
+          el.removeAttribute('aria-hidden');
+        }
+
+        // Special: Festive Bulk Discount Strip Hydration (#promoStripSection)
+        if (sec.id === 'promoStripSection') {
+          if (sec.kicker) {
+            const kEl = el.querySelector('[style*="text-transform: uppercase"], .promo-kicker');
+            if (kEl) kEl.textContent = sec.kicker;
+          }
+          if (sec.heading) {
+            const hEl = el.querySelector('.section-title, h2');
+            if (hEl) hEl.textContent = sec.heading;
+          }
+          if (sec.description) {
+            const dEl = el.querySelector('.section-desc, p');
+            if (dEl) dEl.textContent = sec.description;
+          }
+          if (sec.cta_primary_link) {
+            const btn = el.querySelector('a');
+            if (btn) {
+              btn.href = sec.cta_primary_link;
+              if (sec.cta_primary_text) {
+                const s = btn.querySelector('span');
+                if (s) s.textContent = sec.cta_primary_text;
+                else btn.textContent = sec.cta_primary_text;
+              }
+            }
+          }
+        }
+
+        // Heading & Kicker updates
+        if (sec.kicker) {
+          const kEl = el.querySelector('.clients-kicker, .hero-kicker, .who-kicker, .division-kicker, .services-kicker');
+          if (kEl) kEl.textContent = sec.kicker;
+        }
+        if (sec.heading) {
+          const hEl = el.querySelector('.clients-title, .hero-title, .section-title, .services-main-title, h1, h2');
+          if (hEl && sec.id !== 'clients') hEl.textContent = sec.heading;
+        }
+        if (sec.description) {
+          const dEl = el.querySelector('.clients-desc, .hero-desc, .hero-sub, .section-desc');
+          if (dEl && sec.id !== 'clients') dEl.textContent = sec.description;
+        }
+
+        // Special: Interactive Services List Hydration (#services)
+        if (sec.id === 'services') {
+          const kickerEl = el.querySelector('.services-kicker');
+          if (kickerEl && sec.kicker) kickerEl.textContent = sec.kicker;
+          const headingEl = el.querySelector('.services-main-title');
+          if (headingEl && sec.heading) headingEl.textContent = sec.heading;
+
+          const servicesList = el.querySelector('#servicesList');
+          const serviceRows = sec.service_rows || data.service_rows;
+          if (servicesList && Array.isArray(serviceRows) && serviceRows.length > 0) {
+            const activeRows = serviceRows.filter(s => s.active !== false);
+            if (activeRows.length > 0) {
+              const rowsHtml = activeRows.map((srv, sIdx) => {
+                const num = srv.num || ('0' + (sIdx + 1)).slice(-2);
+                const srvImg = srv.image || '/assets/images/services/branding.webp';
+                const srvLink = srv.link || '/pages/services.html';
+                return `
+                  <div class="service-row" data-image="${escapeHtml(srvImg)}" data-link="${escapeHtml(srvLink)}" onclick="window.location.href='${escapeHtml(srvLink)}'" style="cursor: pointer;">
+                    <div class="service-left">
+                      <span class="service-num">${escapeHtml(num)}</span>
+                      <h3 class="service-name">${escapeHtml(srv.name || 'Service')}</h3>
+                      <span class="service-sub">${escapeHtml(srv.sub || '')}</span>
+                    </div>
+                    <div class="service-btn-plus"><i class="bi bi-plus-lg"></i></div>
+                  </div>
+                `;
+              }).join('');
+
+              const viewMoreHtml = `
+                <a href="${escapeHtml(sec.view_all_link || '/pages/services.html')}" class="service-row service-view-more-row" data-image="${escapeHtml(activeRows[0]?.image || '/assets/images/agency_main.webp')}">
+                  <div class="service-left">
+                    <span class="service-num">${('0' + (activeRows.length + 1)).slice(-2)}</span>
+                    <h3 class="service-name">${escapeHtml(sec.view_all_text || 'VIEW ALL SERVICES')}</h3>
+                    <span class="service-sub">${escapeHtml(sec.view_all_sub || 'Explore Complete Catalogue')}</span>
+                  </div>
+                  <div class="service-btn-plus"><i class="bi bi-arrow-up-right"></i></div>
+                </a>
+              `;
+
+              servicesList.innerHTML = rowsHtml + viewMoreHtml;
+
+              // Re-bind hover mouse preview immediately
+              try {
+                const sSec = document.getElementById("services");
+                const sRows = document.querySelectorAll("#servicesList .service-row");
+                const pBox = document.getElementById("serviceMousePreview");
+                const pImg = document.getElementById("servicePreviewImg");
+                if (sSec && pBox && pImg) {
+                  sRows.forEach(r => {
+                    r.addEventListener('mouseenter', () => {
+                      const imgPath = r.getAttribute('data-image');
+                      if (imgPath) pImg.src = imgPath;
+                      pBox.classList.add('is-visible');
+                    });
+                    r.addEventListener('mousemove', (ev) => {
+                      const rect = sSec.getBoundingClientRect();
+                      const x = ev.clientX - rect.left;
+                      const y = ev.clientY - rect.top;
+                      pBox.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(5deg)`;
+                    });
+                    r.addEventListener('mouseleave', () => {
+                      pBox.classList.remove('is-visible');
+                    });
+                  });
+                }
+              } catch (_) {}
+            }
+          }
+        }
+
+        // CTA Links
+        if (sec.cta_primary_link) {
+          const btn = el.querySelector('a.btn-primary, a.cta-btn-main, a.hero-btn-primary');
+          if (btn) {
+            btn.href = sec.cta_primary_link;
+            if (sec.cta_primary_text) btn.textContent = sec.cta_primary_text;
+          }
+        }
+      });
+
+      // B. DOM Section Reordering Enforcement for <main> children
+      if (mainEl) {
+        const sortedSections = [...homeSections].sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
+        sortedSections.forEach(sec => {
+          let secEl = document.getElementById(sec.id);
+          if (sec.id === 'smcgHeroBannerSlider') {
+            secEl = document.getElementById('smcgCmsHeroBannersWrapper') || document.getElementById('smcgHeroBannerSlider');
+          }
+          if (secEl && secEl.parentElement === mainEl) {
+            mainEl.appendChild(secEl);
+          }
+        });
+
+        // GUARANTEE: { Sivakasi Premier Offset & Digital Press } (#heroDeckSection) is ALWAYS first!
+        const heroDeck = document.getElementById('heroDeckSection');
+        if (heroDeck && mainEl.firstElementChild !== heroDeck) {
+          mainEl.insertBefore(heroDeck, mainEl.firstChild);
+        }
+      }
+    }
+
+    // Cache locally
+    try {
+      localStorage.setItem('smcg_website_content_cache', JSON.stringify(data));
+    } catch (_) {}
+  }
+
+  async function hydrateWebsiteContent() {
+    // Tier 0: instant localStorage cache
+    try {
+      const cached = localStorage.getItem('smcg_website_content_cache');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed && (parsed.story || parsed.metrics)) {
+          applyWebsiteContentPayload(parsed);
+        }
+      }
+    } catch (_) {}
+
+    // Tier 1: fetch from /api/website-content
+    try {
+      const res = await fetch(`/api/website-content?_t=${Date.now()}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data && (data.story || data.metrics)) {
+          applyWebsiteContentPayload(data);
+          return;
+        }
+      }
+    } catch (_) {}
+
+    // Tier 2: static fallback /data/website-content.json
+    try {
+      const staticRes = await fetch(`/data/website-content.json?_t=${Date.now()}`);
+      if (staticRes.ok) {
+        const data = await staticRes.json();
+        if (data && (data.story || data.metrics)) {
+          applyWebsiteContentPayload(data);
+        }
+      }
+    } catch (_) {}
+  }
+
+  // Cross-tab real-time live synchronization
+  try {
+    if (typeof window !== 'undefined') {
+      window.addEventListener('storage', (e) => {
+        if (e.key === 'smcg_cms_published_cache' && e.newValue) {
+          try {
+            applyCmsPayload(JSON.parse(e.newValue));
+          } catch (_) {}
+        }
+        if (e.key === 'smcg_website_content_cache' && e.newValue) {
+          try {
+            applyWebsiteContentPayload(JSON.parse(e.newValue));
+          } catch (_) {}
+        }
+      });
+
+      if (window.BroadcastChannel) {
+        const bc = new BroadcastChannel('smcg_cms_sync');
+        bc.onmessage = (event) => {
+          if (event.data && event.data.type === 'CMS_UPDATED' && event.data.data) {
+            applyCmsPayload(event.data.data);
+          }
+        };
+
+        const bcWeb = new BroadcastChannel('smcg_website_content_sync');
+        bcWeb.onmessage = (event) => {
+          if (event.data && event.data.type === 'WEBSITE_CONTENT_UPDATED' && event.data.data) {
+            applyWebsiteContentPayload(event.data.data);
+          }
+        };
+      }
+    }
+  } catch (_) {}
+
+  // Expose global CMS controller for testing and manual sync
+  window.SMCG_CMS = {
+    hydrate: hydrateCmsContent,
+    applyPayload: applyCmsPayload,
+    hydrateWebsiteContent: hydrateWebsiteContent,
+    applyWebsiteContentPayload: applyWebsiteContentPayload
+  };
+
+  const initAllCms = () => {
+    hydrateCmsContent();
+    hydrateWebsiteContent();
+  };
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', hydrateCmsContent);
+    document.addEventListener('DOMContentLoaded', initAllCms);
   } else {
-    hydrateCmsContent();
+    initAllCms();
   }
 })();

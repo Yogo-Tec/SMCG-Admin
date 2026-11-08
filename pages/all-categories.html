@@ -301,9 +301,31 @@
               </select>
             </div>
 
-            <!-- 8. Reset Filters Button -->
-            <button type="button" id="btnResetFilters" class="btn-reset-filters">
-              <i class="bi bi-arrow-counterclockwise"></i> Reset All Filters
+            <!-- 8. Price Range Filter -->
+            <div class="filter-group-item">
+              <label class="filter-label" for="filterPriceRange"><i class="bi bi-currency-rupee"></i> Price Range</label>
+              <select id="filterPriceRange" class="filter-select">
+                <option value="all">All Prices</option>
+                <option value="under-5">Under ₹5.00</option>
+                <option value="5-25">₹5.00 - ₹25.00</option>
+                <option value="25-100">₹25.00 - ₹100.00</option>
+                <option value="above-100">Above ₹100.00</option>
+              </select>
+            </div>
+
+            <!-- 9. Stock Availability Filter -->
+            <div class="filter-group-item">
+              <label class="filter-label" for="filterStockStatus"><i class="bi bi-box-seam"></i> Stock Availability</label>
+              <select id="filterStockStatus" class="filter-select">
+                <option value="all">All Availability</option>
+                <option value="in-stock">Ready / In Stock</option>
+                <option value="custom">Custom Print Run</option>
+              </select>
+            </div>
+
+            <!-- 10. Reset Filters Button -->
+            <button type="button" id="btnClearAllFilters" class="btn-reset-filters" title="Reset all search, category, price, and stock filters">
+              <i class="bi bi-arrow-counterclockwise"></i> Clear All Filters
             </button>
           </aside>
 
@@ -360,8 +382,11 @@
 
             <!-- Catalogue Toolbar: Count & View Switcher (Gallery vs 2-Column List) -->
             <div class="catalogue-toolbar">
-              <div class="catalogue-count">
-                Showing <strong id="productCount">12</strong> Products in <span id="activeCategoryName" class="badge-cat-active">All Categories</span>
+              <div class="catalogue-count d-flex align-items-center gap-2 flex-wrap">
+                <span>Showing <strong id="productCount">16</strong> Products in <span id="activeCategoryName" class="badge-cat-active">All Categories</span></span>
+                <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 rounded-pill fw-medium d-none" id="toolbarClearFiltersBtn" style="font-size: 0.75rem;" title="Reset all active filters">
+                  <i class="bi bi-x-circle me-1"></i> Clear All Filters
+                </button>
               </div>
               <div class="view-mode-toggle" role="group" aria-label="View Mode Switcher">
                 <button type="button" class="btn-view-mode active" id="viewGalleryBtn" title="Gallery Grid View (1:1 Square)">
@@ -1254,6 +1279,28 @@
             <option value="die-cut">Precision Laser Die-Cut</option>
           </select>
         </div>
+
+        <!-- Price Range -->
+        <div class="mfs-filter-group">
+          <label for="mfsPriceRange"><i class="bi bi-currency-rupee"></i> Price Range</label>
+          <select id="mfsPriceRange" class="filter-select">
+            <option value="all">All Prices</option>
+            <option value="under-5">Under ₹5.00</option>
+            <option value="5-25">₹5.00 - ₹25.00</option>
+            <option value="25-100">₹25.00 - ₹100.00</option>
+            <option value="above-100">Above ₹100.00</option>
+          </select>
+        </div>
+
+        <!-- Stock Availability -->
+        <div class="mfs-filter-group">
+          <label for="mfsStockStatus"><i class="bi bi-box-seam"></i> Stock Availability</label>
+          <select id="mfsStockStatus" class="filter-select">
+            <option value="all">All Availability</option>
+            <option value="in-stock">Ready / In Stock</option>
+            <option value="custom">Custom Print Run</option>
+          </select>
+        </div>
       </div>
 
       <!-- Footer Actions -->
@@ -1277,6 +1324,7 @@
   <script type="module" src="../js/navbar.js"></script>
   <script type="module" src="../js/sheets-bridge.js"></script>
   <script type="module" src="../js/cart.js"></script>
+  <script type="module" src="../js/cms-bridge.js"></script>
   <script type="module" src="../js/all-categories.js"></script>
 </body>
 </html>

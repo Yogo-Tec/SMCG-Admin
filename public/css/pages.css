@@ -151,24 +151,26 @@ body.dark-mode .brand-copy span {
   color: #a4a7a0;
 }
 
-/* Navbar capsule */
-.navbar-capsule {
-  position: relative;
-  flex: 0 1 auto;
-  width: auto;
-  max-width: fit-content;
-  min-height: 48px;
-  padding: 4px 6px 4px 14px;
-  border-radius: 999px;
-  background: rgba(45, 46, 50, 0.88);
-  color: #f9f9f7;
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+/* Navbar capsule (Desktop Only) */
+@media (min-width: 992px) {
+  .navbar-capsule {
+    position: relative;
+    flex: 0 1 auto;
+    width: auto;
+    max-width: fit-content;
+    min-height: 48px;
+    padding: 4px 6px 4px 14px;
+    border-radius: 999px;
+    background: rgba(45, 46, 50, 0.88);
+    color: #f9f9f7;
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
 }
 
 .nav-links {
@@ -691,17 +693,23 @@ body.dark-mode .contact-card {
 @media (max-width: 991.98px) {
 
   /* Remove ALL capsule styling */
-  .navbar-capsule {
+  .navbar-capsule,
+  .site-header.is-scrolled .navbar-capsule,
+  body.dark-mode .navbar-capsule {
+    display: contents !important;
+    position: static !important;
     background: transparent !important;
     border: none !important;
     box-shadow: none !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
-    width: auto !important;
-    min-height: auto !important;
+    transform: none !important;
+    filter: none !important;
+    width: 0 !important;
+    min-height: 0 !important;
     padding: 0 !important;
     border-radius: 0 !important;
-    flex: 0 0 auto;
+    flex: 0 0 auto !important;
   }
 
   /* Header row: clean transparent bar */
@@ -787,22 +795,32 @@ body.dark-mode .contact-card {
   }
 
   /* Dropdown panel */
-  .navbar-collapse {
-    position: fixed;
-    top: 64px;
-    right: 16px;
-    left: 16px;
-    z-index: 1040;
-    padding: 20px 24px 24px;
-    border-radius: 20px;
-    background: rgba(30, 31, 34, 0.96);
-    backdrop-filter: blur(24px) saturate(180%);
-    -webkit-backdrop-filter: blur(24px) saturate(180%);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.35);
+  .navbar-collapse:not(.show):not(.collapsing) {
+    display: none !important;
   }
 
-  body.dark-mode .navbar-collapse {
+  .navbar-collapse.show,
+  .navbar-collapse.collapsing {
+    display: flex !important;
+    position: fixed !important;
+    top: 70px !important;
+    right: 12px !important;
+    left: 12px !important;
+    width: calc(100vw - 24px) !important;
+    max-width: 500px !important;
+    margin: 0 auto !important;
+    z-index: 1060 !important;
+    padding: 16px 18px 20px !important;
+    border-radius: 24px !important;
+    background: rgba(24, 25, 28, 0.98) !important;
+    backdrop-filter: blur(24px) saturate(180%) !important;
+    -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6) !important;
+  }
+
+  body.dark-mode .navbar-collapse.show,
+  body.dark-mode .navbar-collapse.collapsing {
     background: rgba(22, 23, 26, 0.97);
     border-color: rgba(255, 255, 255, 0.1);
   }
@@ -914,7 +932,8 @@ body.dark-mode .contact-card {
     border-radius: 9px;
   }
 
-  .navbar-collapse {
+  .navbar-collapse.show,
+  .navbar-collapse.collapsing {
     top: 58px;
     right: 12px;
     left: 12px;
@@ -1606,11 +1625,17 @@ body.dark-mode .btn-product-detail:hover {
   color: #ffffff;
 }
 
-.product-card.is-hidden {
+.product-card.is-hidden,
+.all-cat-card.is-hidden,
+.catalogue-container.view-gallery .all-cat-card.is-hidden,
+.catalogue-container.view-list .all-cat-card.is-hidden,
+.is-hidden {
   display: none !important;
+  visibility: hidden !important;
 }
 
-.product-card.animate-in {
+.product-card.animate-in,
+.all-cat-card.animate-in {
   animation: productCardFadeIn 280ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 

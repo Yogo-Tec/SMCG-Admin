@@ -1,0 +1,945 @@
+{
+  "story": {
+    "title": "Our Story & Legacy - Verified Live",
+    "subtitle": "Pioneering Commercial Offset & Luxury Packaging Since 2008",
+    "content": "Founded in Sivakasi...",
+    "mission": "Excellence in print",
+    "founded_year": "2008",
+    "location": "Sivakasi, Tamil Nadu, India"
+  },
+  "metrics": {
+    "years_experience": {
+      "value": "18+",
+      "label": "Years Experience",
+      "description": "Continuous excellence in Sivakasi offset printing"
+    },
+    "projects_done": {
+      "value": "25,000+",
+      "label": "Projects Done",
+      "description": "Completed commercial packaging & print runs"
+    },
+    "happy_clients": {
+      "value": "4,200+",
+      "label": "Happy Clients",
+      "description": "Active business accounts and brands nationwide"
+    },
+    "satisfied_clients": {
+      "value": "99.4%",
+      "label": "Satisfied Clients",
+      "description": "On-time delivery and print precision rating"
+    }
+  },
+  "esteemed_clients": [
+    {
+      "id": "brand-1",
+      "name": "Standard Fireworks & Celebrations",
+      "logo_url": "/assets/images/logo/colour-graphicz.webp",
+      "industry": "Consumer Goods & Fireworks Packaging",
+      "description": "Premium multi-layer embossed rigid packaging and sparkler sleeve cartons.",
+      "order": 1,
+      "active": true
+    },
+    {
+      "id": "brand-2",
+      "name": "Anil Foods & Sweets",
+      "logo_url": "/assets/images/products/custom-boxes.webp",
+      "industry": "Food & Confectionery",
+      "description": "Food-grade greaseproof sweet boxes with hot gold foil stamping and auto-bottom lock.",
+      "order": 2,
+      "active": true
+    },
+    {
+      "id": "brand-3",
+      "name": "Ayush Pharma & Botanicals",
+      "logo_url": "/assets/images/products/custom-stickers.webp",
+      "industry": "Healthcare & Cosmetics",
+      "description": "Waterproof metallic roll labels and clinical tamper-evident mono cartons.",
+      "order": 3,
+      "active": true
+    },
+    {
+      "id": "brand-4",
+      "name": "Heritage Textile Mill Stores",
+      "logo_url": "/assets/images/products/expo-banner.webp",
+      "industry": "Textiles & Retail Garments",
+      "description": "High-GSM garment tags, embossed retail paper bags, and display lookbooks.",
+      "order": 4,
+      "active": true
+    },
+    {
+      "id": "brand-5",
+      "name": "Kalyan Jewellers Regional Exhibitions",
+      "logo_url": "/assets/images/products/foil-business-cards.webp",
+      "industry": "Luxury & Jewellery",
+      "description": "Velvet touch gilded business suites and showroom roll-up display signage.",
+      "order": 5,
+      "active": true
+    }
+  ],
+  "impactful_work": [
+    {
+      "id": "work-1",
+      "title": "Heritage Gold Embossed Rigid Sweet Box",
+      "category": "Luxury Rigid Packaging",
+      "image_url": "/assets/images/products/custom-boxes.webp",
+      "client": "Sri Krishna Sweets Network",
+      "year": "2026",
+      "description": "Custom 2.0mm Kappa board rigid presentation box with gold foil stamping, spot UV floral motifs, and magnetic closure.",
+      "featured": true,
+      "link": "/pages/portfolio.html"
+    },
+    {
+      "id": "work-2",
+      "title": "Waterproof Polypropylene Cosmetic Roll Labels",
+      "category": "Roll Labels & Decals",
+      "image_url": "/assets/images/products/custom-stickers.webp",
+      "client": "Vedic Glow Essentials",
+      "year": "2026",
+      "description": "High-clarity waterproof BOPP roll labels printed on multi-color rotary flexo with cold foil embellishments.",
+      "featured": true,
+      "link": "/pages/portfolio.html"
+    },
+    {
+      "id": "work-3",
+      "title": "Architectural Retractable Showcase Standees",
+      "category": "Signage & Expo Displays",
+      "image_url": "/assets/images/products/expo-banner.webp",
+      "client": "Southern Real Estate Expo",
+      "year": "2026",
+      "description": "Heavy-duty aluminum tear-drop base roll-up displays printed at 2400 DPI on anti-curl grey-back satin film.",
+      "featured": true,
+      "link": "/pages/portfolio.html"
+    },
+    {
+      "id": "work-4",
+      "title": "400 GSM Velvet Edge-Painted Corporate Suite",
+      "category": "Executive Stationery",
+      "image_url": "/assets/images/products/foil-business-cards.webp",
+      "client": "Venture Apex Capital",
+      "year": "2026",
+      "description": "Double-thick cotton velvet board with deep letterpress debossing, matte gold foil, and emerald green painted edges.",
+      "featured": true,
+      "link": "/pages/portfolio.html"
+    }
+  ],
+  "specialized_divisions": [
+    {
+      "id": "div-offset",
+      "name": "High-Speed Commercial Offset",
+      "tagline": "Heidelberg 6-Color Precision Press",
+      "description": "High-volume catalogues, brochures, magazines, leaflets, and annual reports printed with micro-dot fidelity.",
+      "link": "/pages/services.html",
+      "icon": "bi-printer-fill",
+      "active": true
+    },
+    {
+      "id": "div-packaging",
+      "name": "Custom Packaging & Folding Cartons",
+      "tagline": "Mono Cartons, Corrugated & Rigid Boxes",
+      "description": "Structural carton engineering, auto-bottom locking, Spot UV, embossing, and food-grade packaging boards.",
+      "link": "/pages/all-categories.html?category=packaging",
+      "icon": "bi-box-seam-fill",
+      "active": true
+    },
+    {
+      "id": "div-stickers",
+      "name": "Labels, Stickers & Decals",
+      "tagline": "Waterproof Roll & Sheet Decals",
+      "description": "Rotary die-cut labels, barcode stickers, chrome decals, and holographic security stickers for cosmetics and retail.",
+      "link": "/pages/all-categories.html?category=stickers",
+      "icon": "bi-tags-fill",
+      "active": true
+    },
+    {
+      "id": "div-signage",
+      "name": "Signage & Exhibition Displays",
+      "tagline": "Retractable Standees, Acrylic & LED Frames",
+      "description": "Heavy-duty expo roll-up banners, acrylic front-lit displays, vinyl wall graphics, and aluminum modular kiosks.",
+      "link": "/pages/all-categories.html?category=signage",
+      "icon": "bi-easel-fill",
+      "active": true
+    }
+  ],
+  "pages_seo": {
+    "about": {
+      "page_id": "about",
+      "name": "About Us",
+      "url": "/pages/about.html",
+      "meta_title": "About Us | Sri Mahavishnu Colour Graphicz - Sivakasi Printing Press",
+      "meta_description": "Learn about Sri Mahavishnu Colour Graphicz: 18+ years of premier Heidelberg offset printing, custom mono cartons, rigid packaging, and nationwide dispatch from Sivakasi.",
+      "meta_keywords": "Sivakasi printing press, about Sri Mahavishnu, offset printers Sivakasi, custom packaging manufacturer Tamil Nadu",
+      "hero_title": "18+ Years of Sivakasi Printing & Packaging Mastery",
+      "hero_subtitle": "State-of-the-art German offset presses, automated die-cutters, and factory-direct wholesale pricing.",
+      "cta_text": "Explore Our Press",
+      "cta_link": "/pages/services.html",
+      "updated_at": "2026-10-22"
+    },
+    "services": {
+      "page_id": "services",
+      "name": "Services",
+      "url": "/pages/services.html",
+      "meta_title": "Printing & Packaging Services | Sri Mahavishnu Colour Graphicz",
+      "meta_description": "Explore full-service commercial offset printing, mono cartons, roll labels, book publishing, Spot UV finishing, and rigid box manufacturing.",
+      "meta_keywords": "printing services Sivakasi, carton box printing, label printing, visiting cards, offset printing services",
+      "hero_title": "Engineered Print Solutions for Growing Brands",
+      "hero_subtitle": "From prototype sample boxes to million-run packaging batches, explore our full spectrum of specialized services.",
+      "cta_text": "View Our Services Catalogue",
+      "cta_link": "/pages/services.html",
+      "updated_at": "2026-10-22"
+    },
+    "portfolio": {
+      "page_id": "portfolio",
+      "name": "Portfolio",
+      "url": "/pages/portfolio.html",
+      "meta_title": "Showcase of Work & Portfolio | Sri Mahavishnu Colour Graphicz",
+      "meta_description": "Browse our portfolio of award-winning mono cartons, gold-foiled sweet boxes, pharmaceutical labels, and corporate identity collateral.",
+      "meta_keywords": "printing portfolio Sivakasi, carton samples, custom box photos, packaging case studies",
+      "hero_title": "Showcasing Our Most Impactful Work",
+      "hero_subtitle": "A visual showcase of precision craftsmanship, vibrant CMYK color accuracy, and luxury embellishments.",
+      "cta_text": "Request a Sample Kit",
+      "cta_link": "/pages/quotation.html",
+      "updated_at": "2026-10-22"
+    },
+    "gallery": {
+      "page_id": "gallery",
+      "name": "Gallery",
+      "url": "/pages/gallery.html",
+      "meta_title": "Print & Facility Gallery | Sri Mahavishnu Colour Graphicz",
+      "meta_description": "Take a photo tour inside our Sivakasi manufacturing facility: Heidelberg offset presses, automated folder gluers, and finished client jobs.",
+      "meta_keywords": "press gallery, printing machine photos, Sivakasi press factory tour, packaging gallery",
+      "hero_title": "Inside the Press Floor & Production Gallery",
+      "hero_subtitle": "Witness the technology, materials, and artisan precision that power every single print run.",
+      "cta_text": "Visit Our Facility",
+      "cta_link": "/pages/contact.html",
+      "updated_at": "2026-10-22"
+    },
+    "contact": {
+      "page_id": "contact",
+      "name": "Contact Us",
+      "url": "/pages/contact.html",
+      "meta_title": "Contact Us & Factory Inquiries | Sri Mahavishnu Colour Graphicz",
+      "meta_description": "Get in touch with Sri Mahavishnu Colour Graphicz in Sivakasi. Instant WhatsApp quotes, phone consultations, and factory visits.",
+      "meta_keywords": "contact Sivakasi printer, Colour Graphicz phone number, printing quote Sivakasi, press address",
+      "hero_title": "Let's Print Something Extraordinary Together",
+      "hero_subtitle": "Our Sivakasi estimating team is ready to provide instant quotes, material guidance, and freight dispatch support.",
+      "cta_text": "Chat on WhatsApp",
+      "cta_link": "https://wa.me/918778483441",
+      "updated_at": "2026-10-22"
+    },
+    "categories": {
+      "page_id": "categories",
+      "name": "All Categories",
+      "url": "/pages/all-categories.html",
+      "meta_title": "All Categories & Products | Sri Mahavishnu Colour Graphicz",
+      "meta_description": "Explore all product categories: packaging cartons, roll labels, luxury cards, signage banners, and commercial book printing.",
+      "meta_keywords": "product catalogue Sivakasi, all printing categories, buy boxes online, order printing Tamil Nadu",
+      "hero_title": "Complete Print & Packaging Catalogue",
+      "hero_subtitle": "Browse by substrate, GSM, turnaround, and finishing with real-time pricing and instant order customizer.",
+      "cta_text": "Browse All Products",
+      "cta_link": "/pages/all-categories.html",
+      "updated_at": "2026-10-22"
+    }
+  },
+  "updated_at": "2026-10-23T14:52:03.596Z",
+  "pages": {
+    "home": {
+      "id": "home",
+      "title": "Home Page",
+      "path": "index.html",
+      "url": "/",
+      "seo": {
+        "meta_title": "Sri Mahavishnu Colour Graphicz - Sivakasi Printing Press",
+        "meta_description": "Premier Heidelberg offset printing, custom mono cartons, rigid packaging, and nationwide dispatch from Sivakasi.",
+        "meta_keywords": "Sivakasi printing press, offset printing, packaging boxes, printing company",
+        "canonical_url": "https://srimahavishnugraphicz.com/"
+      },
+      "sections": [
+        {
+          "id": "heroDeckSection",
+          "name": "Hero Section",
+          "type": "hero",
+          "order": 1,
+          "active": true,
+          "last_modified": "2026-10-23T17:16:49.494Z",
+          "kicker": "{ Sivakasi Premier Offset & Digital Press }",
+          "heading": "Your ideas deserve centre stage.",
+          "description": "We transform ideas into remarkable branding, print and packaging that earn attention and build recognition.",
+          "cta_primary_text": "Get a Free Quotation",
+          "cta_primary_link": "/pages/quotation.html",
+          "cta_secondary_text": "Explore our work",
+          "cta_secondary_link": "/pages/portfolio.html",
+          "image": "/assets/images/agency_main.webp",
+          "image_alt": "Creative Print Studio",
+          "sort_order": 1
+        },
+        {
+          "id": "smcgHeroBannerSlider",
+          "name": "Hero Promotional Banner Slider",
+          "type": "banner_slider",
+          "order": 2,
+          "sort_order": 2,
+          "active": true,
+          "last_modified": "2026-11-04T12:00:00.000Z"
+        },
+        {
+          "id": "about",
+          "name": "Our Story & Experience Stats",
+          "type": "story_stats",
+          "order": 3,
+          "active": true,
+          "last_modified": "2026-10-23T17:16:49.494Z",
+          "kicker": "{ Who We Are }",
+          "heading": "WE ARE LEADING CREATIVE DESIGN & PRINTING AGENCY",
+          "description": "Founded in Sivakasi...",
+          "mission": "Excellence in print",
+          "image_primary": "/assets/images/agency_main.webp",
+          "image_secondary": "/assets/images/agency_desk.webp",
+          "stats": [
+            {
+              "id": "stat-years",
+              "label": "Years Experience",
+              "value": "18+",
+              "description": "Continuous excellence in Sivakasi offset printing"
+            },
+            {
+              "id": "stat-projects",
+              "label": "Projects Done",
+              "value": "25,000+",
+              "description": "Completed commercial packaging & print runs"
+            },
+            {
+              "id": "stat-happy",
+              "label": "Happy Clients",
+              "value": "4,200+",
+              "description": "Active business accounts and brands nationwide"
+            },
+            {
+              "id": "stat-satisfied",
+              "label": "Satisfied Clients",
+              "value": "99.4%",
+              "description": "On-time delivery and print precision rating"
+            }
+          ],
+          "sort_order": 3
+        },
+        {
+          "id": "clients",
+          "name": "Our Esteemed Clients & Brands",
+          "type": "logos_marquee",
+          "order": 4,
+          "active": true,
+          "last_modified": "2026-10-23T17:16:49.494Z",
+          "kicker": "{ Trusted Partners }",
+          "heading": "OUR ESTEEMED CLIENTS & BRANDS",
+          "description": "We are proud to collaborate with world-leading brands and industry pioneers, delivering exceptional branding, high-precision printing, and custom packaging solutions tailored for global scale.",
+          "brands": [
+            {
+              "id": "brand-1",
+              "name": "Standard Fireworks & Celebrations",
+              "logo_url": "/assets/images/logo/colour-graphicz.webp",
+              "industry": "Consumer Goods & Fireworks Packaging",
+              "description": "Premium multi-layer embossed rigid packaging and sparkler sleeve cartons.",
+              "order": 1,
+              "active": true
+            },
+            {
+              "id": "brand-2",
+              "name": "Anil Foods & Sweets",
+              "logo_url": "/assets/images/products/custom-boxes.webp",
+              "industry": "Food & Confectionery",
+              "description": "Food-grade greaseproof sweet boxes with hot gold foil stamping and auto-bottom lock.",
+              "order": 2,
+              "active": true
+            },
+            {
+              "id": "brand-3",
+              "name": "Ayush Pharma & Botanicals",
+              "logo_url": "/assets/images/products/custom-stickers.webp",
+              "industry": "Healthcare & Cosmetics",
+              "description": "Waterproof metallic roll labels and clinical tamper-evident mono cartons.",
+              "order": 3,
+              "active": true
+            },
+            {
+              "id": "brand-4",
+              "name": "Heritage Textile Mill Stores",
+              "logo_url": "/assets/images/products/expo-banner.webp",
+              "industry": "Textiles & Retail Garments",
+              "description": "High-GSM garment tags, embossed retail paper bags, and display lookbooks.",
+              "order": 4,
+              "active": true
+            },
+            {
+              "id": "brand-5",
+              "name": "Kalyan Jewellers Regional Exhibitions",
+              "logo_url": "/assets/images/products/foil-business-cards.webp",
+              "industry": "Luxury & Jewellery",
+              "description": "Velvet touch gilded business suites and showroom roll-up display signage.",
+              "order": 5,
+              "active": true
+            }
+          ],
+          "sort_order": 4
+        },
+        {
+          "id": "impactfulWorkSection",
+          "name": "Showcasing Our Most Impactful Work",
+          "type": "portfolio_stack",
+          "order": 5,
+          "active": true,
+          "last_modified": "2026-10-23T17:16:49.494Z",
+          "kicker": "{ Featured Portfolio }",
+          "heading": "SHOWCASING OUR MOST IMPACTFUL WORK",
+          "description": "Explore our landmark projects in custom packaging engineering, high-end corporate brand identity, and award-winning offset publication printing.",
+          "projects": [
+            {
+              "id": "work-1",
+              "title": "Heritage Gold Embossed Rigid Sweet Box",
+              "category": "Luxury Rigid Packaging",
+              "image_url": "/assets/images/products/custom-boxes.webp",
+              "client": "Sri Krishna Sweets Network",
+              "year": "2026",
+              "description": "Custom 2.0mm Kappa board rigid presentation box with gold foil stamping, spot UV floral motifs, and magnetic closure.",
+              "featured": true,
+              "link": "/pages/portfolio.html"
+            },
+            {
+              "id": "work-2",
+              "title": "Waterproof Polypropylene Cosmetic Roll Labels",
+              "category": "Roll Labels & Decals",
+              "image_url": "/assets/images/products/custom-stickers.webp",
+              "client": "Vedic Glow Essentials",
+              "year": "2026",
+              "description": "High-clarity waterproof BOPP roll labels printed on multi-color rotary flexo with cold foil embellishments.",
+              "featured": true,
+              "link": "/pages/portfolio.html"
+            },
+            {
+              "id": "work-3",
+              "title": "Architectural Retractable Showcase Standees",
+              "category": "Signage & Expo Displays",
+              "image_url": "/assets/images/products/expo-banner.webp",
+              "client": "Southern Real Estate Expo",
+              "year": "2026",
+              "description": "Heavy-duty aluminum tear-drop base roll-up displays printed at 2400 DPI on anti-curl grey-back satin film.",
+              "featured": true,
+              "link": "/pages/portfolio.html"
+            },
+            {
+              "id": "work-4",
+              "title": "400 GSM Velvet Edge-Painted Corporate Suite",
+              "category": "Executive Stationery",
+              "image_url": "/assets/images/products/foil-business-cards.webp",
+              "client": "Venture Apex Capital",
+              "year": "2026",
+              "description": "Double-thick cotton velvet board with deep letterpress debossing, matte gold foil, and emerald green painted edges.",
+              "featured": true,
+              "link": "/pages/portfolio.html"
+            }
+          ],
+          "sort_order": 5
+        },
+        {
+          "id": "services",
+          "name": "Our Services & Specialized Divisions",
+          "type": "services_list",
+          "order": 6,
+          "sort_order": 6,
+          "active": true,
+          "last_modified": "2026-10-24T18:00:00.000Z",
+          "kicker": "{ Our Services }",
+          "heading": "EXPLORE WHAT WE CAN DO FOR YOU",
+          "description": "Explore our full spectrum of specialized design, print, packaging, and finishing divisions.",
+          "service_rows": [
+            {
+              "id": "srv-1",
+              "num": "01",
+              "name": "BRAND IDENTITY",
+              "sub": "Logo & Visual Design",
+              "image": "/assets/images/services/branding.webp",
+              "link": "/pages/services.html#branding",
+              "active": true
+            },
+            {
+              "id": "srv-2",
+              "num": "02",
+              "name": "COMMERCIAL PRINTING",
+              "sub": "Offset & Digital Print",
+              "image": "/assets/images/agency_main.webp",
+              "link": "/pages/services.html#commercial",
+              "active": true
+            },
+            {
+              "id": "srv-3",
+              "num": "03",
+              "name": "PRODUCT PACKAGING",
+              "sub": "Custom Boxes & Cartons",
+              "image": "/assets/images/services/packaging.webp",
+              "link": "/pages/all-categories.html?category=packaging",
+              "active": true
+            },
+            {
+              "id": "srv-4",
+              "num": "04",
+              "name": "LABELS & STICKERS",
+              "sub": "Die-Cut Roll & Vinyl",
+              "image": "/assets/images/hero-cards/ui-card.webp",
+              "link": "/pages/all-categories.html?category=stickers",
+              "active": true
+            },
+            {
+              "id": "srv-5",
+              "num": "05",
+              "name": "CATALOGUES & BROCHURES",
+              "sub": "Editorial Collateral",
+              "image": "/assets/images/agency_desk.webp",
+              "link": "/pages/services.html#catalogues",
+              "active": true
+            },
+            {
+              "id": "srv-6",
+              "num": "06",
+              "name": "BOOKS & PUBLISHING",
+              "sub": "Hardcover & Softcover",
+              "image": "/assets/images/services/branding.webp",
+              "link": "/pages/services.html#books",
+              "active": true
+            },
+            {
+              "id": "srv-7",
+              "num": "07",
+              "name": "LARGE FORMAT PRINT",
+              "sub": "Banners, Vinyl & Boards",
+              "image": "/assets/images/agency_main.webp",
+              "link": "/pages/all-categories.html?category=signage",
+              "active": true
+            },
+            {
+              "id": "srv-8",
+              "num": "08",
+              "name": "PROMO & MERCHANDISE",
+              "sub": "Corporate Gifts & Cards",
+              "image": "/assets/images/services/packaging.webp",
+              "link": "/pages/services.html#merchandise",
+              "active": true
+            },
+            {
+              "id": "srv-9",
+              "num": "09",
+              "name": "UI/UX & WEB DESIGN",
+              "sub": "Digital Brand Presence",
+              "image": "/assets/images/hero-cards/ui-card.webp",
+              "link": "/pages/services.html#ui-ux",
+              "active": true
+            }
+          ],
+          "view_all_text": "VIEW ALL SERVICES",
+          "view_all_sub": "Explore Complete Catalogue",
+          "view_all_link": "/pages/services.html",
+          "services": [
+            {
+              "id": "div-offset",
+              "name": "High-Speed Commercial Offset",
+              "tagline": "Heidelberg 6-Color Precision Press",
+              "description": "High-volume catalogues, brochures, magazines, leaflets, and annual reports printed with micro-dot fidelity.",
+              "link": "/pages/services.html",
+              "icon": "bi-printer-fill",
+              "active": true
+            },
+            {
+              "id": "div-packaging",
+              "name": "Custom Packaging & Folding Cartons",
+              "tagline": "Mono Cartons, Corrugated & Rigid Boxes",
+              "description": "Structural carton engineering, auto-bottom locking, Spot UV, embossing, and food-grade packaging boards.",
+              "link": "/pages/all-categories.html?category=packaging",
+              "icon": "bi-box-seam-fill",
+              "active": true
+            },
+            {
+              "id": "div-stickers",
+              "name": "Labels, Stickers & Decals",
+              "tagline": "Waterproof Roll & Sheet Decals",
+              "description": "Rotary die-cut labels, barcode stickers, chrome decals, and holographic security stickers for cosmetics and retail.",
+              "link": "/pages/all-categories.html?category=stickers",
+              "icon": "bi-tags-fill",
+              "active": true
+            },
+            {
+              "id": "div-signage",
+              "name": "Signage & Exhibition Displays",
+              "tagline": "Retractable Standees, Acrylic & LED Frames",
+              "description": "Heavy-duty expo roll-up banners, acrylic front-lit displays, vinyl wall graphics, and aluminum modular kiosks.",
+              "link": "/pages/all-categories.html?category=signage",
+              "icon": "bi-easel-fill",
+              "active": true
+            }
+          ]
+        },
+        {
+          "id": "promoStripSection",
+          "name": "Festive Bulk Discount Strip",
+          "type": "promo_strip",
+          "order": 7,
+          "sort_order": 7,
+          "active": true,
+          "last_modified": "2026-11-04T12:00:00.000Z",
+          "kicker": "{ Festive Bulk Discount Strip }",
+          "heading": "Flat 10% Off on Bulk Offset Printing Orders Above ₹25,000",
+          "subtitle": "Special Sivakasi Factory Direct Rates",
+          "description": "Use coupon code FESTIVEPRINT at checkout or contact our sales desk.",
+          "cta_primary_text": "Inquire Now",
+          "cta_primary_link": "/pages/contact.html"
+        },
+        {
+          "id": "howWeWorkSection",
+          "name": "Strategic Steps to Impactful Results",
+          "type": "process_steps",
+          "order": 8,
+          "active": true,
+          "last_modified": "2026-10-23T17:16:49.494Z",
+          "kicker": "{ How We Work }",
+          "heading": "STRATEGIC STEPS TO IMPACTFUL RESULTS",
+          "description": "From concept consultation to final press delivery, our systematic print production workflow ensures zero-defect quality.",
+          "steps": [
+            {
+              "step": "01",
+              "title": "Consultation",
+              "desc": "We understand your needs, discuss your specific requirements, and provide expert creative advice."
+            },
+            {
+              "step": "02",
+              "title": "Design",
+              "desc": "Our creative team designs bespoke concepts, dielines, and visual assets tailored to your brand."
+            },
+            {
+              "step": "03",
+              "title": "Approval",
+              "desc": "You review the design proofs, request changes if needed, and grant final production approval."
+            },
+            {
+              "step": "04",
+              "title": "Printing",
+              "desc": "We use high-quality offset & digital printing technology to bring your design to life."
+            },
+            {
+              "step": "05",
+              "title": "Finishing",
+              "desc": "Your prints are precision cut, die-cut, foil stamped, laminated, and finished with care."
+            },
+            {
+              "step": "06",
+              "title": "Quality Check",
+              "desc": "We carefully inspect every detail and color run to ensure highest international quality standards."
+            },
+            {
+              "step": "07",
+              "title": "Delivery",
+              "desc": "Your order is securely packed and delivered on time, every time, directly to your location."
+            }
+          ],
+          "sort_order": 8
+        },
+        {
+          "id": "site-cta-section",
+          "name": "Bottom Call-to-Action Banner",
+          "type": "cta_banner",
+          "order": 9,
+          "active": true,
+          "last_modified": "2026-10-23T17:16:49.494Z",
+          "heading": "Ready to Print Your Next Batch?",
+          "subtitle": "Quality • Creativity • Commitment. That's Our Promise to every business.",
+          "cta_primary_text": "Request Free Sample Kit",
+          "cta_primary_link": "/pages/quotation.html",
+          "phone": "+91 84382 83441",
+          "phone_link": "tel:+918438283441",
+          "sort_order": 9
+        }
+      ]
+    },
+    "about": {
+      "id": "about",
+      "title": "About Us",
+      "path": "pages/about.html",
+      "url": "/pages/about.html",
+      "seo": {
+        "page_id": "about",
+        "name": "About Us",
+        "url": "/pages/about.html",
+        "meta_title": "About Us | Sri Mahavishnu Colour Graphicz - Sivakasi Printing Press",
+        "meta_description": "Learn about Sri Mahavishnu Colour Graphicz: 18+ years of premier Heidelberg offset printing, custom mono cartons, rigid packaging, and nationwide dispatch from Sivakasi.",
+        "meta_keywords": "Sivakasi printing press, about Sri Mahavishnu, offset printers Sivakasi, custom packaging manufacturer Tamil Nadu",
+        "hero_title": "18+ Years of Sivakasi Printing & Packaging Mastery",
+        "hero_subtitle": "State-of-the-art German offset presses, automated die-cutters, and factory-direct wholesale pricing.",
+        "cta_text": "Explore Our Press",
+        "cta_link": "/pages/services.html",
+        "updated_at": "2026-10-22"
+      },
+      "sections": [
+        {
+          "id": "page-banner",
+          "name": "Header Banner",
+          "heading": "Crafting Vision into Tangible Excellence",
+          "description": "Premier Design-to-Print & Packaging agency delivering world-class brand identities and commercial offset printing.",
+          "order": 1,
+          "active": true
+        },
+        {
+          "id": "about-content-section",
+          "name": "Story & Mission",
+          "heading": "Our Story & Purpose",
+          "description": "Founded in Sivakasi...",
+          "order": 2,
+          "active": true
+        },
+        {
+          "id": "site-cta-section",
+          "name": "CTA Banner",
+          "heading": "Ready to Print Your Next Batch?",
+          "description": "Quality • Creativity • Commitment.",
+          "order": 3,
+          "active": true
+        }
+      ]
+    },
+    "services": {
+      "id": "services",
+      "title": "Services",
+      "path": "pages/services.html",
+      "url": "/pages/services.html",
+      "seo": {
+        "page_id": "services",
+        "name": "Services",
+        "url": "/pages/services.html",
+        "meta_title": "Printing & Packaging Services | Sri Mahavishnu Colour Graphicz",
+        "meta_description": "Explore full-service commercial offset printing, mono cartons, roll labels, book publishing, Spot UV finishing, and rigid box manufacturing.",
+        "meta_keywords": "printing services Sivakasi, carton box printing, label printing, visiting cards, offset printing services",
+        "hero_title": "Engineered Print Solutions for Growing Brands",
+        "hero_subtitle": "From prototype sample boxes to million-run packaging batches, explore our full spectrum of specialized services.",
+        "cta_text": "View Our Services Catalogue",
+        "cta_link": "/pages/services.html",
+        "updated_at": "2026-10-22"
+      },
+      "sections": [
+        {
+          "id": "svcHeroSlider",
+          "name": "Services Hero Slider",
+          "heading": "Premium Print Production at Scale",
+          "description": "State-of-the-art multi-color offset and automated carton printing.",
+          "order": 1,
+          "active": true
+        },
+        {
+          "id": "capabilities-section",
+          "name": "Specialized Capabilities",
+          "heading": "Our Specialized Printing Capabilities",
+          "description": "Precision offset, UV varnishing, foil stamping, auto-gluing.",
+          "order": 2,
+          "active": true
+        },
+        {
+          "id": "bestsellers-section",
+          "name": "Best Selling Products",
+          "heading": "Best Selling Products",
+          "description": "Featured high-volume print runs and packaging cartons.",
+          "order": 3,
+          "active": true
+        },
+        {
+          "id": "bento-showcase-section",
+          "name": "Production Ecosystem",
+          "heading": "Our Production Ecosystem & Facility",
+          "description": "Heidelberg multi-color presses and automated finishing lines.",
+          "order": 4,
+          "active": true
+        },
+        {
+          "id": "testimonials-section",
+          "name": "Client Testimonials",
+          "heading": "Trusted by Leading Indian Brands",
+          "description": "Verified ratings from business partners across India.",
+          "order": 5,
+          "active": true
+        },
+        {
+          "id": "site-cta-section",
+          "name": "CTA Banner",
+          "heading": "Ready to Print Your Next Batch?",
+          "description": "Quality • Creativity • Commitment.",
+          "order": 6,
+          "active": true
+        }
+      ]
+    },
+    "portfolio": {
+      "id": "portfolio",
+      "title": "Portfolio",
+      "path": "pages/portfolio.html",
+      "url": "/pages/portfolio.html",
+      "seo": {
+        "page_id": "portfolio",
+        "name": "Portfolio",
+        "url": "/pages/portfolio.html",
+        "meta_title": "Showcase of Work & Portfolio | Sri Mahavishnu Colour Graphicz",
+        "meta_description": "Browse our portfolio of award-winning mono cartons, gold-foiled sweet boxes, pharmaceutical labels, and corporate identity collateral.",
+        "meta_keywords": "printing portfolio Sivakasi, carton samples, custom box photos, packaging case studies",
+        "hero_title": "Showcasing Our Most Impactful Work",
+        "hero_subtitle": "A visual showcase of precision craftsmanship, vibrant CMYK color accuracy, and luxury embellishments.",
+        "cta_text": "Request a Sample Kit",
+        "cta_link": "/pages/quotation.html",
+        "updated_at": "2026-10-22"
+      },
+      "sections": [
+        {
+          "id": "page-banner",
+          "name": "Header Banner",
+          "heading": "Our Featured Work",
+          "description": "Explore our latest packaging, commercial printing, and brand identity projects.",
+          "order": 1,
+          "active": true
+        },
+        {
+          "id": "portfolio-grid",
+          "name": "Portfolio Showcase Grid",
+          "heading": "Curated Project Showcase",
+          "description": "High-res photos of rigid boxes, pharmaceutical labels, and catalogues.",
+          "order": 2,
+          "active": true
+        },
+        {
+          "id": "site-cta-section",
+          "name": "CTA Banner",
+          "heading": "Ready to Print Your Next Batch?",
+          "description": "Request Free Sample Kit.",
+          "order": 3,
+          "active": true
+        }
+      ]
+    },
+    "gallery": {
+      "id": "gallery",
+      "title": "Gallery",
+      "path": "pages/gallery.html",
+      "url": "/pages/gallery.html",
+      "seo": {
+        "page_id": "gallery",
+        "name": "Gallery",
+        "url": "/pages/gallery.html",
+        "meta_title": "Print & Facility Gallery | Sri Mahavishnu Colour Graphicz",
+        "meta_description": "Take a photo tour inside our Sivakasi manufacturing facility: Heidelberg offset presses, automated folder gluers, and finished client jobs.",
+        "meta_keywords": "press gallery, printing machine photos, Sivakasi press factory tour, packaging gallery",
+        "hero_title": "Inside the Press Floor & Production Gallery",
+        "hero_subtitle": "Witness the technology, materials, and artisan precision that power every single print run.",
+        "cta_text": "Visit Our Facility",
+        "cta_link": "/pages/contact.html",
+        "updated_at": "2026-10-22"
+      },
+      "sections": [
+        {
+          "id": "page-banner",
+          "name": "Header Banner",
+          "heading": "Behind the Scenes & Machinery",
+          "description": "Witness the technology, materials, and artisan precision that power every single print run.",
+          "order": 1,
+          "active": true
+        },
+        {
+          "id": "gallery-grid",
+          "name": "Press Floor Photo Gallery",
+          "heading": "Press Floor & Machinery",
+          "description": "Heidelberg multi-color presses, CTP prepress, and automated folder gluers.",
+          "order": 2,
+          "active": true
+        },
+        {
+          "id": "site-cta-section",
+          "name": "CTA Banner",
+          "heading": "Ready to Print Your Next Batch?",
+          "description": "Visit our Sivakasi facility.",
+          "order": 3,
+          "active": true
+        }
+      ]
+    },
+    "contact": {
+      "id": "contact",
+      "title": "Contact Us",
+      "path": "pages/contact.html",
+      "url": "/pages/contact.html",
+      "seo": {
+        "page_id": "contact",
+        "name": "Contact Us",
+        "url": "/pages/contact.html",
+        "meta_title": "Contact Us & Factory Inquiries | Sri Mahavishnu Colour Graphicz",
+        "meta_description": "Get in touch with Sri Mahavishnu Colour Graphicz in Sivakasi. Instant WhatsApp quotes, phone consultations, and factory visits.",
+        "meta_keywords": "contact Sivakasi printer, Colour Graphicz phone number, printing quote Sivakasi, press address",
+        "hero_title": "Let's Print Something Extraordinary Together",
+        "hero_subtitle": "Our Sivakasi estimating team is ready to provide instant quotes, material guidance, and freight dispatch support.",
+        "cta_text": "Chat on WhatsApp",
+        "cta_link": "https://wa.me/918778483441",
+        "updated_at": "2026-10-22"
+      },
+      "sections": [
+        {
+          "id": "page-banner",
+          "name": "Header Banner",
+          "heading": "Contact Our Creative Press Team",
+          "description": "Have a project in mind? Our print specialists and packaging engineers are here to assist you.",
+          "order": 1,
+          "active": true
+        },
+        {
+          "id": "contact-details-form",
+          "name": "Contact Form & Coordinates",
+          "heading": "Send Us a Message",
+          "description": "Instant response on phone, email, and WhatsApp.",
+          "order": 2,
+          "active": true
+        },
+        {
+          "id": "site-cta-section",
+          "name": "CTA Banner",
+          "heading": "Ready to Print Your Next Batch?",
+          "description": "Chat with our Sivakasi estimating team.",
+          "order": 3,
+          "active": true
+        }
+      ]
+    },
+    "quotation": {
+      "id": "quotation",
+      "title": "Free Quotation",
+      "path": "pages/quotation.html",
+      "url": "/pages/quotation.html",
+      "seo": {
+        "meta_title": "Get a Free Quotation | Sri Mahavishnu Colour Graphicz",
+        "meta_description": "Request an instant customized printing and packaging estimate with live material specifications and volume tiers."
+      },
+      "sections": [
+        {
+          "id": "page-banner",
+          "name": "Header Banner",
+          "heading": "Request Your Custom Print Quotation",
+          "description": "Select your substrate, GSM, dimensions, finishing, and quantity tier for factory-direct wholesale pricing.",
+          "order": 1,
+          "active": true
+        },
+        {
+          "id": "quotation-estimator-form",
+          "name": "Interactive Print Estimator",
+          "heading": "Custom Print Specification Estimator",
+          "description": "Instant calculation and order configuration.",
+          "order": 2,
+          "active": true
+        },
+        {
+          "id": "site-cta-section",
+          "name": "CTA Banner",
+          "heading": "Need Custom Dieline Guidance?",
+          "description": "Call our senior packaging engineers directly.",
+          "order": 3,
+          "active": true
+        }
+      ]
+    }
+  }
+}

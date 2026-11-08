@@ -1429,18 +1429,17 @@ document.addEventListener("DOMContentLoaded", async () => {
         <td><strong class="text-success">₹${grandTotal.toLocaleString("en-IN")}</strong></td>
         <td><span class="badge bg-success-subtle text-success border border-success">PAID / REALIZED</span></td>
         <td class="text-end">
+          <a href="/pages/invoice.html?id=${o.id || o.order_id}&download=1" target="_blank" class="btn btn-sm btn-primary py-1 px-2 fw-bold text-nowrap" title="Download Official Tax Invoice PDF">
+            <i class="bi bi-file-earmark-pdf-fill me-1"></i> Invoice PDF
+          </a>
           ${
-            o.bill_drive_link
+            o.bill_drive_link && !o.bill_drive_link.includes("1zIQsMQvEssVUEeogtimdijxvn41d7tCD")
               ? `
-            <a href="${o.bill_drive_link}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-success py-1 px-2" title="Open Google Drive Invoice">
-              <i class="bi bi-cloud-arrow-down-fill"></i> Bill
+            <a href="${o.bill_drive_link}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-danger py-1 px-2 ms-1" title="Open Google Drive Backup">
+              <i class="bi bi-google"></i>
             </a>
           `
-              : `
-            <a href="https://drive.google.com/drive/folders/1zIQsMQvEssVUEeogtimdijxvn41d7tCD" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary py-1 px-2" title="Drive Folder">
-              <i class="bi bi-folder"></i> Drive
-            </a>
-          `
+              : ""
           }
         </td>
       `;

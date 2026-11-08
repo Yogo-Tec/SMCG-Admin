@@ -1854,8 +1854,9 @@ body.dark-mode .clients-desc {
   display: flex;
   user-select: none;
   padding: 16px 0 62px 0;
-  mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent);
-  -webkit-mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent);
+  gap: 40px;
+  mask-image: linear-gradient(to right, transparent 0%, black 10%, black 90%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, black 10%, black 90%, transparent 100%);
 }
 
 .marquee-track {
@@ -1863,8 +1864,11 @@ body.dark-mode .clients-desc {
   align-items: center;
   gap: 40px;
   flex-shrink: 0;
-  animation: marquee-scroll 34s linear infinite;
+  animation: marquee-scroll 32s linear infinite;
   will-change: transform;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  transform: translate3d(0, 0, 0);
 }
 
 .marquee-wrapper:hover .marquee-track {
@@ -1876,7 +1880,7 @@ body.dark-mode .clients-desc {
     transform: translateX(0);
   }
   100% {
-    transform: translateX(-50%);
+    transform: translateX(calc(-100% - 40px));
   }
 }
 
@@ -1885,6 +1889,10 @@ body.dark-mode .clients-desc {
   align-items: center;
   justify-content: center;
   width: 220px;
+  min-width: 220px;
+  max-width: 220px;
+  flex: 1 0 220px;
+  flex-grow: 1;
   height: 110px;
   padding: 15px 25px;
   border-radius: 28px;

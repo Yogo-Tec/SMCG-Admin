@@ -1,0 +1,82 @@
+[
+  {
+    "service_id": "SRV-001",
+    "id": "SRV-001",
+    "name": "Digital Printing",
+    "description": "High-resolution digital colour printing on coated art paper & sticker sheets.",
+    "unit_type": "PP",
+    "price": 2,
+    "status": "Active",
+    "created_date": "2026-01-15T10:00:00.000Z"
+  },
+  {
+    "service_id": "SRV-002",
+    "id": "SRV-002",
+    "name": "Visiting Card Printing",
+    "description": "400 GSM Velvet-touch executive visiting cards with double-sided CMYK printing.",
+    "unit_type": "Product",
+    "price": 150,
+    "status": "Active",
+    "created_date": "2026-01-16T11:30:00.000Z"
+  },
+  {
+    "service_id": "SRV-003",
+    "id": "SRV-003",
+    "name": "Bulk Printing",
+    "description": "Commercial multi-tonnage offset sheetfed printing priced per kilogram of paper.",
+    "unit_type": "Kg",
+    "price": 80,
+    "status": "Active",
+    "created_date": "2026-01-18T09:15:00.000Z"
+  },
+  {
+    "service_id": "SRV-004",
+    "id": "SRV-004",
+    "name": "Offset Carton Printing",
+    "description": "Heidelberg 6-color full-bleed offset printing on Cyber XL & duplex mono cartons.",
+    "unit_type": "PP",
+    "price": 4.5,
+    "status": "Active",
+    "created_date": "2026-02-01T14:20:00.000Z"
+  },
+  {
+    "service_id": "SRV-005",
+    "id": "SRV-005",
+    "name": "Thermal Matte Lamination",
+    "description": "Scratch-resistant thermal matte lamination film application.",
+    "unit_type": "PP",
+    "price": 1.2,
+    "status": "Active",
+    "created_date": "2026-02-10T16:45:00.000Z"
+  },
+  {
+    "service_id": "SRV-006",
+    "id": "SRV-006",
+    "name": "Gold Foil Stamping",
+    "description": "Precision metallic hot-stamp foil application for logos, lettering, and borders.",
+    "unit_type": "Product",
+    "price": 250,
+    "status": "Active",
+    "created_date": "2026-02-15T12:00:00.000Z"
+  },
+  {
+    "service_id": "SRV-007",
+    "id": "SRV-007",
+    "name": "Spot UV Gloss Coating",
+    "description": "Selective high-build 3D gloss UV varnish embellishment.",
+    "unit_type": "PP",
+    "price": 2.8,
+    "status": "Active",
+    "created_date": "2026-03-01T10:10:00.000Z"
+  },
+  {
+    "service_id": "SRV-008",
+    "id": "SRV-008",
+    "name": "Corrugated Outer Box Fabrication",
+    "description": "3-ply/5-ply heavy-duty shipping outer shipper carton box production.",
+    "unit_type": "Product",
+    "price": 45,
+    "status": "Inactive",
+    "created_date": "2026-03-05T08:30:00.000Z"
+  }
+]

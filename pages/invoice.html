@@ -738,11 +738,37 @@
       if (!orderData) {
         const stored = localStorage.getItem("smcg_last_order");
         if (stored) {
-          try { orderData = JSON.parse(stored); } catch (e) {}
+          try {
+            const p = JSON.parse(stored);
+            if (p.id === orderId || p.order_id === orderId || !urlParams.get("id")) {
+              orderData = p;
+            }
+          } catch (e) {}
         }
       }
 
-      // Default sample if opened directly
+      // Resilient check in smcg_sheet_orders mirror
+      if (!orderData) {
+        try {
+          const list = JSON.parse(localStorage.getItem("smcg_sheet_orders") || "[]");
+          const found = list.find(o => o.id === orderId || o.order_id === orderId);
+          if (found) orderData = found;
+        } catch (_) {}
+      }
+
+      // Asynchronous lookup from local server store if ID was specified
+      if (!orderData && urlParams.get("id")) {
+        try {
+          const res = await fetch(`/api/orders`);
+          if (res.ok) {
+            const apiOrders = await res.json();
+            const found = apiOrders.find(o => o.id === orderId || o.order_id === orderId);
+            if (found) orderData = found;
+          }
+        } catch (_) {}
+      }
+
+      // Default sample if opened directly without prior order
       if (!orderData) {
         orderData = {
           customer: {
@@ -966,6 +992,15 @@
           const filename = `${orderId}.pdf`;
           exportInvoicePDF("printableInvoice", filename);
         });
+      }
+
+      // Automatically trigger download if requested via URL param (?download=1 or ?download=pdf)
+      const shouldAutoDownload = urlParams.get("download") === "1" || urlParams.get("download") === "pdf" || urlParams.get("autodownload") === "true";
+      if (shouldAutoDownload) {
+        setTimeout(() => {
+          const filename = `${orderId}.pdf`;
+          exportInvoicePDF("printableInvoice", filename);
+        }, 700);
       }
 
       // Handle Cloud Sync Button

@@ -2,12 +2,14 @@
 
 /**
  * Sri Mahavishnu Colour Graphicz - Navbar & Header Controller
- * Handles header elevation/blur on scroll and mobile navigation drawer collapse.
+ * Handles header elevation/blur on scroll, mobile navigation drawer collapse,
+ * ensures no duplicate button elements exist in the internal menu view,
+ * and announcement ribbon interactive pause/resume controls.
  */
 document.addEventListener("DOMContentLoaded", () => {
   const header = document.querySelector(".site-header");
   const navMenu = document.querySelector("#siteNavigation");
-  const toggler = document.querySelector(".nav-toggle, .mobile-menu-btn");
+  const headerToggler = document.querySelector(".site-header .mobile-menu-btn, .site-header .nav-toggle, .nav-toggle, .mobile-menu-btn");
 
   // Sticky header elevation on scroll
   const setHeaderState = () => {
@@ -21,6 +23,31 @@ document.addEventListener("DOMContentLoaded", () => {
 
   if (!navMenu) return;
 
+  // 1. Remove navigation/toggle button from internal menu view to prevent duplicate button elements
+  const purgeInternalButtons = () => {
+    const strayButtons = navMenu.querySelectorAll("button, .nav-toggle, .mobile-menu-btn, .mobile-drawer-header, .mobile-drawer-close");
+    strayButtons.forEach((btn) => btn.remove());
+  };
+  purgeInternalButtons();
+
+  // Watch for dynamic insertions to guarantee no duplicate buttons exist in the internal menu view
+  const menuObserver = new MutationObserver(() => {
+    purgeInternalButtons();
+  });
+  menuObserver.observe(navMenu, { childList: true, subtree: true });
+
+  // Helper to dynamically calculate and update mobile menu top offset based on header
+  const syncMenuPosition = () => {
+    if (!header || window.innerWidth >= 992) return;
+    const rect = header.getBoundingClientRect();
+    const bottomPos = Math.round(rect.bottom);
+    document.documentElement.style.setProperty("--mobile-menu-top", `${bottomPos + 6}px`);
+  };
+
+  syncMenuPosition();
+  window.addEventListener("resize", syncMenuPosition, { passive: true });
+  window.addEventListener("scroll", syncMenuPosition, { passive: true });
+
   // Ensure backdrop element exists
   let backdrop = document.querySelector(".navbar-backdrop");
   if (!backdrop) {
@@ -31,22 +58,22 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Helper to sync toggler button UI (icon, text, aria state)
   const updateTogglerUI = (isOpen) => {
-    if (!toggler) return;
-    toggler.setAttribute("aria-expanded", isOpen ? "true" : "false");
-    toggler.classList.toggle("is-active", isOpen);
+    syncMenuPosition();
+    document.body.classList.toggle("mobile-nav-open", isOpen);
 
-    const icon = toggler.querySelector("i");
-    if (icon) {
-      if (isOpen) {
-        icon.className = "bi bi-x-lg";
-      } else {
-        icon.className = "bi bi-list";
+    if (headerToggler) {
+      headerToggler.setAttribute("aria-expanded", isOpen ? "true" : "false");
+      headerToggler.classList.toggle("is-active", isOpen);
+
+      const icon = headerToggler.querySelector("i");
+      if (icon) {
+        icon.className = isOpen ? "bi bi-x-lg" : "bi bi-list";
       }
-    }
 
-    const textSpan = toggler.querySelector(".menu-text");
-    if (textSpan) {
-      textSpan.textContent = isOpen ? "Close" : "Menu";
+      const textSpan = headerToggler.querySelector(".menu-text");
+      if (textSpan) {
+        textSpan.textContent = isOpen ? "Close" : "Menu";
+      }
     }
 
     if (backdrop) {
@@ -64,6 +91,23 @@ document.addEventListener("DOMContentLoaded", () => {
       updateTogglerUI(false);
     }
   };
+
+  // Ensure only the header button triggers collapse functionality
+  if (headerToggler) {
+    headerToggler.addEventListener("click", (e) => {
+      // If Bootstrap Collapse is not loaded, handle fallback manual toggle
+      if (!window.bootstrap?.Collapse) {
+        e.preventDefault();
+        const isOpen = navMenu.classList.contains("show");
+        if (isOpen) {
+          closeMobileNav();
+        } else {
+          navMenu.classList.add("show");
+          updateTogglerUI(true);
+        }
+      }
+    });
+  }
 
   // Listen to Bootstrap collapse events on the nav menu
   navMenu.addEventListener("show.bs.collapse", () => {
@@ -86,7 +130,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.addEventListener("click", (e) => {
     if (window.innerWidth >= 992) return;
     if (!navMenu.classList.contains("show")) return;
-    if (navMenu.contains(e.target) || (toggler && toggler.contains(e.target))) return;
+    if (navMenu.contains(e.target) || (headerToggler && headerToggler.contains(e.target))) return;
     closeMobileNav();
   });
 
@@ -126,5 +170,30 @@ document.addEventListener("DOMContentLoaded", () => {
   // Initial state validation
   const initialOpen = navMenu.classList.contains("show");
   updateTogglerUI(initialOpen);
-});
 
+  // Announcement ribbon interactive pause/resume on hover or tap
+  const initRibbonInteraction = () => {
+    const ribbon = document.getElementById("smcgTopAnnouncementRibbon");
+    if (!ribbon) return;
+    const ticker = ribbon.querySelector(".smcg-ribbon-track, .smcg-ribbon-ticker-content, .smcg-ribbon-wrapper");
+    if (!ticker || ticker.dataset.tapBound) return;
+    ticker.dataset.tapBound = "true";
+
+    let isPaused = false;
+    const togglePause = (e) => {
+      if (e.target.closest(".smcg-ribbon-close-btn") || e.target.closest(".ribbon-cta-btn")) return;
+      isPaused = !isPaused;
+      ticker.classList.toggle("is-paused", isPaused);
+      ribbon.classList.toggle("is-paused", isPaused);
+    };
+
+    ticker.addEventListener("click", togglePause);
+    ticker.addEventListener("touchend", togglePause, { passive: true });
+  };
+
+  initRibbonInteraction();
+  const ribbonObserver = new MutationObserver(() => {
+    initRibbonInteraction();
+  });
+  ribbonObserver.observe(document.body, { childList: true });
+});

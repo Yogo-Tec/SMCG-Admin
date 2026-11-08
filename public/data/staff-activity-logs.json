@@ -1,0 +1,112 @@
+[
+  {
+    "id": "log-1793025991466-85d1",
+    "timestamp": "2026-10-26T14:46:31.466Z",
+    "staff_id": "staff-prod-001",
+    "staff_name": "Murugan P. (Press Floor Master)",
+    "role": "Production Manager",
+    "action_type": "STAFF_LOGIN",
+    "resource": "Staff Portal",
+    "details": "Staff member Murugan P. (Press Floor Master) logged in via dedicated portal. Department: Press & Offset Floor",
+    "ip": "127.0.0.1"
+  },
+  {
+    "id": "log-1792925242045-r92n",
+    "timestamp": "2026-10-25T10:47:22.045Z",
+    "staff_id": "staff-prod-001",
+    "staff_name": "Murugan P. (Press Floor Master)",
+    "role": "Production Manager",
+    "action_type": "STAFF_LOGIN",
+    "resource": "Staff Portal",
+    "details": "Staff member Murugan P. (Press Floor Master) logged in via dedicated portal. Department: Press & Offset Floor",
+    "ip": "127.0.0.1"
+  },
+  {
+    "id": "log-1792925225040-8fq0",
+    "timestamp": "2026-10-25T10:47:05.040Z",
+    "staff_id": "SMCG-MGR-01",
+    "staff_name": "Unknown Staff",
+    "role": "Unauthorized",
+    "action_type": "FAILED_LOGIN",
+    "resource": "Staff Portal",
+    "details": "Failed staff login attempt for ID \"SMCG-MGR-01\" and mobile \"9443122890\". Credentials not recognized.",
+    "ip": "127.0.0.1"
+  },
+  {
+    "id": "log-1729840001",
+    "timestamp": "2026-10-25T08:15:20.000Z",
+    "staff_id": "super-admin-001",
+    "staff_name": "Sri Mahavishnu Traders (Super Admin)",
+    "role": "Super Admin",
+    "action_type": "LOGIN",
+    "resource": "Authentication",
+    "details": "Super Admin logged in from Master Office terminal",
+    "ip": "127.0.0.1"
+  },
+  {
+    "id": "log-1729840105",
+    "timestamp": "2026-10-25T08:22:45.000Z",
+    "staff_id": "staff-prod-001",
+    "staff_name": "Murugan P. (Press Floor Master)",
+    "role": "Production Manager",
+    "action_type": "LOGIN",
+    "resource": "Authentication",
+    "details": "Staff logged in via Office Staffs portal (Machine Floor)",
+    "ip": "192.168.1.42"
+  },
+  {
+    "id": "log-1729840210",
+    "timestamp": "2026-10-25T08:35:10.000Z",
+    "staff_id": "staff-prod-001",
+    "staff_name": "Murugan P. (Press Floor Master)",
+    "role": "Production Manager",
+    "action_type": "STATUS_CHANGE",
+    "resource": "Orders",
+    "details": "Advanced Order #ORD-8441 status to PRODUCTION (Plate Burning Completed)",
+    "ip": "192.168.1.42"
+  },
+  {
+    "id": "log-1729840330",
+    "timestamp": "2026-10-25T08:45:00.000Z",
+    "staff_id": "staff-bill-003",
+    "staff_name": "Selvam K. (Billing & Accounts)",
+    "role": "Billing Cashier",
+    "action_type": "LOGIN",
+    "resource": "Authentication",
+    "details": "Staff logged in via Office Staffs portal (Accounts Desk)",
+    "ip": "192.168.1.18"
+  },
+  {
+    "id": "log-1729840420",
+    "timestamp": "2026-10-25T08:52:15.000Z",
+    "staff_id": "staff-bill-003",
+    "staff_name": "Selvam K. (Billing & Accounts)",
+    "role": "Billing Cashier",
+    "action_type": "UPDATE",
+    "resource": "Sales",
+    "details": "Generated Tax Invoice #INV-8441 with GST (₹14,500 grand total)",
+    "ip": "192.168.1.18"
+  },
+  {
+    "id": "log-1729840500",
+    "timestamp": "2026-10-25T09:05:30.000Z",
+    "staff_id": "staff-disp-002",
+    "staff_name": "Karthik Raja (Logistics Officer)",
+    "role": "Dispatch Officer",
+    "action_type": "LOGIN",
+    "resource": "Authentication",
+    "details": "Staff logged in via Office Staffs portal (Dispatch Hub)",
+    "ip": "192.168.1.25"
+  },
+  {
+    "id": "log-1729840590",
+    "timestamp": "2026-10-25T09:15:00.000Z",
+    "staff_id": "staff-disp-002",
+    "staff_name": "Karthik Raja (Logistics Officer)",
+    "role": "Dispatch Officer",
+    "action_type": "UPDATE",
+    "resource": "Dispatch",
+    "details": "Generated Parcel Label & assigned Transporter (VRL Logistics LR #TR-99410)",
+    "ip": "192.168.1.25"
+  }
+]
