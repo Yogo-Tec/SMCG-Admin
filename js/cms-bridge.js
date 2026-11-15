@@ -74,6 +74,8 @@
     if (path.includes('about')) return 'about';
     if (path.includes('services')) return 'services';
     if (path.includes('all-categories') || path.includes('categories')) return 'all-categories';
+    if (path.includes('products')) return 'products';
+    if (path.includes('track-order')) return 'track-order';
     if (path.includes('portfolio')) return 'portfolio';
     if (path.includes('gallery')) return 'gallery';
     if (path.includes('contact')) return 'contact';
@@ -82,12 +84,22 @@
   }
 
   /**
-   * Render High-Impact Interactive Hero Banner Slider on Configured Pages
+   * Hero Promotional Banner Slider removed per user instruction
    */
   function renderHeroBannerSlider(banners) {
     const existing = document.getElementById('smcgCmsHeroBannersWrapper');
     if (existing) existing.remove();
+    const legacySlider = document.getElementById('smcgHeroBannerSlider');
+    if (legacySlider) legacySlider.remove();
+    if (heroSliderTimer) {
+      clearInterval(heroSliderTimer);
+      heroSliderTimer = null;
+    }
+    return;
+  }
 
+  /* Legacy banner slider code disabled */
+  function _disabledRenderHeroBannerSlider(banners) {
     if (!Array.isArray(banners)) return;
     const pageKey = getCurrentPageKey();
     const activeBanners = banners.filter(b => {
@@ -400,8 +412,25 @@
    * Strict Homepage Only: Never injects into inner pages like All Categories, About, etc.
    * Enforces that { Sivakasi Premier Offset & Digital Press } (#heroDeckSection) is ALWAYS first.
    */
+  const REMOVED_SECTION_IDS = new Set([
+    'sec-hero',
+    'sec-featured-cats',
+    'sec-promo-strip',
+    'promoStripSection',
+    'smcgHeroBannerSlider',
+    'smcgCmsHeroBannersWrapper'
+  ]);
+
   function applyHomepageSections(sections) {
     if (!Array.isArray(sections)) return;
+
+    // Remove any previously injected promo strip or removed custom cards
+    ['promoStripSection', 'sec-hero', 'sec-featured-cats', 'sec-promo-strip'].forEach(id => {
+      const staleEl = document.getElementById(id);
+      if (staleEl && (id === 'promoStripSection' || staleEl.classList.contains('smcg-dynamic-custom-section'))) {
+        staleEl.remove();
+      }
+    });
 
     // Strictly Homepage Only Guard
     const pageKey = getCurrentPageKey();
@@ -442,10 +471,10 @@
     }
 
     sections.forEach(sec => {
+      if (!sec || REMOVED_SECTION_IDS.has(sec.id)) return;
       let el = null;
-      if (sec.id === 'sec-hero' || sec.type === 'hero') el = heroDeck;
-      else if (sec.id === 'sec-promo-strip' || sec.type === 'promo_strip') el = document.getElementById('promoStripSection') || document.querySelector('.site-promo-strip');
-      else if (sec.id === 'sec-featured-cats' || sec.type === 'featured_categories') el = document.getElementById('services');
+      if (sec.type === 'hero') el = heroDeck;
+      else if (sec.type === 'featured_categories') el = document.getElementById('services');
       else if (sec.id) el = document.getElementById(sec.id);
 
       // If this is an existing DOM section
@@ -1218,33 +1247,10 @@
 
       const reconstructed = {
         success: true,
-        banners: Array.isArray(bannersRes) ? bannersRes.filter(b => b.status === 'published' && b.active !== false) : [],
-        sections: Array.isArray(sectionsRes) ? sectionsRes.filter(s => s.active !== false) : [],
+        banners: [],
+        sections: [],
         settings: settingsRes || {}
       };
-
-      // Tier 4: Direct Google Apps Script Web App fallback if static content is empty
-      if (reconstructed.banners.length === 0 || reconstructed.sections.length === 0) {
-        try {
-          const appsScriptUrl = (window.SMCG_SHEETS && window.SMCG_SHEETS.appsScriptUrl) ||
-                                localStorage.getItem('smcg_apps_script_url') ||
-                                'https://script.google.com/macros/s/AKfycbw2eX2RMjS5F0iI6KoXdqoJYlmflDautQjn3dvwVsYkFKdOUpCGb-dqifEMrD_DbKFy/exec';
-          const gasRes = await fetch(`${appsScriptUrl}?action=get_cms_data&_t=${Date.now()}`);
-          if (gasRes.ok) {
-            const gasJson = await gasRes.json();
-            const d = gasJson.data || gasJson;
-            if (Array.isArray(d.banners) && d.banners.length > 0) {
-              reconstructed.banners = d.banners.filter(b => b.status === 'published' && b.active !== false);
-            }
-            if (Array.isArray(d.sections) && d.sections.length > 0) {
-              reconstructed.sections = d.sections.filter(s => s.active !== false);
-            }
-            if (d.settings && Object.keys(d.settings).length > 0) {
-              reconstructed.settings = { ...reconstructed.settings, ...d.settings };
-            }
-          }
-        } catch (_) {}
-      }
 
       applyCmsPayload(reconstructed);
     } catch (e) {
@@ -1427,11 +1433,8 @@
       
       // A. Visibility & Content Hydration
       homeSections.forEach(sec => {
-        if (!sec || !sec.id) return;
+        if (!sec || !sec.id || REMOVED_SECTION_IDS.has(sec.id)) return;
         let el = document.getElementById(sec.id);
-        if (sec.id === 'smcgHeroBannerSlider') {
-          el = document.getElementById('smcgCmsHeroBannersWrapper') || document.getElementById('smcgHeroBannerSlider');
-        }
         if (!el) return;
 
         // Visibility Toggle Enforcement

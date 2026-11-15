@@ -3799,6 +3799,311 @@ function sheetsBackendPlugin(): Plugin {
           }
         }
 
+        // 1b. POST /api/track-order (Public phone-verified customer order tracking)
+        if ((req.url === '/api/track-order' || req.url?.startsWith('/api/track-order?')) && (req.method === 'POST' || req.method === 'GET')) {
+          const handleTrackLookup = async (rawOrderId: string, rawPhone: string) => {
+            const queryId = String(rawOrderId || '').trim().toUpperCase();
+            const normalizeDigits = (v: any) => String(v || '').replace(/\D/g, '');
+            const inputDigits = normalizeDigits(rawPhone);
+            const inputLast10 = inputDigits.length >= 10 ? inputDigits.slice(-10) : inputDigits;
+
+            if (!queryId) {
+              res.statusCode = 400;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ success: false, code: 'MISSING_ORDER_ID', error: 'Please enter a valid Tracking / Order ID.' }));
+              return;
+            }
+            if (!inputDigits || inputDigits.length < 3) {
+              res.statusCode = 400;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ success: false, code: 'MISSING_PHONE', error: 'Please enter your registered phone number for verification.' }));
+              return;
+            }
+
+            const ordersStorePath = path.resolve(process.cwd(), 'data/orders-store.json');
+            let localOrders: any[] = [];
+            if (fs.existsSync(ordersStorePath)) {
+              try {
+                const parsed = JSON.parse(fs.readFileSync(ordersStorePath, 'utf-8'));
+                if (Array.isArray(parsed)) localOrders = parsed;
+              } catch (_) {}
+            }
+
+            const matched = localOrders.find((o: any) => {
+              const oid = String(o.order_id || o.id || '').trim().toUpperCase();
+              return oid === queryId;
+            });
+
+            if (!matched) {
+              res.statusCode = 404;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ success: false, code: 'NOT_FOUND', error: `No order found matching Tracking ID "${rawOrderId.trim()}".` }));
+              return;
+            }
+
+            const storedPhoneRaw = matched.phone || matched.customer?.phone || '';
+            const storedDigits = normalizeDigits(storedPhoneRaw);
+            const storedLast10 = storedDigits.length >= 10 ? storedDigits.slice(-10) : storedDigits;
+
+            if (storedDigits.length > 0) {
+              const isPhoneMatch = inputDigits === storedDigits || (storedLast10.length >= 6 && inputLast10 === storedLast10);
+              if (!isPhoneMatch) {
+                res.statusCode = 403;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({
+                  success: false,
+                  code: 'PHONE_MISMATCH',
+                  error: 'Phone number verification failed. The entered number does not match this order.'
+                }));
+                return;
+              }
+            } else if (inputLast10.length < 10) {
+              res.statusCode = 403;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({
+                success: false,
+                code: 'PHONE_MISMATCH',
+                error: 'Please enter a valid 10-digit registered mobile number.'
+              }));
+              return;
+            }
+
+            // Read audit logs for timeline stage timestamps
+            const logsPath = path.resolve(process.cwd(), 'data/order-status-logs.json');
+            let stageLogs: any[] = [];
+            if (fs.existsSync(logsPath)) {
+              try {
+                const allLogs = JSON.parse(fs.readFileSync(logsPath, 'utf-8'));
+                if (Array.isArray(allLogs)) {
+                  stageLogs = allLogs.filter((l: any) => String(l.order_id || '').trim().toUpperCase() === queryId);
+                }
+              } catch (_) {}
+            }
+
+            const buildOrderFields = (ord: any) => {
+              const firstItem = Array.isArray(ord.items) && ord.items.length > 0 ? ord.items[0] : null;
+              const summaryStr = String(ord.items_summary || '').trim();
+              let productName = firstItem?.name || '';
+              if (!productName && summaryStr) {
+                const parenIdx = summaryStr.indexOf('(');
+                productName = (parenIdx > 0 ? summaryStr.slice(0, parenIdx) : summaryStr).trim();
+              }
+              if (!productName) productName = 'Custom Print & Packaging Order';
+
+              let quantityLabel = '';
+              const qtyMatch = summaryStr.match(/(\d[\d,]*\s*(?:pcs|pieces|sheets|boxes|units|nos|copies|rolls|bags))\b/i)
+                || summaryStr.match(/\(x\s*(\d[\d,]*)\)/i)
+                || summaryStr.match(/\bx\s*(\d[\d,]*)\b/i);
+              if (firstItem?.spec) {
+                const specQtyMatch = String(firstItem.spec).match(/(\d[\d,]*\s*(?:pcs|pieces|sheets|boxes|units|nos|copies|rolls|bags))\b/i);
+                if (specQtyMatch) quantityLabel = specQtyMatch[1];
+              }
+              if (!quantityLabel && qtyMatch) {
+                quantityLabel = qtyMatch[1].includes(' ') ? qtyMatch[1] : `${qtyMatch[1]} pcs`;
+              }
+              if (!quantityLabel && firstItem?.qty) {
+                quantityLabel = typeof firstItem.qty === 'number' ? `${firstItem.qty} ${firstItem.qty === 1 ? 'Unit' : 'Units'}` : String(firstItem.qty);
+              }
+              if (!quantityLabel) quantityLabel = '1 Batch';
+
+              const orderDateIso = ord.date || ord.order_date || new Date().toISOString();
+              let expectedDelivery = ord.expected_delivery || ord.expectedDelivery || '';
+              if (!expectedDelivery) {
+                const baseTime = new Date(orderDateIso).getTime();
+                if (!isNaN(baseTime)) {
+                  expectedDelivery = new Date(baseTime + 5 * 24 * 60 * 60 * 1000).toISOString();
+                }
+              }
+
+              return {
+                order_id: ord.order_id || ord.id,
+                status: String(ord.status || 'ORDER RECEIVED').toUpperCase(),
+                customer_name: ord.customer_name || ord.customer?.name || 'Valued Client',
+                city: ord.city || ord.address || 'Sivakasi',
+                address: ord.address || ord.customer?.address || 'Sivakasi, Tamil Nadu',
+                email: ord.email || ord.customer?.email || '',
+                product: productName,
+                quantity: quantityLabel,
+                order_date: orderDateIso,
+                expected_delivery: expectedDelivery,
+                items_summary: summaryStr || productName,
+                items: Array.isArray(ord.items) ? ord.items : [],
+                grand_total: Number(ord.grand_total ?? ord.grandTotal ?? ord.subtotal ?? 0),
+                payment_status: ord.paymentStatus || (Number(ord.grand_total || 0) > 0 ? 'Paid' : 'Pending'),
+                payment_mode: ord.payment_mode || 'UPI / Online',
+                courier_partner: ord.courier_partner || '',
+                tracking_number: ord.tracking_number || '',
+                bill_drive_link: ord.bill_drive_link || '',
+                notes: ord.notes || ''
+              };
+            };
+
+            const matchedFields = buildOrderFields(matched);
+
+            // Build verified Order History for all orders belonging to this phone number
+            const historyOrders = localOrders
+              .filter((o: any) => {
+                const oDigits = normalizeDigits(o.phone || o.customer?.phone || '');
+                if (!oDigits) return String(o.order_id || o.id || '').trim().toUpperCase() === queryId;
+                const oLast10 = oDigits.length >= 10 ? oDigits.slice(-10) : oDigits;
+                return oDigits === inputDigits || (oLast10.length >= 6 && inputLast10 === oLast10);
+              })
+              .map((o: any) => {
+                const f = buildOrderFields(o);
+                return {
+                  order_id: f.order_id,
+                  status: f.status,
+                  product: f.product,
+                  quantity: f.quantity,
+                  order_date: f.order_date,
+                  expected_delivery: f.expected_delivery,
+                  grand_total: f.grand_total
+                };
+              })
+              .sort((a: any, b: any) => new Date(b.order_date || 0).getTime() - new Date(a.order_date || 0).getTime());
+
+            // Read customer feedback for this order if available
+            const feedbackPath = path.resolve(process.cwd(), 'data/order-feedback.json');
+            let orderFeedback: any[] = [];
+            if (fs.existsSync(feedbackPath)) {
+              try {
+                const allFeedback = JSON.parse(fs.readFileSync(feedbackPath, 'utf-8'));
+                if (Array.isArray(allFeedback)) {
+                  orderFeedback = allFeedback
+                    .filter((f: any) => String(f.order_id || '').trim().toUpperCase() === queryId)
+                    .sort((a: any, b: any) => new Date(b.submitted_at || 0).getTime() - new Date(a.submitted_at || 0).getTime());
+                }
+              } catch (_) {}
+            }
+
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({
+              success: true,
+              verified: true,
+              order: {
+                ...matchedFields,
+                status_logs: stageLogs,
+                customer_feedback: orderFeedback
+              },
+              order_history: historyOrders
+            }));
+          };
+
+          if (req.method === 'GET') {
+            const urlObj = new URL(req.url, 'http://localhost');
+            await handleTrackLookup(urlObj.searchParams.get('orderId') || urlObj.searchParams.get('order_id') || '', urlObj.searchParams.get('phone') || '');
+            return;
+          }
+
+          let body = '';
+          req.on('data', chunk => { body += chunk; });
+          req.on('end', async () => {
+            try {
+              const payload = JSON.parse(body || '{}');
+              await handleTrackLookup(payload.order_id || payload.orderId || '', payload.phone || '');
+            } catch (err: any) {
+              res.statusCode = 400;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ success: false, error: 'Invalid tracking lookup payload' }));
+            }
+          });
+          return;
+        }
+
+        // 1c. POST /api/order-feedback (Phone-verified delivery & print quality customer feedback)
+        if (req.url === '/api/order-feedback' && req.method === 'POST') {
+          let body = '';
+          req.on('data', chunk => { body += chunk; });
+          req.on('end', () => {
+            try {
+              const payload = JSON.parse(body || '{}');
+              const rawOrderId = String(payload.order_id || payload.orderId || '').trim();
+              const queryId = rawOrderId.toUpperCase();
+              const normalizeDigits = (v: any) => String(v || '').replace(/\D/g, '');
+              const inputDigits = normalizeDigits(payload.phone || '');
+              const inputLast10 = inputDigits.length >= 10 ? inputDigits.slice(-10) : inputDigits;
+              const rawComment = String(payload.comment || '').trim();
+              const allowedCategories = ['Print Quality', 'Delivery', 'Packaging', 'General'];
+              const category = allowedCategories.includes(String(payload.category || '').trim())
+                ? String(payload.category).trim()
+                : 'General';
+
+              if (!queryId || !inputDigits) {
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ success: false, error: 'Order ID and verified phone number are required.' }));
+                return;
+              }
+              if (rawComment.length < 3 || rawComment.length > 500) {
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ success: false, error: 'Feedback must be between 3 and 500 characters.' }));
+                return;
+              }
+
+              const ordersStorePath = path.resolve(process.cwd(), 'data/orders-store.json');
+              let localOrders: any[] = [];
+              if (fs.existsSync(ordersStorePath)) {
+                try {
+                  const parsed = JSON.parse(fs.readFileSync(ordersStorePath, 'utf-8'));
+                  if (Array.isArray(parsed)) localOrders = parsed;
+                } catch (_) {}
+              }
+
+              const matched = localOrders.find((o: any) => String(o.order_id || o.id || '').trim().toUpperCase() === queryId);
+              if (!matched) {
+                res.statusCode = 404;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ success: false, code: 'NOT_FOUND', error: 'Order not found.' }));
+                return;
+              }
+
+              const storedDigits = normalizeDigits(matched.phone || matched.customer?.phone || '');
+              const storedLast10 = storedDigits.length >= 10 ? storedDigits.slice(-10) : storedDigits;
+              const isPhoneMatch = storedDigits.length > 0
+                ? (inputDigits === storedDigits || (storedLast10.length >= 6 && inputLast10 === storedLast10))
+                : inputLast10.length >= 10;
+
+              if (!isPhoneMatch) {
+                res.statusCode = 403;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ success: false, code: 'PHONE_MISMATCH', error: 'Phone verification failed.' }));
+                return;
+              }
+
+              const feedbackPath = path.resolve(process.cwd(), 'data/order-feedback.json');
+              let existingList: any[] = [];
+              if (fs.existsSync(feedbackPath)) {
+                try {
+                  const parsedFb = JSON.parse(fs.readFileSync(feedbackPath, 'utf-8'));
+                  if (Array.isArray(parsedFb)) existingList = parsedFb;
+                } catch (_) {}
+              }
+
+              const entry = {
+                id: 'FB-' + Date.now(),
+                order_id: matched.order_id || matched.id || queryId,
+                customer_name: matched.customer_name || matched.customer?.name || 'Valued Client',
+                category,
+                comment: rawComment,
+                submitted_at: new Date().toISOString()
+              };
+
+              existingList.unshift(entry);
+              fs.writeFileSync(feedbackPath, JSON.stringify(existingList, null, 2), 'utf-8');
+
+              const orderFeedback = existingList.filter((f: any) => String(f.order_id || '').trim().toUpperCase() === queryId);
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ success: true, feedback: entry, all_feedback: orderFeedback }));
+            } catch (err: any) {
+              res.statusCode = 400;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ success: false, error: 'Invalid feedback payload.' }));
+            }
+          });
+          return;
+        }
+
         // 2. GET /api/orders (Fetch all orders from local store merged with Apps Script)
         if (req.url === '/api/orders' || req.url?.startsWith('/api/orders?')) {
           if (req.method === 'GET') {
@@ -4119,10 +4424,14 @@ function sheetsBackendPlugin(): Plugin {
                 return;
               }
 
-              let cleanStatus = String(status).trim().toUpperCase();
+              let cleanStatus = String(status).trim().toUpperCase().replace(/_/g, ' ');
               if (cleanStatus === 'ORDER CANCELLED') cleanStatus = 'CANCELLED';
-              if (cleanStatus === 'SHIPPED') cleanStatus = 'SHIPPED';
-              const allowedStatuses = ['NEW', 'CONFIRMED', 'PRODUCTION', 'READY', 'SHIPPED', 'DISPATCHED', 'DELIVERED', 'CANCELLED'];
+              if (cleanStatus === 'PRE PRESS') cleanStatus = 'DESIGNING';
+              const allowedStatuses = [
+                'NEW', 'ORDER RECEIVED', 'CONFIRMED', 'DESIGNING', 'PRINTING',
+                'PROCESSING', 'PRODUCTION', 'READY', 'QUALITY CHECK',
+                'SHIPPED', 'DISPATCHED', 'DELIVERED', 'COMPLETED', 'CANCELLED'
+              ];
               if (!allowedStatuses.includes(cleanStatus)) {
                 res.statusCode = 400;
                 res.setHeader('Content-Type', 'application/json');

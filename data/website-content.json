@@ -273,15 +273,6 @@
           "sort_order": 1
         },
         {
-          "id": "smcgHeroBannerSlider",
-          "name": "Hero Promotional Banner Slider",
-          "type": "banner_slider",
-          "order": 2,
-          "sort_order": 2,
-          "active": true,
-          "last_modified": "2026-11-04T12:00:00.000Z"
-        },
-        {
           "id": "about",
           "name": "Our Story & Experience Stats",
           "type": "story_stats",
@@ -574,21 +565,6 @@
               "active": true
             }
           ]
-        },
-        {
-          "id": "promoStripSection",
-          "name": "Festive Bulk Discount Strip",
-          "type": "promo_strip",
-          "order": 7,
-          "sort_order": 7,
-          "active": true,
-          "last_modified": "2026-11-04T12:00:00.000Z",
-          "kicker": "{ Festive Bulk Discount Strip }",
-          "heading": "Flat 10% Off on Bulk Offset Printing Orders Above ₹25,000",
-          "subtitle": "Special Sivakasi Factory Direct Rates",
-          "description": "Use coupon code FESTIVEPRINT at checkout or contact our sales desk.",
-          "cta_primary_text": "Inquire Now",
-          "cta_primary_link": "/pages/contact.html"
         },
         {
           "id": "howWeWorkSection",

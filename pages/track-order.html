@@ -4,13 +4,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Track your printing, carton, and packaging orders in real-time. Check production progression, plate making, finishing, and live courier tracking from Sri Mahavishnu Colour Graphicz Sivakasi.">
-  <title>Real-Time Order Tracking | Sri Mahavishnu Colour Graphicz</title>
+  <meta name="description" content="Track your custom printing, carton, and packaging orders in real time with phone number verification. View order details and 7-stage production status from Sri Mahavishnu Colour Graphicz Sivakasi.">
+  <title>Track Order | Sri Mahavishnu Colour Graphicz</title>
 
-  <!-- Google Fonts -->
+  <!-- Google Fonts: Plus Jakarta Sans (Display), Manrope (Body), JetBrains Mono (IDs & Tabular Metrics) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Manrope:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 
   <!-- Bootstrap 5 CSS & Icons -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"
@@ -21,172 +21,1019 @@
   <link rel="stylesheet" href="/css/navbar.css">
 
   <style>
-    .track-hero {
-      background: linear-gradient(180deg, #16171b 0%, #1e2025 100%);
-      color: #ffffff;
-      padding: 60px 0 45px;
-      position: relative;
-      overflow: hidden;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    :root {
+      --trk-surface: #ffffff;
+      --trk-surface-muted: #f4f3ee;
+      --trk-border: rgba(27, 28, 31, 0.1);
+      --trk-text: #1b1c1f;
+      --trk-muted: #5c5f58;
+      --trk-accent: #ff5426;
+      --trk-accent-hover: #e44419;
+      --trk-success: #059669;
+      --trk-success-soft: rgba(5, 150, 105, 0.1);
+      --trk-accent-soft: rgba(255, 84, 38, 0.1);
+      --trk-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --trk-display: "Plus Jakarta Sans", "Manrope", sans-serif;
     }
-    .track-hero::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: radial-gradient(circle at 50% 20%, rgba(160, 237, 50, 0.12) 0%, transparent 60%);
-      pointer-events: none;
+
+    body.dark-mode {
+      --trk-surface: #181a1f;
+      --trk-surface-muted: #21242b;
+      --trk-border: rgba(248, 247, 242, 0.12);
+      --trk-text: #f8f7f2;
+      --trk-muted: #a4a7a0;
+      --trk-success: #34d399;
+      --trk-success-soft: rgba(52, 211, 153, 0.14);
+      --trk-accent-soft: rgba(255, 96, 51, 0.16);
     }
-    .track-search-card {
-      background: #ffffff;
-      border-radius: 20px;
-      padding: 24px;
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.1);
-      border: 1px solid rgba(27, 28, 31, 0.08);
-      margin-top: -30px;
-      position: relative;
-      z-index: 10;
+
+    .track-shell {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 28px 0 64px;
     }
-    body.dark-mode .track-search-card {
-      background: #1e2025;
-      border-color: rgba(255, 255, 255, 0.12);
-      color: #f1f5f9;
+
+    .track-panel {
+      background: var(--trk-surface);
+      border: 1px solid var(--trk-border);
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: 0 12px 32px rgba(17, 18, 20, 0.05);
+      color: var(--trk-text);
     }
-    .stepper-wrapper {
+
+    body.dark-mode .track-panel {
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+    }
+
+    .track-heading {
+      font-family: var(--trk-display);
+      font-weight: 800;
+      font-size: clamp(1.5rem, 2.6vw, 2.05rem);
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      color: var(--trk-text);
+      text-wrap: balance;
+      margin-bottom: 6px;
+    }
+
+    .track-subtitle {
+      color: var(--trk-muted);
+      font-size: 0.95rem;
+      line-height: 1.55;
+      margin-bottom: 0;
+      max-width: 68ch;
+    }
+
+    .track-field-label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--trk-text);
+      margin-bottom: 6px;
+    }
+
+    .track-input-wrap {
       display: flex;
-      justify-content: space-between;
-      position: relative;
-      margin: 40px 0 20px;
+      align-items: center;
+      background: var(--trk-surface-muted);
+      border: 1px solid var(--trk-border);
+      border-radius: 10px;
+      padding: 0 14px;
+      min-height: 48px;
+      transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
     }
-    .stepper-wrapper::before {
-      content: "";
-      position: absolute;
-      top: 20px;
-      left: 30px;
-      right: 30px;
-      height: 4px;
-      background: #e2e8f0;
-      z-index: 1;
+
+    .track-input-wrap:focus-within {
+      border-color: var(--trk-accent);
+      background: var(--trk-surface);
+      box-shadow: 0 0 0 3px var(--trk-accent-soft);
     }
-    body.dark-mode .stepper-wrapper::before {
-      background: #334155;
+
+    .track-input-icon {
+      color: var(--trk-muted);
+      font-size: 1rem;
+      margin-right: 10px;
+      flex-shrink: 0;
     }
-    .stepper-progress-bar {
-      position: absolute;
-      top: 20px;
-      left: 30px;
-      height: 4px;
-      background: linear-gradient(90deg, #10b981 0%, #059669 100%);
-      z-index: 2;
-      transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+
+    .track-input {
+      width: 100%;
+      border: 0;
+      background: transparent;
+      color: var(--trk-text);
+      font-size: 0.96rem;
+      font-weight: 600;
+      outline: none;
+      padding: 10px 0;
     }
-    .stepper-step {
-      position: relative;
-      z-index: 3;
-      text-align: center;
-      flex: 1;
+
+    .track-input.is-mono {
+      font-family: var(--trk-mono);
+      letter-spacing: 0.01em;
     }
-    .step-circle {
-      width: 44px;
-      height: 44px;
-      border-radius: 50%;
-      background: #ffffff;
-      border: 3px solid #cbd5e1;
+
+    .track-input::placeholder {
+      color: var(--trk-muted);
+      font-weight: 500;
+      opacity: 0.78;
+    }
+
+    .track-submit-btn {
+      width: 100%;
+      min-height: 48px;
+      padding: 12px 24px;
+      border: 0;
+      border-radius: 10px;
+      background: var(--trk-accent);
+      color: #ffffff;
+      font-family: var(--trk-display);
+      font-weight: 700;
+      font-size: 0.95rem;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-weight: 800;
-      font-size: 1.1rem;
-      color: #64748b;
-      transition: all 0.3s ease;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.06);
-    }
-    body.dark-mode .step-circle {
-      background: #1e2025;
-      border-color: #475569;
-      color: #94a3b8;
-    }
-    .stepper-step.completed .step-circle {
-      background: #10b981;
-      border-color: #10b981;
-      color: #ffffff;
-    }
-    .stepper-step.active .step-circle {
-      background: #ffffff;
-      border-color: #ff5426;
-      color: #ff5426;
-      box-shadow: 0 0 0 5px rgba(255, 84, 38, 0.2);
-    }
-    body.dark-mode .stepper-step.active .step-circle {
-      background: #1e2025;
-    }
-    .step-title {
-      font-size: 0.82rem;
-      font-weight: 700;
-      margin-top: 10px;
-      color: #475569;
-      line-height: 1.25;
-    }
-    body.dark-mode .step-title {
-      color: #cbd5e1;
-    }
-    .stepper-step.active .step-title {
-      color: #ff5426;
-      font-weight: 800;
-    }
-    .order-info-card {
-      background: #ffffff;
-      border-radius: 18px;
-      border: 1px solid rgba(27, 28, 31, 0.08);
-      padding: 24px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
-    }
-    body.dark-mode .order-info-card {
-      background: #1e2025;
-      border-color: rgba(255, 255, 255, 0.1);
-      color: #f1f5f9;
-    }
-    .sample-order-pill {
+      gap: 8px;
+      white-space: nowrap;
       cursor: pointer;
-      font-size: 0.78rem;
-      padding: 4px 10px;
-      border-radius: 9999px;
-      background: rgba(255, 84, 38, 0.08);
-      color: #ea580c;
-      border: 1px solid rgba(255, 84, 38, 0.2);
-      font-weight: 600;
-      transition: all 0.2s ease;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
+      transition: background-color 160ms ease, transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
     }
-    .sample-order-pill:hover {
-      background: #ea580c;
-      color: #ffffff;
+
+    .track-submit-btn:hover {
+      background: var(--trk-accent-hover);
       transform: translateY(-1px);
     }
-    @media (max-width: 767.98px) {
-      .stepper-wrapper {
-        flex-direction: column;
-        gap: 20px;
-        margin: 20px 0;
+
+    .track-submit-btn:focus-visible {
+      outline: 2px solid var(--trk-text);
+      outline-offset: 2px;
+    }
+
+    .track-sample-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 14px;
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--trk-border);
+      font-size: 0.82rem;
+      color: var(--trk-muted);
+    }
+
+    .track-sample-btn {
+      background: var(--trk-surface-muted);
+      border: 1px solid var(--trk-border);
+      color: var(--trk-text);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+
+    .track-sample-btn:hover {
+      border-color: var(--trk-accent);
+      background: var(--trk-accent-soft);
+    }
+
+    .track-sample-btn code {
+      font-family: var(--trk-mono);
+      font-size: 0.78rem;
+      color: inherit;
+      background: transparent;
+      padding: 0;
+    }
+
+    /* Alert / Verification State */
+    .track-error-box {
+      background: var(--trk-surface);
+      border: 1px solid rgba(220, 38, 38, 0.28);
+      border-radius: 16px;
+      padding: 24px;
+      color: var(--trk-text);
+      margin-top: 20px;
+    }
+
+    /* Results Header */
+    .track-result-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--trk-border);
+    }
+
+    .track-order-code {
+      font-family: var(--trk-mono);
+      font-size: clamp(1.2rem, 2vw, 1.5rem);
+      font-weight: 700;
+      color: var(--trk-text);
+      letter-spacing: -0.01em;
+    }
+
+    .track-meta-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 10px;
+      font-size: 0.86rem;
+      color: var(--trk-muted);
+      margin-top: 4px;
+    }
+
+    .track-status-readout {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      padding: 7px 14px;
+      border-radius: 8px;
+      background: var(--trk-accent-soft);
+      color: var(--trk-accent);
+      white-space: nowrap;
+    }
+
+    .track-status-readout.is-complete {
+      background: var(--trk-success-soft);
+      color: var(--trk-success);
+    }
+
+    .track-status-readout.is-cancelled {
+      background: rgba(220, 38, 38, 0.12);
+      color: #dc2626;
+    }
+
+    .track-action-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-height: 40px;
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--trk-border);
+      background: var(--trk-surface-muted);
+      color: var(--trk-text);
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+
+    .track-action-link:hover {
+      border-color: var(--trk-text);
+      color: var(--trk-text);
+    }
+
+    .track-action-link.is-whatsapp:hover {
+      border-color: var(--trk-success);
+      color: var(--trk-success);
+    }
+
+    /* 4-Column Order Details Grid (Product, Quantity, Order Date, Expected Delivery) */
+    .order-details-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+      padding: 22px 0;
+      border-bottom: 1px solid var(--trk-border);
+    }
+
+    .order-detail-cell {
+      padding: 14px 16px;
+      background: var(--trk-surface-muted);
+      border-radius: 12px;
+      border: 1px solid var(--trk-border);
+    }
+
+    .order-detail-label {
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--trk-muted);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .order-detail-value {
+      font-family: var(--trk-display);
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: var(--trk-text);
+      line-height: 1.35;
+      font-variant-numeric: tabular-nums;
+      word-break: break-word;
+    }
+
+    /* 7-Stage Order Status Timeline */
+    .timeline-section {
+      padding: 26px 0 8px;
+    }
+
+    .timeline-header-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .timeline-section-title {
+      font-family: var(--trk-display);
+      font-weight: 700;
+      font-size: 1.05rem;
+      color: var(--trk-text);
+      margin: 0;
+    }
+
+    .timeline-progress-text {
+      font-family: var(--trk-mono);
+      font-size: 0.82rem;
+      color: var(--trk-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stage-timeline {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 24px;
+    }
+
+    .stage-track-bg {
+      position: absolute;
+      top: 22px;
+      left: calc(100% / 14);
+      right: calc(100% / 14);
+      height: 3px;
+      background: var(--trk-border);
+      z-index: 1;
+      border-radius: 2px;
+    }
+
+    .stage-track-fill {
+      position: absolute;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: 0%;
+      background: var(--trk-success);
+      border-radius: 2px;
+      transition: width 480ms cubic-bezier(0.16, 1, 0.3, 1), background-color 280ms ease;
+    }
+
+    .stage-node {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 0 4px;
+      transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1), opacity 280ms ease;
+    }
+
+    .stage-dot {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: var(--trk-surface);
+      border: 2px solid var(--trk-border);
+      color: var(--trk-muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.05rem;
+      flex-shrink: 0;
+      transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1), border-color 300ms ease, background-color 300ms ease, color 300ms ease, box-shadow 320ms ease;
+    }
+
+    .stage-node.is-completed .stage-dot {
+      background: var(--trk-success);
+      border-color: var(--trk-success);
+      color: #ffffff;
+    }
+
+    .stage-node.is-active {
+      transform: translateY(-2px);
+    }
+
+    .stage-node.is-active .stage-dot {
+      background: var(--trk-surface);
+      border-color: var(--trk-accent);
+      border-width: 3px;
+      color: var(--trk-accent);
+      box-shadow: 0 0 0 6px var(--trk-accent-soft);
+      transform: scale(1.1);
+    }
+
+    .stage-node.is-active .stage-dot::after {
+      content: "";
+      position: absolute;
+      inset: -6px;
+      border-radius: 50%;
+      border: 2px solid var(--trk-accent);
+      opacity: 0;
+      pointer-events: none;
+      animation: activeStepPulse 2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+    }
+
+    .stage-node.is-active.is-delivered .stage-dot {
+      border-color: var(--trk-success);
+      color: var(--trk-success);
+      box-shadow: 0 0 0 6px var(--trk-success-soft);
+    }
+
+    .stage-node.is-active.is-delivered .stage-dot::after {
+      border-color: var(--trk-success);
+    }
+
+    @keyframes activeStepPulse {
+      0% {
+        transform: scale(0.92);
+        opacity: 0.72;
       }
-      .stepper-wrapper::before,
-      .stepper-progress-bar {
-        left: 21px;
-        top: 20px;
-        bottom: 20px;
-        width: 4px;
+      75% {
+        transform: scale(1.42);
+        opacity: 0;
+      }
+      100% {
+        transform: scale(1.42);
+        opacity: 0;
+      }
+    }
+
+    .stage-label {
+      margin-top: 10px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--trk-muted);
+      line-height: 1.3;
+      transition: color 260ms ease, transform 260ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .stage-node.is-completed .stage-label {
+      color: var(--trk-text);
+    }
+
+    .stage-node.is-active .stage-label {
+      color: var(--trk-accent);
+    }
+
+    .stage-node.is-active.is-delivered .stage-label {
+      color: var(--trk-success);
+    }
+
+    .stage-sub {
+      margin-top: 3px;
+      font-size: 0.72rem;
+      color: var(--trk-muted);
+      line-height: 1.35;
+      transition: color 260ms ease;
+    }
+
+    .stage-time {
+      margin-top: 4px;
+      font-family: var(--trk-mono);
+      font-size: 0.7rem;
+      color: var(--trk-success);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stage-narrative-box {
+      background: var(--trk-surface-muted);
+      border: 1px solid var(--trk-border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+    }
+
+    .stage-narrative-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--trk-accent-soft);
+      color: var(--trk-accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.1rem;
+      flex-shrink: 0;
+    }
+
+    .stage-narrative-box.is-complete .stage-narrative-icon {
+      background: var(--trk-success-soft);
+      color: var(--trk-success);
+    }
+
+    /* Bottom Breakdown Cards */
+    .spec-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 20px;
+      margin-top: 20px;
+    }
+
+    .spec-row-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: 16px;
+    }
+
+    .spec-item-label {
+      font-size: 0.76rem;
+      color: var(--trk-muted);
+      margin-bottom: 3px;
+    }
+
+    .spec-item-val {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--trk-text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .shipping-kv-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+
+    .shipping-kv-list li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 11px 0;
+      border-bottom: 1px solid var(--trk-border);
+      font-size: 0.86rem;
+    }
+
+    .shipping-kv-list li:last-child {
+      border-bottom: 0;
+    }
+
+    .audit-mini-list {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--trk-border);
+    }
+
+    .audit-mini-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.8rem;
+      padding: 6px 0;
+      color: var(--trk-muted);
+    }
+
+    .audit-mini-item strong {
+      color: var(--trk-text);
+    }
+
+    /* Subscribe to Status Updates Toggle Bar */
+    .notify-sub-bar {
+      margin-top: 20px;
+      padding: 16px 18px;
+      border: 1px solid var(--trk-border);
+      border-radius: 12px;
+      background: var(--trk-surface);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .notify-sub-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .notify-sub-label-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+    }
+
+    .notify-sub-switch {
+      width: 44px;
+      height: 24px;
+      cursor: pointer;
+      accent-color: var(--trk-accent);
+    }
+
+    .notify-sub-switch:checked {
+      background-color: var(--trk-accent);
+      border-color: var(--trk-accent);
+    }
+
+    .notify-sub-form {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .notify-sub-form .track-input-wrap {
+      flex: 1 1 240px;
+      min-height: 42px;
+    }
+
+    .notify-sub-save-btn {
+      min-height: 42px;
+      padding: 8px 18px;
+      border-radius: 10px;
+      border: 0;
+      background: var(--trk-text);
+      color: var(--trk-surface);
+      font-size: 0.85rem;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: opacity 150ms ease;
+    }
+
+    .notify-sub-save-btn:hover {
+      opacity: 0.9;
+    }
+
+    .notify-sub-feedback {
+      font-size: 0.83rem;
+      color: var(--trk-success);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+    }
+
+    /* Verified Order History Section */
+    .order-history-panel {
+      margin-top: 20px;
+    }
+
+    .history-table-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    .history-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+
+    .history-table th {
+      text-align: left;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--trk-muted);
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--trk-border);
+      white-space: nowrap;
+    }
+
+    .history-table td {
+      padding: 13px 12px;
+      border-bottom: 1px solid var(--trk-border);
+      color: var(--trk-text);
+      vertical-align: middle;
+    }
+
+    .history-table tbody tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .history-row {
+      transition: background-color 140ms ease;
+      cursor: pointer;
+    }
+
+    .history-row:hover {
+      background: var(--trk-surface-muted);
+    }
+
+    .history-row.is-current {
+      background: var(--trk-accent-soft);
+    }
+
+    .history-view-btn {
+      background: transparent;
+      border: 1px solid var(--trk-border);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--trk-text);
+      white-space: nowrap;
+      cursor: pointer;
+      transition: border-color 140ms ease, background-color 140ms ease;
+    }
+
+    .history-row.is-current .history-view-btn {
+      border-color: var(--trk-accent);
+      color: var(--trk-accent);
+    }
+
+    .history-mobile-list {
+      display: none;
+    }
+
+    /* Customer Delivery & Print Quality Feedback Panel */
+    .feedback-panel {
+      margin-top: 20px;
+    }
+
+    .feedback-topic-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .feedback-topic-btn {
+      background: var(--trk-surface-muted);
+      border: 1px solid var(--trk-border);
+      border-radius: 8px;
+      padding: 6px 13px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--trk-muted);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+    }
+
+    .feedback-topic-btn:hover {
+      border-color: var(--trk-text);
+      color: var(--trk-text);
+    }
+
+    .feedback-topic-btn.is-selected {
+      background: var(--trk-accent-soft);
+      border-color: var(--trk-accent);
+      color: var(--trk-accent);
+    }
+
+    .feedback-textarea-wrap {
+      background: var(--trk-surface-muted);
+      border: 1px solid var(--trk-border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+    }
+
+    .feedback-textarea-wrap:focus-within {
+      border-color: var(--trk-accent);
+      background: var(--trk-surface);
+      box-shadow: 0 0 0 3px var(--trk-accent-soft);
+    }
+
+    .feedback-textarea {
+      width: 100%;
+      min-height: 92px;
+      border: 0;
+      background: transparent;
+      color: var(--trk-text);
+      font-size: 0.94rem;
+      line-height: 1.55;
+      resize: vertical;
+      outline: none;
+    }
+
+    .feedback-textarea::placeholder {
+      color: var(--trk-muted);
+      opacity: 0.78;
+    }
+
+    .feedback-footer-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .feedback-char-count {
+      font-family: var(--trk-mono);
+      font-size: 0.78rem;
+      color: var(--trk-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .feedback-submit-btn {
+      min-height: 42px;
+      padding: 9px 20px;
+      border: 0;
+      border-radius: 10px;
+      background: var(--trk-text);
+      color: var(--trk-surface);
+      font-family: var(--trk-display);
+      font-size: 0.88rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: opacity 150ms ease, transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .feedback-submit-btn:hover {
+      opacity: 0.9;
+      transform: translateY(-1px);
+    }
+
+    .feedback-submit-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .feedback-status-msg {
+      margin-top: 12px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .feedback-status-msg.is-success {
+      color: var(--trk-success);
+    }
+
+    .feedback-status-msg.is-error {
+      color: #dc2626;
+    }
+
+    .feedback-history-list {
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--trk-border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .feedback-entry-item {
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--trk-surface-muted);
+      border: 1px solid var(--trk-border);
+    }
+
+    .feedback-entry-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.78rem;
+      color: var(--trk-muted);
+      margin-bottom: 4px;
+    }
+
+    .feedback-entry-cat {
+      font-weight: 700;
+      color: var(--trk-text);
+    }
+
+    .feedback-entry-comment {
+      font-size: 0.88rem;
+      color: var(--trk-text);
+      line-height: 1.5;
+      margin: 0;
+      white-space: pre-wrap;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .stage-track-fill,
+      .stage-node,
+      .stage-dot,
+      .stage-label {
+        transition: none !important;
+      }
+
+      .stage-node.is-active .stage-dot::after {
+        animation: none !important;
+        opacity: 0.35;
+      }
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 991.98px) {
+      .order-details-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .stage-timeline {
+        grid-template-columns: 1fr;
+        gap: 18px;
+        padding-left: 8px;
+      }
+
+      .stage-track-bg {
+        top: 22px;
+        bottom: 22px;
+        left: 29px;
+        right: auto;
+        width: 3px;
         height: auto;
       }
-      .stepper-step {
-        display: flex;
-        align-items: center;
-        gap: 16px;
-        text-align: left;
+
+      .stage-track-fill {
+        width: 100% !important;
+        height: var(--mobile-progress, 0%);
+        bottom: auto;
+        transition: height 350ms cubic-bezier(0.16, 1, 0.3, 1);
       }
-      .step-title {
-        margin-top: 0;
-        font-size: 0.88rem;
+
+      .stage-node {
+        flex-direction: row;
+        align-items: flex-start;
+        text-align: left;
+        gap: 14px;
+        padding: 0;
+      }
+
+      .stage-label {
+        margin-top: 2px;
+      }
+
+      .spec-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 575.98px) {
+      .track-shell {
+        padding: 16px 0 48px;
+      }
+
+      .track-panel {
+        padding: 20px 16px;
+        border-radius: 14px;
+      }
+
+      .order-details-strip {
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+
+      .spec-row-list {
+        grid-template-columns: 1fr;
+      }
+
+      .track-action-link {
+        width: 100%;
+        justify-content: center;
+      }
+
+      .history-table-wrap {
+        display: none;
+      }
+
+      .history-mobile-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .history-mobile-card {
+        padding: 14px;
+        border: 1px solid var(--trk-border);
+        border-radius: 12px;
+        background: var(--trk-surface-muted);
+        text-align: left;
+        width: 100%;
+        color: var(--trk-text);
+        cursor: pointer;
+      }
+
+      .history-mobile-card.is-current {
+        border-color: var(--trk-accent);
+        background: var(--trk-accent-soft);
       }
     }
   </style>
@@ -247,200 +1094,338 @@
   </header>
 
   <main>
-    <!-- Tracker Hero Banner -->
-    <section class="track-hero">
-      <div class="site-container text-center">
-        <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill mb-3" style="background: rgba(160, 237, 50, 0.15); border: 1px solid rgba(160, 237, 50, 0.3); color: #A0ED32; font-size: 0.82rem; font-weight: 700;">
-          <i class="bi bi-broadcast-pin"></i> Live Sivakasi Factory & Dispatch Status
+    <div class="site-container track-shell">
+      <!-- Verification & Tracking Lookup Card -->
+      <section class="track-panel" aria-labelledby="trackPageHeading">
+        <div class="mb-4">
+          <h1 class="track-heading" id="trackPageHeading">Track Your Print &amp; Packaging Order</h1>
+          <p class="track-subtitle">
+            Enter your Tracking ID and registered phone number to verify ownership and follow every stage from artwork design to final delivery.
+          </p>
         </div>
-        <h1 style="font-family: 'Space Grotesk', sans-serif; font-size: clamp(2rem, 4vw, 3rem); font-weight: 800; letter-spacing: -0.02em; margin-bottom: 12px;">
-          Track Your Print &amp; Packaging Order
-        </h1>
-        <p style="max-width: 680px; margin: 0 auto; opacity: 0.85; font-size: 1.05rem; line-height: 1.6;">
-          Enter your Order ID below to view real-time production stages—pre-press plate verification, Heidelberg press run, die-cutting &amp; finishing, quality inspection, and courier consignment details.
-        </p>
-      </div>
-    </section>
 
-    <!-- Search Input Section -->
-    <section class="site-container">
-      <div class="track-search-card">
-        <form id="trackOrderForm" class="row g-2 align-items-center" onsubmit="event.preventDefault(); window.searchOrderTrack();">
-          <div class="col-lg-9 col-md-8">
-            <div class="input-group input-group-lg">
-              <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-search"></i></span>
-              <input type="text" id="orderIdInput" class="form-control border-start-0 font-monospace fw-bold" placeholder="Enter Order ID (e.g. SMCG-623859, SMCG-TEST-VERIFY, TEST-AUDIT-6905)" required autocomplete="off" style="font-size: 1.05rem;">
+        <form id="trackOrderForm" class="row g-3 align-items-end" onsubmit="event.preventDefault(); window.searchOrderTrack();">
+          <div class="col-lg-5 col-md-6">
+            <label for="orderIdInput" class="track-field-label">Tracking ID / Order ID</label>
+            <div class="track-input-wrap">
+              <i class="bi bi-upc-scan track-input-icon" aria-hidden="true"></i>
+              <input type="text" id="orderIdInput" class="track-input is-mono" placeholder="e.g. SMCG-623859" required autocomplete="off">
             </div>
           </div>
-          <div class="col-lg-3 col-md-4">
-            <button type="submit" id="btnTrackOrder" class="btn btn-primary btn-lg w-100 fw-bold d-flex align-items-center justify-content-center gap-2" style="background: linear-gradient(135deg, #ff5426 0%, #ea580c 100%); border: none; border-radius: 12px;">
-              <i class="bi bi-crosshair"></i> Track Status
+
+          <div class="col-lg-4 col-md-6">
+            <label for="phoneInput" class="track-field-label">Phone Number Verification</label>
+            <div class="track-input-wrap">
+              <i class="bi bi-telephone track-input-icon" aria-hidden="true"></i>
+              <input type="tel" id="phoneInput" class="track-input is-mono" placeholder="Registered 10-digit mobile" required autocomplete="tel" inputmode="tel">
+            </div>
+          </div>
+
+          <div class="col-lg-3 col-md-12">
+            <button type="submit" id="btnTrackOrder" class="track-submit-btn">
+              <i class="bi bi-search" aria-hidden="true"></i>
+              <span>Track Order</span>
             </button>
           </div>
         </form>
 
-        <!-- Quick Demo Orders -->
-        <div class="d-flex align-items-center gap-2 flex-wrap mt-3 pt-3 border-top">
-          <span class="extra-small text-muted fw-bold text-uppercase"><i class="bi bi-lightning-fill text-warning me-1"></i>Sample Order IDs:</span>
-          <span class="sample-order-pill" onclick="window.quickTrack('SMCG-623859')">SMCG-623859 (Production)</span>
-          <span class="sample-order-pill" onclick="window.quickTrack('SMCG-TEST-VERIFY')">SMCG-TEST-VERIFY (New Order)</span>
-          <span class="sample-order-pill" onclick="window.quickTrack('TEST-AUDIT-6905')">TEST-AUDIT-6905 (Completed)</span>
-          <span class="sample-order-pill" onclick="window.quickTrack('SMCG-611760')">SMCG-611760</span>
+        <!-- Sample Verified Presets -->
+        <div class="track-sample-bar">
+          <span>Try sample order:</span>
+          <button type="button" class="track-sample-btn" onclick="window.quickTrack('SMCG-623859', '8778483441')">
+            <code>SMCG-623859</code>
+            <span aria-hidden="true">·</span>
+            <span>8778483441</span>
+          </button>
+          <button type="button" class="track-sample-btn" onclick="window.quickTrack('TEST-AUDIT-1020', '9876543210')">
+            <code>TEST-AUDIT-1020</code>
+            <span aria-hidden="true">·</span>
+            <span>9876543210</span>
+          </button>
+          <button type="button" class="track-sample-btn" onclick="window.quickTrack('TEST-AUDIT-6905', '9876543210')">
+            <code>TEST-AUDIT-6905</code>
+            <span aria-hidden="true">·</span>
+            <span>9876543210</span>
+          </button>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <!-- Tracking Results Container -->
-    <section class="site-container my-5" id="trackResultsSection" style="display: none;">
-      <!-- Main Status Card -->
-      <div class="order-info-card mb-4" id="orderMainCard">
-        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 border-bottom pb-3 mb-3">
-          <div>
-            <div class="d-flex align-items-center gap-2 mb-1">
-              <span class="badge bg-dark font-monospace px-3 py-2 fs-6 rounded-pill" id="displayOrderId">ORD-XXXX</span>
-              <span class="badge rounded-pill px-3 py-2 fs-6 fw-bold" id="displayStatusBadge">STATUS</span>
-            </div>
-            <div class="small text-muted">
-              Placed on <strong id="displayOrderDate">--</strong> &bull; Customer: <strong id="displayCustomerName">--</strong> (<span id="displayCustomerCity">Sivakasi</span>)
+      <!-- Verification / Not Found Error -->
+      <section id="trackErrorSection" style="display: none;" aria-live="polite">
+        <div class="track-error-box d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3">
+          <div class="d-flex align-items-start gap-3">
+            <i class="bi bi-shield-exclamation fs-3 text-danger flex-shrink-0" aria-hidden="true"></i>
+            <div>
+              <h2 class="h6 fw-bold mb-1" id="errorTitle">Unable to Verify Order</h2>
+              <p class="small mb-0" style="color: var(--trk-muted);" id="errorMessage">
+                Please double-check your Tracking ID and registered phone number.
+              </p>
             </div>
           </div>
-          <div class="d-flex gap-2 flex-wrap">
-            <a href="#" id="btnWhatsAppInquiry" target="_blank" rel="noopener noreferrer" class="btn btn-outline-success btn-sm rounded-pill px-3 fw-bold d-inline-flex align-items-center gap-1">
-              <i class="bi bi-whatsapp"></i> Chat on WhatsApp
+          <div class="d-flex flex-wrap gap-2 flex-shrink-0">
+            <a href="https://wa.me/918438283441?text=Hello%20Sri%20Mahavishnu%20Support!%20I%20need%20help%20tracking%20my%20order." target="_blank" rel="noopener noreferrer" class="track-action-link is-whatsapp">
+              <i class="bi bi-whatsapp"></i> WhatsApp Sales Desk
             </a>
-            <a href="#" id="btnDownloadInvoice" class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-bold d-inline-flex align-items-center gap-1">
-              <i class="bi bi-receipt"></i> View Tax Invoice
-            </a>
           </div>
         </div>
+      </section>
 
-        <!-- Visual Stepper Progress Bar -->
-        <div class="stepper-wrapper" id="orderStepperWrap">
-          <div class="stepper-progress-bar" id="stepperProgressBar" style="width: 20%;"></div>
-
-          <div class="stepper-step" id="step1">
-            <div class="step-circle"><i class="bi bi-receipt"></i></div>
-            <div class="step-title">Order Placed<br><small class="text-muted">Payment &amp; Specs</small></div>
-          </div>
-          <div class="stepper-step" id="step2">
-            <div class="step-circle"><i class="bi bi-check2-circle"></i></div>
-            <div class="step-title">Pre-Press Proof<br><small class="text-muted">Plates Confirmed</small></div>
-          </div>
-          <div class="stepper-step" id="step3">
-            <div class="step-circle"><i class="bi bi-printer"></i></div>
-            <div class="step-title">Press &amp; Finishing<br><small class="text-muted">Offset / Die-cut</small></div>
-          </div>
-          <div class="stepper-step" id="step4">
-            <div class="step-circle"><i class="bi bi-box-seam"></i></div>
-            <div class="step-title">Ready for Dispatch<br><small class="text-muted">QC Inspected</small></div>
-          </div>
-          <div class="stepper-step" id="step5">
-            <div class="step-circle"><i class="bi bi-truck"></i></div>
-            <div class="step-title">Dispatched<br><small class="text-muted">In Transit</small></div>
-          </div>
-          <div class="stepper-step" id="step6">
-            <div class="step-circle"><i class="bi bi-house-check"></i></div>
-            <div class="step-title">Delivered<br><small class="text-muted">Completed</small></div>
-          </div>
-        </div>
-
-        <!-- Live Status Narrative Alert -->
-        <div class="alert alert-light border rounded-3 p-3 mt-4 mb-0 d-flex align-items-center gap-3" id="statusNarrativeAlert">
-          <i class="bi bi-info-circle-fill fs-3 text-primary" id="statusNarrativeIcon"></i>
-          <div>
-            <div class="fw-bold text-dark" id="statusNarrativeTitle">Current Stage Details</div>
-            <div class="small text-muted" id="statusNarrativeDesc">Analyzing manufacturing logs...</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Two-Column Order Breakdown -->
-      <div class="row g-4">
-        <!-- Left: Items & Specs -->
-        <div class="col-lg-7">
-          <div class="order-info-card h-100">
-            <h5 class="fw-bold mb-3 d-flex align-items-center gap-2">
-              <i class="bi bi-card-checklist text-primary"></i> Job &amp; Item Specifications
-            </h5>
-            <div class="p-3 bg-light rounded-3 mb-3 border">
-              <div class="fw-bold text-dark" id="displayItemsSummary">Custom Packaging / Offset Run</div>
-              <div class="small text-muted mt-1" id="displayItemsNotes">Custom factory specs verified</div>
-            </div>
-
-            <div class="row g-3 small">
-              <div class="col-6">
-                <span class="text-muted d-block">Payment Status:</span>
-                <strong class="text-success" id="displayPaymentStatus">Paid</strong>
+      <!-- Verified Order Results -->
+      <section id="trackResultsSection" class="mt-4" style="display: none;" aria-live="polite">
+        <div class="track-panel">
+          <!-- Result Header -->
+          <div class="track-result-header">
+            <div>
+              <div class="d-flex flex-wrap align-items-center gap-3">
+                <span class="track-order-code" id="displayOrderId">SMCG-000000</span>
+                <span class="track-status-readout" id="displayStatusBadge">
+                  <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+                  <span id="displayStatusLabel">Order Received</span>
+                </span>
               </div>
-              <div class="col-6">
-                <span class="text-muted d-block">Payment Mode:</span>
-                <strong id="displayPaymentMode">UPI / Online</strong>
-              </div>
-              <div class="col-6">
-                <span class="text-muted d-block">Grand Total:</span>
-                <strong class="fs-6 text-dark font-monospace" id="displayGrandTotal">₹0.00</strong>
-              </div>
-              <div class="col-6">
-                <span class="text-muted d-block">Delivery Destination:</span>
-                <strong id="displayDeliveryAddress">Sivakasi, Tamil Nadu</strong>
+              <div class="track-meta-line">
+                <span id="displayCustomerName">Valued Customer</span>
+                <span aria-hidden="true">·</span>
+                <span id="displayCustomerCity">Sivakasi</span>
+                <span aria-hidden="true">·</span>
+                <span>Phone Verified</span>
               </div>
             </div>
+
+            <div class="d-flex flex-wrap gap-2">
+              <a href="#" id="btnWhatsAppInquiry" target="_blank" rel="noopener noreferrer" class="track-action-link is-whatsapp">
+                <i class="bi bi-whatsapp" aria-hidden="true"></i>
+                <span>WhatsApp Support</span>
+              </a>
+              <a href="#" id="btnDownloadInvoice" class="track-action-link">
+                <i class="bi bi-receipt" aria-hidden="true"></i>
+                <span>View Invoice</span>
+              </a>
+            </div>
+          </div>
+
+          <!-- Key Order Details Strip: Product, Quantity, Order Date, Expected Delivery -->
+          <div class="order-details-strip">
+            <div class="order-detail-cell">
+              <div class="order-detail-label">
+                <i class="bi bi-box-seam" aria-hidden="true"></i>
+                <span>Product</span>
+              </div>
+              <div class="order-detail-value" id="displayProductName">--</div>
+            </div>
+
+            <div class="order-detail-cell">
+              <div class="order-detail-label">
+                <i class="bi bi-layers" aria-hidden="true"></i>
+                <span>Quantity</span>
+              </div>
+              <div class="order-detail-value" id="displayQuantity">--</div>
+            </div>
+
+            <div class="order-detail-cell">
+              <div class="order-detail-label">
+                <i class="bi bi-calendar3" aria-hidden="true"></i>
+                <span>Order Date</span>
+              </div>
+              <div class="order-detail-value" id="displayOrderDate">--</div>
+            </div>
+
+            <div class="order-detail-cell">
+              <div class="order-detail-label">
+                <i class="bi bi-truck" aria-hidden="true"></i>
+                <span>Expected Delivery</span>
+              </div>
+              <div class="order-detail-value" id="displayExpectedDelivery">--</div>
+            </div>
+          </div>
+
+          <!-- 7-Stage Order Status Timeline -->
+          <div class="timeline-section">
+            <div class="timeline-header-row">
+              <h2 class="timeline-section-title">Order Status Timeline</h2>
+              <span class="timeline-progress-text" id="timelineStageCounter">Stage 1 of 7</span>
+            </div>
+
+            <div class="stage-timeline" id="orderTimelineGrid" role="list">
+              <div class="stage-track-bg" aria-hidden="true">
+                <div class="stage-track-fill" id="timelineProgressFill"></div>
+              </div>
+              <!-- 7 stages injected cleanly by controller -->
+            </div>
+
+            <!-- Active Stage Narrative -->
+            <div class="stage-narrative-box" id="stageNarrativeBox">
+              <div class="stage-narrative-icon" id="stageNarrativeIcon">
+                <i class="bi bi-clipboard2-check" aria-hidden="true"></i>
+              </div>
+              <div>
+                <div class="fw-bold mb-1" id="statusNarrativeTitle">Order Received</div>
+                <div class="small" style="color: var(--trk-muted);" id="statusNarrativeDesc">
+                  Your print &amp; packaging specifications are confirmed in our Sivakasi production queue.
+                </div>
+              </div>
+            </div>
+
+            <!-- Subscribe to Status Updates (Mock Email Toggle) -->
+            <div class="notify-sub-bar" id="notifySubBar">
+              <div class="notify-sub-top">
+                <label class="notify-sub-label-wrap form-check form-switch m-0 ps-0" for="subscribeUpdatesToggle">
+                  <input class="form-check-input notify-sub-switch ms-0" type="checkbox" role="switch" id="subscribeUpdatesToggle">
+                  <span>
+                    <span class="fw-bold d-block" style="font-size: 0.9rem;">Subscribe to status updates</span>
+                    <span class="small d-block" style="color: var(--trk-muted);">Get email notifications whenever this order moves to a new production stage.</span>
+                  </span>
+                </label>
+                <span class="small font-monospace" style="color: var(--trk-muted);" id="subscribeStatusHint">Off</span>
+              </div>
+
+              <form id="subscribeEmailForm" class="notify-sub-form" style="display: none;" onsubmit="event.preventDefault(); window.saveMockEmailSubscription();">
+                <div class="track-input-wrap">
+                  <i class="bi bi-envelope track-input-icon" aria-hidden="true"></i>
+                  <input type="email" id="subscribeEmailInput" class="track-input" placeholder="Enter your email address (e.g. client@company.com)" required autocomplete="email">
+                </div>
+                <button type="submit" class="notify-sub-save-btn">Enable Alerts</button>
+              </form>
+
+              <div id="subscribeFeedbackBox" class="notify-sub-feedback" style="display: none;" aria-live="polite">
+                <i class="bi bi-envelope-check-fill" aria-hidden="true"></i>
+                <span id="subscribeFeedbackText"></span>
+              </div>
+            </div>
           </div>
         </div>
 
-        <!-- Right: Dispatch & Consignment Hub -->
-        <div class="col-lg-5">
-          <div class="order-info-card h-100">
-            <h5 class="fw-bold mb-3 d-flex align-items-center gap-2">
-              <i class="bi bi-truck text-warning"></i> Dispatch &amp; Shipping Hub
-            </h5>
-            <ul class="list-group list-group-flush small">
-              <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
-                <span class="text-muted">Courier Partner:</span>
-                <strong class="font-monospace" id="displayCourierPartner">ST Courier / VRL</strong>
+        <!-- Secondary Order Breakdown -->
+        <div class="spec-grid">
+          <!-- Print Job Specifications -->
+          <div class="track-panel">
+            <h3 class="h6 fw-bold mb-3" style="font-family: var(--trk-display);">Print Job &amp; Billing Details</h3>
+            <div class="p-3 rounded-3" style="background: var(--trk-surface-muted); border: 1px solid var(--trk-border);">
+              <div class="fw-bold small" id="displayItemsSummary">Custom Print &amp; Packaging Order</div>
+              <div class="small mt-1" style="color: var(--trk-muted);" id="displayItemsNotes">Sivakasi factory quality standards applied.</div>
+            </div>
+
+            <div class="spec-row-list">
+              <div>
+                <div class="spec-item-label">Grand Total</div>
+                <div class="spec-item-val font-monospace" id="displayGrandTotal">₹0.00</div>
+              </div>
+              <div>
+                <div class="spec-item-label">Payment Status</div>
+                <div class="spec-item-val" id="displayPaymentStatus">Verified</div>
+              </div>
+              <div>
+                <div class="spec-item-label">Payment Mode</div>
+                <div class="spec-item-val" id="displayPaymentMode">UPI / Online</div>
+              </div>
+              <div>
+                <div class="spec-item-label">Delivery Address</div>
+                <div class="spec-item-val" id="displayDeliveryAddress">Sivakasi, Tamil Nadu</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dispatch & Activity Updates -->
+          <div class="track-panel">
+            <h3 class="h6 fw-bold mb-2" style="font-family: var(--trk-display);">Dispatch &amp; Carrier Details</h3>
+            <ul class="shipping-kv-list">
+              <li>
+                <span style="color: var(--trk-muted);">Courier Partner</span>
+                <strong id="displayCourierPartner">ST Courier / VRL</strong>
               </li>
-              <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
-                <span class="text-muted">Consignment / AWB No:</span>
-                <strong class="font-monospace text-primary" id="displayTrackingNo">STC-SVK-94431</strong>
+              <li>
+                <span style="color: var(--trk-muted);">Consignment / AWB</span>
+                <strong class="font-monospace" id="displayTrackingNo">Assigned at dispatch</strong>
               </li>
-              <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
-                <span class="text-muted">Dispatch Date:</span>
-                <strong id="displayDispatchDate">Estimated in 2-3 Days</strong>
-              </li>
-              <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
-                <span class="text-muted">Estimated Delivery:</span>
-                <strong class="text-success" id="displayEstimatedDelivery">3 - 5 Business Days</strong>
+              <li>
+                <span style="color: var(--trk-muted);">Dispatch Status</span>
+                <strong id="displayDispatchDate">Scheduled</strong>
               </li>
             </ul>
 
-            <div class="mt-3 pt-2 text-center">
-              <a href="https://stcourier.com" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary rounded-pill w-100 fw-bold" id="btnCourierPortal">
-                <i class="bi bi-box-arrow-up-right me-1"></i> Track on Carrier Portal
+            <div class="audit-mini-list" id="auditHistoryWrap" style="display: none;">
+              <div class="spec-item-label mb-1">Recent Status Updates</div>
+              <div id="auditHistoryList"></div>
+            </div>
+
+            <div class="mt-3">
+              <a href="https://stcourier.com" target="_blank" rel="noopener noreferrer" class="track-action-link w-100 justify-content-center" id="btnCourierPortal">
+                <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+                <span>Open Carrier Portal</span>
               </a>
             </div>
           </div>
         </div>
-      </div>
-    </section>
 
-    <!-- Error / Not Found Alert -->
-    <section class="site-container my-4" id="trackErrorSection" style="display: none;">
-      <div class="alert alert-warning border border-warning rounded-4 p-4 text-center">
-        <i class="bi bi-exclamation-triangle-fill fs-1 text-warning d-block mb-2"></i>
-        <h5 class="fw-bold text-dark">Order ID Not Found</h5>
-        <p class="text-muted small mb-3">
-          We could not find an active production or dispatch record matching "<strong id="errorOrderIdQuery"></strong>". Please double check your order receipt or quotation email.
-        </p>
-        <div class="d-flex justify-content-center gap-2">
-          <a href="https://wa.me/918438283441?text=Hello%20Sri%20Mahavishnu%20Support!%20I%20need%20help%20tracking%20my%20order." target="_blank" rel="noopener noreferrer" class="btn btn-success btn-sm rounded-pill px-3 fw-bold">
-            <i class="bi bi-whatsapp me-1"></i> Ask Sales on WhatsApp
-          </a>
-          <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="document.getElementById('orderIdInput').focus()">
-            Try Another ID
-          </button>
+        <!-- Customer Delivery & Print Quality Feedback -->
+        <div class="track-panel feedback-panel" id="orderFeedbackSection">
+          <div class="timeline-header-row mb-3">
+            <div>
+              <h3 class="timeline-section-title mb-1">Delivery &amp; Print Quality Feedback</h3>
+              <p class="small mb-0" style="color: var(--trk-muted);">
+                Share brief feedback on color accuracy, carton finish, packaging safety, or delivery experience for <strong class="font-monospace" id="feedbackOrderIdLabel">--</strong>.
+              </p>
+            </div>
+          </div>
+
+          <form id="orderFeedbackForm" onsubmit="event.preventDefault(); window.submitOrderFeedback();">
+            <div class="feedback-topic-bar" role="group" aria-label="Feedback focus area">
+              <button type="button" class="feedback-topic-btn is-selected" data-topic="Print Quality" aria-pressed="true" onclick="window.selectFeedbackCategory(this)">Print Quality</button>
+              <button type="button" class="feedback-topic-btn" data-topic="Delivery" aria-pressed="false" onclick="window.selectFeedbackCategory(this)">Delivery Experience</button>
+              <button type="button" class="feedback-topic-btn" data-topic="Packaging" aria-pressed="false" onclick="window.selectFeedbackCategory(this)">Packaging</button>
+              <button type="button" class="feedback-topic-btn" data-topic="General" aria-pressed="false" onclick="window.selectFeedbackCategory(this)">General</button>
+            </div>
+
+            <label for="orderFeedbackTextarea" class="track-field-label">Your Brief Feedback</label>
+            <div class="feedback-textarea-wrap">
+              <textarea id="orderFeedbackTextarea" class="feedback-textarea" maxlength="500" rows="3" placeholder="Tell us how the print finish, carton quality, or delivery timing met your expectations..." required></textarea>
+            </div>
+
+            <div class="feedback-footer-row">
+              <span class="feedback-char-count" id="feedbackCharCount">0 / 500</span>
+              <button type="submit" id="btnSubmitFeedback" class="feedback-submit-btn">
+                <i class="bi bi-chat-square-text" aria-hidden="true"></i>
+                <span>Submit Feedback</span>
+              </button>
+            </div>
+
+            <div id="orderFeedbackAlert" class="feedback-status-msg" style="display: none;" aria-live="polite"></div>
+          </form>
+
+          <div id="orderFeedbackList" class="feedback-history-list" style="display: none;"></div>
         </div>
-      </div>
-    </section>
+
+        <!-- Verified Order History -->
+        <div class="track-panel order-history-panel" id="orderHistorySection" style="display: none;">
+          <div class="timeline-header-row mb-3">
+            <div>
+              <h3 class="timeline-section-title mb-1">Order History</h3>
+              <p class="small mb-0" style="color: var(--trk-muted);" id="orderHistoryMeta">Previous orders registered to your verified phone number</p>
+            </div>
+            <span class="timeline-progress-text" id="orderHistoryCount">0 orders</span>
+          </div>
+
+          <div class="history-table-wrap">
+            <table class="history-table">
+              <thead>
+                <tr>
+                  <th>Order ID</th>
+                  <th>Product</th>
+                  <th>Quantity</th>
+                  <th>Order Date</th>
+                  <th>Total</th>
+                  <th>Status</th>
+                  <th class="text-end">Action</th>
+                </tr>
+              </thead>
+              <tbody id="orderHistoryTableBody"></tbody>
+            </table>
+          </div>
+
+          <div class="history-mobile-list" id="orderHistoryMobileList"></div>
+        </div>
+      </section>
+    </div>
   </main>
 
   <!-- Canonical Footer -->
@@ -448,7 +1433,7 @@
     <div class="site-container">
       <div class="row g-4 mb-4">
         <div class="col-lg-4 col-md-6">
-          <h4 class="text-white fw-bold mb-3" style="font-family: 'Space Grotesk', sans-serif;">Sri Mahavishnu Colour Graphicz</h4>
+          <h4 class="text-white fw-bold mb-3" style="font-family: var(--trk-display);">Sri Mahavishnu Colour Graphicz</h4>
           <p class="small" style="line-height: 1.7;">
             Sivakasi's trusted manufacturing press for custom mono cartons, rigid luxury gift boxes, corrugated packaging, roll labels, and commercial corporate printing.
           </p>
@@ -509,209 +1494,880 @@
   <!-- Scripts -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
     integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
-  <script src="/js/navbar.js"></script>
-  <script src="/js/cms-bridge.js"></script>
-  <script src="/js/cart.js"></script>
+  <script type="module" src="/js/theme.js"></script>
+  <script type="module" src="/js/canvas.js"></script>
+  <script type="module" src="/js/navbar.js"></script>
+  <script type="module" src="/js/cms-bridge.js"></script>
+  <script type="module" src="/js/cart.js"></script>
 
-  <!-- Order Tracker Controller Script -->
+  <!-- Order Tracker Controller -->
   <script>
     (function() {
-      let ordersCache = [];
+      const WORKFLOW_STAGES = [
+        {
+          key: 'ORDER_RECEIVED',
+          label: 'Order Received',
+          shortDesc: 'Specs logged',
+          icon: 'bi-clipboard2-check',
+          narrative: 'Your print specifications and order details have been logged at our Sivakasi press desk.'
+        },
+        {
+          key: 'DESIGNING',
+          label: 'Designing',
+          shortDesc: 'Artwork & plates',
+          icon: 'bi-vector-pen',
+          narrative: 'Our pre-press studio is verifying bleeds, CMYK color separation, die-lines, and CTP plate readiness.'
+        },
+        {
+          key: 'PRINTING',
+          label: 'Printing',
+          shortDesc: 'Heidelberg press',
+          icon: 'bi-printer',
+          narrative: 'Your sheets are currently running on our high-speed multi-color offset printing press.'
+        },
+        {
+          key: 'PRODUCTION',
+          label: 'Production',
+          shortDesc: 'Die-cut & finish',
+          icon: 'bi-gear-wide-connected',
+          narrative: 'Lamination, foil stamping, precision die-cutting, and carton pasting are actively underway.'
+        },
+        {
+          key: 'QUALITY_CHECK',
+          label: 'Quality Check',
+          shortDesc: 'Density & count',
+          icon: 'bi-patch-check',
+          narrative: 'Printed batches are undergoing color density inspection, structural checks, and protective bundling.'
+        },
+        {
+          key: 'DISPATCHED',
+          label: 'Dispatched',
+          shortDesc: 'With carrier',
+          icon: 'bi-truck',
+          narrative: 'Your consignment has left our Sivakasi factory floor and is currently in transit.'
+        },
+        {
+          key: 'DELIVERED',
+          label: 'Delivered',
+          shortDesc: 'Order complete',
+          icon: 'bi-house-check',
+          narrative: 'Consignment delivered successfully. Thank you for printing with Sri Mahavishnu Colour Graphicz.'
+        }
+      ];
 
-      async function fetchOrders() {
-        if (ordersCache.length > 0) return ordersCache;
-        try {
-          const res = await fetch('/api/orders?_t=' + Date.now());
-          if (res.ok) {
-            const data = await res.json();
-            const list = Array.isArray(data) ? data : (data?.data || []);
-            if (Array.isArray(list) && list.length > 0) {
-              ordersCache = list;
-              return ordersCache;
-            }
-          }
-        } catch (_) {}
-
-        // Fallback to static data file
-        try {
-          const res2 = await fetch('/data/orders-store.json');
-          if (res2.ok) {
-            const list2 = await res2.json();
-            if (Array.isArray(list2)) {
-              ordersCache = list2;
-              return ordersCache;
-            }
-          }
-        } catch (_) {}
-
-        return [];
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
       }
 
-      window.quickTrack = function(id) {
-        const input = document.getElementById('orderIdInput');
-        if (input) {
-          input.value = id;
+      function normalizePhoneDigits(val) {
+        return String(val || '').replace(/\D/g, '');
+      }
+
+      function formatDisplayDate(raw) {
+        if (!raw) return 'Pending';
+        const d = new Date(raw);
+        if (isNaN(d.getTime())) return String(raw).split('T')[0];
+        return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+      }
+
+      function formatShortTimestamp(raw) {
+        if (!raw) return '';
+        const d = new Date(raw);
+        if (isNaN(d.getTime())) return '';
+        return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+      }
+
+      function mapStatusToStageIndex(statusRaw) {
+        const s = String(statusRaw || 'NEW').trim().toUpperCase().replace(/_/g, ' ');
+        if (s === 'CANCELLED' || s === 'ORDER CANCELLED') return -1;
+        if (s === 'ORDER RECEIVED' || s === 'NEW') return 0;
+        if (s === 'DESIGNING' || s === 'CONFIRMED' || s === 'PRE PRESS' || s === 'PREPRESS') return 1;
+        if (s === 'PRINTING' || s === 'PROCESSING') return 2;
+        if (s === 'PRODUCTION' || s === 'FINISHING') return 3;
+        if (s === 'QUALITY CHECK' || s === 'READY') return 4;
+        if (s === 'DISPATCHED' || s === 'SHIPPED') return 5;
+        if (s === 'DELIVERED' || s === 'COMPLETED') return 6;
+        return 0;
+      }
+
+      async function verifyStaticFallback(orderId, phone) {
+        const res = await fetch('/data/orders-store.json?_t=' + Date.now());
+        if (!res.ok) throw new Error('Unable to load order records');
+        const list = await res.json();
+        if (!Array.isArray(list)) throw new Error('Order directory unavailable');
+
+        const queryId = orderId.trim().toUpperCase();
+        const matched = list.find(o => String(o.order_id || o.id || '').trim().toUpperCase() === queryId);
+        if (!matched) {
+          return { ok: false, code: 'NOT_FOUND', error: `No order found matching Tracking ID "${orderId.trim()}".` };
+        }
+
+        const inputDigits = normalizePhoneDigits(phone);
+        const inputLast10 = inputDigits.length >= 10 ? inputDigits.slice(-10) : inputDigits;
+        const storedDigits = normalizePhoneDigits(matched.phone || matched.customer?.phone || '');
+        const storedLast10 = storedDigits.length >= 10 ? storedDigits.slice(-10) : storedDigits;
+
+        if (storedDigits.length > 0) {
+          const isMatch = inputDigits === storedDigits || (storedLast10.length >= 6 && inputLast10 === storedLast10);
+          if (!isMatch) {
+            return {
+              ok: false,
+              code: 'PHONE_MISMATCH',
+              error: 'Phone number verification failed. The entered number does not match this order.'
+            };
+          }
+        } else if (inputLast10.length < 10) {
+          return {
+            ok: false,
+            code: 'PHONE_MISMATCH',
+            error: 'Please enter a valid 10-digit registered mobile number.'
+          };
+        }
+
+        const extractFields = (ord) => {
+          const firstItem = Array.isArray(ord.items) && ord.items.length > 0 ? ord.items[0] : null;
+          const summaryStr = String(ord.items_summary || '').trim();
+          let productName = firstItem?.name || '';
+          if (!productName && summaryStr) {
+            const parenIdx = summaryStr.indexOf('(');
+            productName = (parenIdx > 0 ? summaryStr.slice(0, parenIdx) : summaryStr).trim();
+          }
+          if (!productName) productName = 'Custom Print & Packaging Order';
+
+          let quantityLabel = '';
+          const qtyMatch = summaryStr.match(/(\d[\d,]*\s*(?:pcs|pieces|sheets|boxes|units|nos|copies|rolls|bags))\b/i)
+            || summaryStr.match(/\(x\s*(\d[\d,]*)\)/i)
+            || summaryStr.match(/\bx\s*(\d[\d,]*)\b/i);
+          if (firstItem?.spec) {
+            const specQty = String(firstItem.spec).match(/(\d[\d,]*\s*(?:pcs|pieces|sheets|boxes|units|nos|copies|rolls|bags))\b/i);
+            if (specQty) quantityLabel = specQty[1];
+          }
+          if (!quantityLabel && qtyMatch) {
+            quantityLabel = qtyMatch[1].includes(' ') ? qtyMatch[1] : `${qtyMatch[1]} pcs`;
+          }
+          if (!quantityLabel && firstItem?.qty) {
+            quantityLabel = typeof firstItem.qty === 'number' ? `${firstItem.qty} ${firstItem.qty === 1 ? 'Unit' : 'Units'}` : String(firstItem.qty);
+          }
+          if (!quantityLabel) quantityLabel = '1 Batch';
+
+          const orderDateIso = ord.date || ord.order_date || new Date().toISOString();
+          const baseMs = new Date(orderDateIso).getTime();
+          const expectedIso = ord.expected_delivery || ord.expectedDelivery || (!isNaN(baseMs) ? new Date(baseMs + 5 * 86400000).toISOString() : '');
+
+          return {
+            order_id: ord.order_id || ord.id,
+            status: String(ord.status || 'ORDER RECEIVED').toUpperCase(),
+            customer_name: ord.customer_name || ord.customer?.name || 'Valued Client',
+            city: ord.city || ord.address || 'Sivakasi',
+            address: ord.address || ord.customer?.address || 'Sivakasi, Tamil Nadu',
+            email: ord.email || ord.customer?.email || '',
+            product: productName,
+            quantity: quantityLabel,
+            order_date: orderDateIso,
+            expected_delivery: expectedIso,
+            items_summary: summaryStr || productName,
+            grand_total: Number(ord.grand_total ?? ord.grandTotal ?? ord.subtotal ?? 0),
+            payment_status: ord.paymentStatus || (Number(ord.grand_total || 0) > 0 ? 'Paid' : 'Pending'),
+            payment_mode: ord.payment_mode || 'UPI / Online',
+            courier_partner: ord.courier_partner || '',
+            tracking_number: ord.tracking_number || '',
+            bill_drive_link: ord.bill_drive_link || '',
+            notes: ord.notes || ''
+          };
+        };
+
+        const matchedFields = extractFields(matched);
+        const orderHistory = list
+          .filter(o => {
+            const oDigits = normalizePhoneDigits(o.phone || o.customer?.phone || '');
+            if (!oDigits) return String(o.order_id || o.id || '').trim().toUpperCase() === queryId;
+            const oLast10 = oDigits.length >= 10 ? oDigits.slice(-10) : oDigits;
+            return oDigits === inputDigits || (oLast10.length >= 6 && inputLast10 === oLast10);
+          })
+          .map(o => {
+            const f = extractFields(o);
+            return {
+              order_id: f.order_id,
+              status: f.status,
+              product: f.product,
+              quantity: f.quantity,
+              order_date: f.order_date,
+              expected_delivery: f.expected_delivery,
+              grand_total: f.grand_total
+            };
+          })
+          .sort((a, b) => new Date(b.order_date || 0).getTime() - new Date(a.order_date || 0).getTime());
+
+        let stageLogs = [];
+        try {
+          const logRes = await fetch('/data/order-status-logs.json?_t=' + Date.now());
+          if (logRes.ok) {
+            const logs = await logRes.json();
+            if (Array.isArray(logs)) {
+              stageLogs = logs.filter(l => String(l.order_id || '').trim().toUpperCase() === queryId);
+            }
+          }
+        } catch (_) {}
+
+        return {
+          ok: true,
+          order: {
+            ...matchedFields,
+            status_logs: stageLogs
+          },
+          order_history: orderHistory
+        };
+      }
+
+      window.quickTrack = function(id, phone) {
+        const idInput = document.getElementById('orderIdInput');
+        const phoneInput = document.getElementById('phoneInput');
+        if (idInput) idInput.value = id || '';
+        if (phoneInput) phoneInput.value = phone || '';
+        if (id && phone) {
           window.searchOrderTrack();
+        } else if (phoneInput) {
+          phoneInput.focus();
         }
       };
 
       window.searchOrderTrack = async function() {
-        const input = document.getElementById('orderIdInput');
-        const query = (input?.value || '').trim();
-        if (!query) return;
+        const idInput = document.getElementById('orderIdInput');
+        const phoneInput = document.getElementById('phoneInput');
+        const orderId = (idInput?.value || '').trim();
+        const phone = (phoneInput?.value || '').trim();
 
         const resultsSection = document.getElementById('trackResultsSection');
         const errorSection = document.getElementById('trackErrorSection');
-
         resultsSection.style.display = 'none';
         errorSection.style.display = 'none';
 
-        const btn = document.getElementById('btnTrackOrder');
-        if (btn) btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Searching...';
-
-        const orders = await fetchOrders();
-        if (btn) btn.innerHTML = '<i class="bi bi-crosshair"></i> Track Status';
-
-        const normalizedQuery = query.toLowerCase();
-        const matched = orders.find(o => {
-          const oid = String(o.order_id || o.id || '').toLowerCase();
-          return oid === normalizedQuery || oid.includes(normalizedQuery);
-        });
-
-        if (!matched) {
-          document.getElementById('errorOrderIdQuery').textContent = query;
-          errorSection.style.display = 'block';
-          errorSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (!orderId) {
+          idInput?.focus();
+          return;
+        }
+        if (!phone || normalizePhoneDigits(phone).length < 3) {
+          showTrackError('Phone Number Required', 'Please enter your registered phone number to verify and view order status.');
+          phoneInput?.focus();
           return;
         }
 
-        renderMatchedOrder(matched);
-      };
+        const btn = document.getElementById('btnTrackOrder');
+        const originalBtnHtml = '<i class="bi bi-search" aria-hidden="true"></i><span>Track Order</span>';
+        if (btn) {
+          btn.disabled = true;
+          btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span><span>Verifying...</span>';
+        }
 
-      function renderMatchedOrder(o) {
-        const resultsSection = document.getElementById('trackResultsSection');
-        const orderId = o.order_id || o.id || 'N/A';
-        const rawStatus = (o.status || 'NEW').toUpperCase();
+        try {
+          let payload = null;
+          let historyList = [];
+          let apiReachable = false;
 
-        document.getElementById('displayOrderId').textContent = orderId;
-        document.getElementById('displayCustomerName').textContent = o.customer_name || 'Valued Customer';
-        document.getElementById('displayCustomerCity').textContent = o.city || o.address || 'Sivakasi';
-        
-        let dateStr = 'Recent';
-        if (o.date) {
           try {
-            dateStr = new Date(o.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-          } catch (_) {
-            dateStr = String(o.date).split('T')[0];
+            const res = await fetch('/api/track-order', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ order_id: orderId, phone })
+            });
+            if (res.status !== 404 || res.headers.get('content-type')?.includes('application/json')) {
+              apiReachable = true;
+              const json = await res.json();
+              if (!res.ok || !json.success) {
+                const title = json.code === 'PHONE_MISMATCH'
+                  ? 'Phone Number Verification Failed'
+                  : (json.code === 'NOT_FOUND' ? 'Tracking ID Not Found' : 'Verification Required');
+                showTrackError(title, json.error || 'Unable to verify this order.');
+                return;
+              }
+              payload = json.order;
+              historyList = Array.isArray(json.order_history) ? json.order_history : [];
+            }
+          } catch (_) {}
+
+          if (!apiReachable) {
+            const fallback = await verifyStaticFallback(orderId, phone);
+            if (!fallback.ok) {
+              const title = fallback.code === 'PHONE_MISMATCH' ? 'Phone Number Verification Failed' : 'Tracking ID Not Found';
+              showTrackError(title, fallback.error);
+              return;
+            }
+            payload = fallback.order;
+            historyList = Array.isArray(fallback.order_history) ? fallback.order_history : [];
+          }
+
+          if (payload) {
+            renderMatchedOrder(payload, historyList, phone);
+          }
+        } catch (err) {
+          showTrackError('Lookup Error', 'Could not reach the order server right now. Please try again in a moment.');
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = originalBtnHtml;
           }
         }
-        document.getElementById('displayOrderDate').textContent = dateStr;
+      };
 
-        document.getElementById('displayItemsSummary').textContent = o.items_summary || 'Custom Commercial Print & Packaging Order';
-        document.getElementById('displayItemsNotes').textContent = o.notes ? `Special Notes: ${o.notes}` : 'Standard Sivakasi Factory Tolerances & Inspection Guaranteed';
+      const SUB_STORAGE_KEY = 'smcg_mock_email_subscriptions';
+      const FEEDBACK_STORAGE_KEY = 'smcg_order_feedback';
+      let currentTrackedOrderId = '';
+      let currentVerifiedPhone = '';
+      let currentFeedbackCategory = 'Print Quality';
+      let currentFeedbackEntries = [];
 
-        const grandTotal = Number(o.grand_total ?? o.grandTotal ?? o.subtotal ?? 0);
-        document.getElementById('displayGrandTotal').textContent = `₹${grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
-        document.getElementById('displayPaymentStatus').textContent = o.paymentStatus || (o.grand_total > 0 ? 'Verified' : 'Pending');
-        document.getElementById('displayPaymentMode').textContent = o.payment_mode || 'UPI / RTGS / Bank Transfer';
-        document.getElementById('displayDeliveryAddress').textContent = o.address ? `${o.address}, ${o.city || 'Tamil Nadu'}` : 'Factory Direct Sivakasi';
+      function readEmailSubs() {
+        try {
+          const raw = localStorage.getItem(SUB_STORAGE_KEY);
+          return raw ? JSON.parse(raw) : {};
+        } catch (_) {
+          return {};
+        }
+      }
 
-        // Shipping Details
-        const courierPartner = o.courier_partner || (rawStatus === 'SHIPPED' || rawStatus === 'DELIVERED' || rawStatus === 'COMPLETED' ? 'ST Courier / Professional' : 'ST Courier (Scheduled)');
-        const trackingNo = o.tracking_number || (rawStatus === 'SHIPPED' || rawStatus === 'DELIVERED' || rawStatus === 'COMPLETED' ? `STC-SVK-${orderId.replace(/\D/g, '') || '94431'}` : 'Will be assigned upon dispatch');
+      function writeEmailSubs(map) {
+        try {
+          localStorage.setItem(SUB_STORAGE_KEY, JSON.stringify(map));
+        } catch (_) {}
+      }
+
+      function syncSubscriptionUi(order) {
+        const toggle = document.getElementById('subscribeUpdatesToggle');
+        const form = document.getElementById('subscribeEmailForm');
+        const emailInput = document.getElementById('subscribeEmailInput');
+        const hint = document.getElementById('subscribeStatusHint');
+        const feedbackBox = document.getElementById('subscribeFeedbackBox');
+        const feedbackText = document.getElementById('subscribeFeedbackText');
+        if (!toggle || !form || !emailInput || !hint || !feedbackBox || !feedbackText) return;
+
+        const subs = readEmailSubs();
+        const existingSub = subs[order.order_id] || null;
+        const savedDefaultEmail = subs.__lastEmail || order.email || '';
+
+        if (existingSub && existingSub.enabled && existingSub.email) {
+          toggle.checked = true;
+          form.style.display = 'flex';
+          emailInput.value = existingSub.email;
+          hint.textContent = 'Active';
+          feedbackBox.style.display = 'flex';
+          feedbackText.textContent = `Mock email alerts enabled for ${existingSub.email} on ${order.order_id}.`;
+        } else {
+          toggle.checked = false;
+          form.style.display = 'none';
+          emailInput.value = savedDefaultEmail;
+          hint.textContent = 'Off';
+          feedbackBox.style.display = 'none';
+          feedbackText.textContent = '';
+        }
+
+        toggle.onchange = () => {
+          if (toggle.checked) {
+            form.style.display = 'flex';
+            hint.textContent = 'Enter email';
+            if (!emailInput.value && savedDefaultEmail) {
+              emailInput.value = savedDefaultEmail;
+            }
+            if (emailInput.value && emailInput.checkValidity()) {
+              window.saveMockEmailSubscription();
+            } else {
+              emailInput.focus();
+            }
+          } else {
+            const currentSubs = readEmailSubs();
+            delete currentSubs[currentTrackedOrderId];
+            writeEmailSubs(currentSubs);
+            form.style.display = 'none';
+            hint.textContent = 'Off';
+            feedbackBox.style.display = 'none';
+            feedbackText.textContent = '';
+          }
+        };
+      }
+
+      window.saveMockEmailSubscription = function() {
+        const emailInput = document.getElementById('subscribeEmailInput');
+        const hint = document.getElementById('subscribeStatusHint');
+        const feedbackBox = document.getElementById('subscribeFeedbackBox');
+        const feedbackText = document.getElementById('subscribeFeedbackText');
+        const toggle = document.getElementById('subscribeUpdatesToggle');
+        if (!emailInput || !currentTrackedOrderId) return;
+
+        const email = emailInput.value.trim();
+        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          emailInput.focus();
+          hint.textContent = 'Valid email required';
+          return;
+        }
+
+        const subs = readEmailSubs();
+        subs[currentTrackedOrderId] = {
+          enabled: true,
+          email,
+          order_id: currentTrackedOrderId,
+          subscribed_at: new Date().toISOString()
+        };
+        subs.__lastEmail = email;
+        writeEmailSubs(subs);
+
+        if (toggle) toggle.checked = true;
+        if (hint) hint.textContent = 'Active';
+        if (feedbackBox && feedbackText) {
+          feedbackBox.style.display = 'flex';
+          feedbackText.textContent = `Subscribed (mock email): status updates for ${currentTrackedOrderId} will be sent to ${email}.`;
+        }
+      };
+
+      window.selectHistoryOrder = function(orderId) {
+        if (!orderId) return;
+        const idInput = document.getElementById('orderIdInput');
+        const phoneInput = document.getElementById('phoneInput');
+        if (idInput) idInput.value = orderId;
+        if (phoneInput && !phoneInput.value && currentVerifiedPhone) {
+          phoneInput.value = currentVerifiedPhone;
+        }
+        window.searchOrderTrack();
+      };
+
+      function getStageDisplayLabel(rawStatus) {
+        const idx = mapStatusToStageIndex(rawStatus);
+        if (idx === -1) return 'Cancelled';
+        return WORKFLOW_STAGES[idx]?.label || 'Order Received';
+      }
+
+      function renderOrderHistory(historyList, activeOrderId) {
+        const section = document.getElementById('orderHistorySection');
+        const tbody = document.getElementById('orderHistoryTableBody');
+        const mobileList = document.getElementById('orderHistoryMobileList');
+        const countEl = document.getElementById('orderHistoryCount');
+        if (!section || !tbody || !mobileList || !countEl) return;
+
+        if (!Array.isArray(historyList) || historyList.length === 0) {
+          section.style.display = 'none';
+          return;
+        }
+
+        countEl.textContent = `${historyList.length} ${historyList.length === 1 ? 'order' : 'orders'}`;
+
+        tbody.innerHTML = historyList.map(item => {
+          const isCurrent = String(item.order_id || '').toUpperCase() === String(activeOrderId || '').toUpperCase();
+          const stageName = getStageDisplayLabel(item.status);
+          const totalNum = Number(item.grand_total || 0);
+          return `
+            <tr class="history-row ${isCurrent ? 'is-current' : ''}" onclick="window.selectHistoryOrder('${escapeHtml(item.order_id)}')">
+              <td class="font-monospace fw-bold">${escapeHtml(item.order_id)}</td>
+              <td>${escapeHtml(item.product)}</td>
+              <td class="font-monospace">${escapeHtml(item.quantity)}</td>
+              <td class="font-monospace">${escapeHtml(formatDisplayDate(item.order_date))}</td>
+              <td class="font-monospace fw-bold">₹${totalNum.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+              <td>${escapeHtml(stageName)}</td>
+              <td class="text-end">
+                <button type="button" class="history-view-btn" onclick="event.stopPropagation(); window.selectHistoryOrder('${escapeHtml(item.order_id)}')">
+                  ${isCurrent ? 'Viewing' : 'View Timeline'}
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        mobileList.innerHTML = historyList.map(item => {
+          const isCurrent = String(item.order_id || '').toUpperCase() === String(activeOrderId || '').toUpperCase();
+          const stageName = getStageDisplayLabel(item.status);
+          const totalNum = Number(item.grand_total || 0);
+          return `
+            <button type="button" class="history-mobile-card ${isCurrent ? 'is-current' : ''}" onclick="window.selectHistoryOrder('${escapeHtml(item.order_id)}')">
+              <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                <span class="font-monospace fw-bold">${escapeHtml(item.order_id)}</span>
+                <span class="small fw-bold" style="color: ${isCurrent ? 'var(--trk-accent)' : 'var(--trk-muted)'};">${escapeHtml(stageName)}</span>
+              </div>
+              <div class="fw-semibold small mb-1">${escapeHtml(item.product)}</div>
+              <div class="small" style="color: var(--trk-muted);">
+                ${escapeHtml(item.quantity)} · ${escapeHtml(formatDisplayDate(item.order_date))} · ₹${totalNum.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </div>
+            </button>
+          `;
+        }).join('');
+
+        section.style.display = 'block';
+      }
+
+      function showTrackError(title, message) {
+        const errorSection = document.getElementById('trackErrorSection');
+        document.getElementById('errorTitle').textContent = title;
+        document.getElementById('errorMessage').textContent = message;
+        errorSection.style.display = 'block';
+        errorSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+
+      function renderMatchedOrder(order, historyList, verifiedPhone) {
+        currentTrackedOrderId = order.order_id || 'N/A';
+        if (verifiedPhone) currentVerifiedPhone = verifiedPhone;
+        const resultsSection = document.getElementById('trackResultsSection');
+        const orderId = order.order_id || 'N/A';
+        const stageIdx = mapStatusToStageIndex(order.status);
+        const isCancelled = stageIdx === -1;
+        const activeStage = isCancelled ? null : WORKFLOW_STAGES[stageIdx];
+
+        document.getElementById('displayOrderId').textContent = orderId;
+        document.getElementById('displayCustomerName').textContent = order.customer_name || 'Valued Client';
+        document.getElementById('displayCustomerCity').textContent = order.city || 'Sivakasi';
+
+        // 4 Core Order Details
+        document.getElementById('displayProductName').textContent = order.product || order.items_summary || 'Custom Print Order';
+        document.getElementById('displayQuantity').textContent = order.quantity || '1 Batch';
+        document.getElementById('displayOrderDate').textContent = formatDisplayDate(order.order_date);
+
+        const expDeliveryEl = document.getElementById('displayExpectedDelivery');
+        if (stageIdx === 6) {
+          expDeliveryEl.textContent = 'Delivered';
+        } else if (isCancelled) {
+          expDeliveryEl.textContent = 'Cancelled';
+        } else {
+          expDeliveryEl.textContent = formatDisplayDate(order.expected_delivery);
+        }
+
+        // Current status readout
+        const statusReadout = document.getElementById('displayStatusBadge');
+        const statusLabel = document.getElementById('displayStatusLabel');
+        statusReadout.classList.remove('is-complete', 'is-cancelled');
+        if (isCancelled) {
+          statusReadout.classList.add('is-cancelled');
+          statusLabel.textContent = 'Cancelled';
+        } else if (stageIdx === 6) {
+          statusReadout.classList.add('is-complete');
+          statusLabel.textContent = activeStage.label;
+        } else {
+          statusLabel.textContent = activeStage.label;
+        }
+
+        // Specs & billing
+        document.getElementById('displayItemsSummary').textContent = order.items_summary || order.product || 'Custom Print & Packaging Order';
+        document.getElementById('displayItemsNotes').textContent = order.notes
+          ? `Special Notes: ${order.notes}`
+          : 'Standard Sivakasi factory press tolerances & inspection applied.';
+
+        const grandTotal = Number(order.grand_total || 0);
+        document.getElementById('displayGrandTotal').textContent = `₹${grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        document.getElementById('displayPaymentStatus').textContent = order.payment_status || 'Verified';
+        document.getElementById('displayPaymentMode').textContent = order.payment_mode || 'UPI / Online';
+        document.getElementById('displayDeliveryAddress').textContent = order.address
+          ? (order.city && !order.address.toLowerCase().includes(order.city.toLowerCase()) ? `${order.address}, ${order.city}` : order.address)
+          : 'Sivakasi, Tamil Nadu';
+
+        // Dispatch & Carrier details
+        const isDispatchedOrLater = stageIdx >= 5;
+        const courierPartner = order.courier_partner || (isDispatchedOrLater ? 'ST Courier / VRL Logistics' : 'ST Courier (Scheduled)');
+        const trackingNo = order.tracking_number || (isDispatchedOrLater ? `STC-SVK-${orderId.replace(/\D/g, '') || '94431'}` : 'Assigned upon dispatch');
         document.getElementById('displayCourierPartner').textContent = courierPartner;
         document.getElementById('displayTrackingNo').textContent = trackingNo;
-        document.getElementById('displayDispatchDate').textContent = rawStatus === 'SHIPPED' || rawStatus === 'DELIVERED' || rawStatus === 'COMPLETED' ? 'Dispatched' : 'Scheduled in 2 - 3 Days';
-        document.getElementById('displayEstimatedDelivery').textContent = rawStatus === 'DELIVERED' || rawStatus === 'COMPLETED' ? 'Delivered to Customer' : '3 - 5 Business Days';
+        document.getElementById('displayDispatchDate').textContent = stageIdx === 6
+          ? 'Delivered to recipient'
+          : (stageIdx === 5 ? 'Dispatched from Sivakasi' : (isCancelled ? 'Order cancelled' : 'Queued after Quality Check'));
 
-        // Links
+        // Action Links
         const waBtn = document.getElementById('btnWhatsAppInquiry');
         if (waBtn) {
-          waBtn.href = `https://wa.me/918438283441?text=Hello%20Sri%20Mahavishnu%20Support!%20I%20am%20inquiring%20about%20Order%20ID%3A%20${encodeURIComponent(orderId)}%20(${encodeURIComponent(rawStatus)})`;
+          const msg = `Hello Sri Mahavishnu Support! I am inquiring about verified Order ID: ${orderId} (Stage: ${activeStage ? activeStage.label : 'Cancelled'}).`;
+          waBtn.href = `https://wa.me/918438283441?text=${encodeURIComponent(msg)}`;
         }
         const invBtn = document.getElementById('btnDownloadInvoice');
         if (invBtn) {
           invBtn.href = `/pages/invoice.html?orderId=${encodeURIComponent(orderId)}`;
         }
 
-        // Stepper Stage Mapping
-        // 1: NEW, 2: CONFIRMED, 3: PRODUCTION, 4: READY, 5: SHIPPED, 6: DELIVERED/COMPLETED
-        let activeStep = 1;
-        let statusBadgeClass = 'bg-primary text-white';
-        let narrativeTitle = 'Order Received & Queued';
-        let narrativeDesc = 'Your order details have been securely recorded. Our pre-press graphics team is inspecting the artwork resolution, bleed dimensions, and die-line coordinates.';
+        // Render 7-Stage Timeline with smooth CSS highlight transition & active step pulse
+        const timelineGrid = document.getElementById('orderTimelineGrid');
+        const stageCounterEl = document.getElementById('timelineStageCounter');
+        const logs = Array.isArray(order.status_logs) ? order.status_logs : [];
 
-        if (rawStatus === 'NEW') {
-          activeStep = 1;
-          statusBadgeClass = 'bg-primary text-white';
-          narrativeTitle = 'Stage 1: Order Queued & Artwork Verification';
-          narrativeDesc = 'Your job specs have been registered. The pre-press team is calibrating plate settings for Heidelberg offset printing.';
-        } else if (rawStatus === 'CONFIRMED') {
-          activeStep = 2;
-          statusBadgeClass = 'bg-info text-dark';
-          narrativeTitle = 'Stage 2: Pre-Press Approval & CTP Plate Imaging';
-          narrativeDesc = 'Artwork verified. Computer-to-Plate (CTP) thermal aluminum plates are imaged and scheduled on the press line.';
-        } else if (rawStatus === 'PRODUCTION') {
-          activeStep = 3;
-          statusBadgeClass = 'bg-warning text-dark';
-          narrativeTitle = 'Stage 3: High-Speed Offset Printing & Finishing';
-          narrativeDesc = 'Your job is currently running on the 4/6-color offset press. Die-cutting, thermal lamination, and UV foil embellishments are in progress.';
-        } else if (rawStatus === 'READY') {
-          activeStep = 4;
-          statusBadgeClass = 'bg-indigo text-white';
-          narrativeTitle = 'Stage 4: Quality Control & Packaging';
-          narrativeDesc = 'Printing and curing completed. Passed 100% density inspection and packed securely into heavy-duty corrugated export cartons.';
-        } else if (rawStatus === 'SHIPPED') {
-          activeStep = 5;
-          statusBadgeClass = 'bg-purple text-white';
-          narrativeTitle = 'Stage 5: Dispatched & In Transit';
-          narrativeDesc = `Handed over to ${courierPartner} under consignment AWB ${trackingNo}. Expected delivery in 24 - 48 hours.`;
-        } else if (rawStatus === 'DELIVERED' || rawStatus === 'COMPLETED') {
-          activeStep = 6;
-          statusBadgeClass = 'bg-success text-white';
-          narrativeTitle = 'Stage 6: Successfully Delivered';
-          narrativeDesc = 'Consignment successfully delivered and signed for. Thank you for partnering with Sri Mahavishnu Colour Graphicz!';
-        }
-
-        const badgeEl = document.getElementById('displayStatusBadge');
-        badgeEl.className = `badge rounded-pill px-3 py-2 fs-6 fw-bold ${statusBadgeClass}`;
-        badgeEl.textContent = rawStatus;
-
-        document.getElementById('statusNarrativeTitle').textContent = narrativeTitle;
-        document.getElementById('statusNarrativeDesc').textContent = narrativeDesc;
-
-        // Update Stepper Progress Bar
-        const percent = Math.min(100, Math.max(16, Math.round(((activeStep - 1) / 5) * 100)));
-        document.getElementById('stepperProgressBar').style.width = `${percent}%`;
-
-        for (let i = 1; i <= 6; i++) {
-          const stepEl = document.getElementById(`step${i}`);
-          if (!stepEl) continue;
-          stepEl.classList.remove('active', 'completed');
-          if (i < activeStep) {
-            stepEl.classList.add('completed');
-          } else if (i === activeStep) {
-            stepEl.classList.add('active');
+        // Map any matching audit timestamps by stage index
+        const stageTimestamps = {};
+        stageTimestamps[0] = formatShortTimestamp(order.order_date);
+        logs.forEach(log => {
+          const logIdx = mapStatusToStageIndex(log.new_status || log.status);
+          if (logIdx >= 0 && (log.timestamp || log.created_at)) {
+            stageTimestamps[logIdx] = formatShortTimestamp(log.timestamp || log.created_at);
           }
+        });
+
+        const progressRatio = isCancelled ? 0 : (stageIdx / (WORKFLOW_STAGES.length - 1)) * 100;
+        const timelineHtml = `
+          <div class="stage-track-bg" aria-hidden="true">
+            <div class="stage-track-fill" id="timelineProgressFill" style="width: 0%; --mobile-progress: 0%;"></div>
+          </div>
+          ${WORKFLOW_STAGES.map((st, idx) => {
+            let ariaStatus = 'Pending';
+            if (!isCancelled) {
+              if (idx < stageIdx) ariaStatus = 'Completed';
+              else if (idx === stageIdx) ariaStatus = 'Current Stage';
+            }
+            const iconClass = (!isCancelled && idx < stageIdx) ? 'bi-check-lg' : st.icon;
+            const timeTxt = stageTimestamps[idx] && idx <= stageIdx ? `<div class="stage-time">${escapeHtml(stageTimestamps[idx])}</div>` : '';
+            return `
+              <div class="stage-node" data-stage-index="${idx}" role="listitem" aria-label="${escapeHtml(st.label)}: ${ariaStatus}">
+                <div class="stage-dot"><i class="bi ${iconClass}" aria-hidden="true"></i></div>
+                <div>
+                  <div class="stage-label">${escapeHtml(st.label)}</div>
+                  <div class="stage-sub">${escapeHtml(st.shortDesc)}</div>
+                  ${timeTxt}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        `;
+        timelineGrid.innerHTML = timelineHtml;
+
+        // Trigger smooth CSS transition from initial state to active stage and progress bar width
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            const fillEl = document.getElementById('timelineProgressFill');
+            if (fillEl) {
+              fillEl.style.width = `${progressRatio}%`;
+              fillEl.style.setProperty('--mobile-progress', `${progressRatio}%`);
+            }
+            if (!isCancelled) {
+              timelineGrid.querySelectorAll('.stage-node').forEach(node => {
+                const idx = Number(node.getAttribute('data-stage-index'));
+                if (idx < stageIdx) {
+                  node.classList.add('is-completed');
+                } else if (idx === stageIdx) {
+                  node.classList.add('is-active');
+                  if (stageIdx === WORKFLOW_STAGES.length - 1) {
+                    node.classList.add('is-delivered');
+                  }
+                }
+              });
+            }
+          });
+        });
+
+        stageCounterEl.textContent = isCancelled ? 'Order Cancelled' : `Stage ${stageIdx + 1} of 7`;
+
+        // Active Stage Narrative
+        const narrativeBox = document.getElementById('stageNarrativeBox');
+        const narrativeIcon = document.getElementById('stageNarrativeIcon');
+        narrativeBox.classList.toggle('is-complete', stageIdx === 6);
+
+        if (isCancelled) {
+          narrativeIcon.innerHTML = '<i class="bi bi-x-octagon" aria-hidden="true"></i>';
+          document.getElementById('statusNarrativeTitle').textContent = 'Order Cancelled';
+          document.getElementById('statusNarrativeDesc').textContent = 'This order has been marked as cancelled. Contact our WhatsApp sales desk if you need to re-order.';
+        } else {
+          narrativeIcon.innerHTML = `<i class="bi ${activeStage.icon}" aria-hidden="true"></i>`;
+          document.getElementById('statusNarrativeTitle').textContent = `${activeStage.label} — Stage ${stageIdx + 1} of 7`;
+          document.getElementById('statusNarrativeDesc').textContent = stageIdx === 5
+            ? `Handed over to ${courierPartner} (AWB: ${trackingNo}). Expected delivery: ${formatDisplayDate(order.expected_delivery)}.`
+            : activeStage.narrative;
         }
+
+        // Audit History Updates
+        const auditWrap = document.getElementById('auditHistoryWrap');
+        const auditList = document.getElementById('auditHistoryList');
+        if (logs.length > 0) {
+          auditWrap.style.display = 'block';
+          auditList.innerHTML = logs.slice(0, 4).map(l => `
+            <div class="audit-mini-item">
+              <span><strong>${escapeHtml(l.new_status || l.status)}</strong>${l.notes ? ` · ${escapeHtml(l.notes)}` : ''}</span>
+              <span class="font-monospace">${escapeHtml(formatDisplayDate(l.timestamp || l.created_at))}</span>
+            </div>
+          `).join('');
+        } else {
+          auditWrap.style.display = 'none';
+        }
+
+        syncSubscriptionUi(order);
+        syncOrderFeedbackUi(order);
+        renderOrderHistory(historyList, orderId);
 
         resultsSection.style.display = 'block';
         resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
 
-      // Check query parameter on load (e.g. ?orderId=SMCG-623859)
+      function readLocalFeedbackMap() {
+        try {
+          const raw = localStorage.getItem(FEEDBACK_STORAGE_KEY);
+          return raw ? JSON.parse(raw) : {};
+        } catch (_) {
+          return {};
+        }
+      }
+
+      function writeLocalFeedbackEntry(orderId, entry) {
+        try {
+          const map = readLocalFeedbackMap();
+          const key = String(orderId || '').toUpperCase();
+          const list = Array.isArray(map[key]) ? map[key] : [];
+          map[key] = [entry, ...list.filter(item => item.id !== entry.id)];
+          localStorage.setItem(FEEDBACK_STORAGE_KEY, JSON.stringify(map));
+        } catch (_) {}
+      }
+
+      function renderFeedbackEntries(list) {
+        const container = document.getElementById('orderFeedbackList');
+        if (!container) return;
+        if (!Array.isArray(list) || list.length === 0) {
+          container.style.display = 'none';
+          container.innerHTML = '';
+          return;
+        }
+        container.innerHTML = `
+          <div class="spec-item-label mb-1">Submitted Feedback (${list.length})</div>
+          ${list.map(item => `
+            <div class="feedback-entry-item">
+              <div class="feedback-entry-meta">
+                <span class="feedback-entry-cat">${escapeHtml(item.category || 'General')}</span>
+                <span class="font-monospace">${escapeHtml(formatDisplayDate(item.submitted_at))}</span>
+              </div>
+              <p class="feedback-entry-comment">${escapeHtml(item.comment)}</p>
+            </div>
+          `).join('')}
+        `;
+        container.style.display = 'flex';
+      }
+
+      function syncOrderFeedbackUi(order) {
+        const orderLabel = document.getElementById('feedbackOrderIdLabel');
+        const textarea = document.getElementById('orderFeedbackTextarea');
+        const charCount = document.getElementById('feedbackCharCount');
+        const alertEl = document.getElementById('orderFeedbackAlert');
+
+        if (orderLabel) orderLabel.textContent = order.order_id || '--';
+        if (textarea) textarea.value = '';
+        if (charCount) charCount.textContent = '0 / 500';
+        if (alertEl) {
+          alertEl.style.display = 'none';
+          alertEl.textContent = '';
+          alertEl.className = 'feedback-status-msg';
+        }
+
+        const serverList = Array.isArray(order.customer_feedback) ? order.customer_feedback : [];
+        const localMap = readLocalFeedbackMap();
+        const localList = Array.isArray(localMap[String(order.order_id || '').toUpperCase()])
+          ? localMap[String(order.order_id || '').toUpperCase()]
+          : [];
+        const seenIds = new Set(serverList.map(x => x.id));
+        currentFeedbackEntries = [...serverList, ...localList.filter(x => !seenIds.has(x.id))]
+          .sort((a, b) => new Date(b.submitted_at || 0).getTime() - new Date(a.submitted_at || 0).getTime());
+
+        renderFeedbackEntries(currentFeedbackEntries);
+      }
+
+      window.selectFeedbackCategory = function(btn) {
+        if (!btn) return;
+        const topic = btn.getAttribute('data-topic') || 'General';
+        currentFeedbackCategory = topic;
+        document.querySelectorAll('.feedback-topic-btn').forEach(el => {
+          const active = el === btn;
+          el.classList.toggle('is-selected', active);
+          el.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+      };
+
+      window.submitOrderFeedback = async function() {
+        const textarea = document.getElementById('orderFeedbackTextarea');
+        const charCount = document.getElementById('feedbackCharCount');
+        const submitBtn = document.getElementById('btnSubmitFeedback');
+        const alertEl = document.getElementById('orderFeedbackAlert');
+        if (!textarea || !currentTrackedOrderId) return;
+
+        const comment = textarea.value.trim();
+        if (comment.length < 3) {
+          if (alertEl) {
+            alertEl.className = 'feedback-status-msg is-error';
+            alertEl.innerHTML = '<i class="bi bi-exclamation-circle" aria-hidden="true"></i><span>Please enter at least 3 characters of feedback before submitting.</span>';
+            alertEl.style.display = 'flex';
+          }
+          textarea.focus();
+          return;
+        }
+
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span><span>Submitting...</span>';
+        }
+
+        let savedEntry = null;
+        try {
+          const res = await fetch('/api/order-feedback', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              order_id: currentTrackedOrderId,
+              phone: currentVerifiedPhone || document.getElementById('phoneInput')?.value || '',
+              category: currentFeedbackCategory,
+              comment
+            })
+          });
+          if (res.ok) {
+            const json = await res.json();
+            if (json.success && json.feedback) {
+              savedEntry = json.feedback;
+              if (Array.isArray(json.all_feedback)) {
+                currentFeedbackEntries = json.all_feedback;
+              }
+            }
+          }
+        } catch (_) {}
+
+        if (!savedEntry) {
+          savedEntry = {
+            id: 'FB-' + Date.now(),
+            order_id: currentTrackedOrderId,
+            category: currentFeedbackCategory,
+            comment,
+            submitted_at: new Date().toISOString()
+          };
+          currentFeedbackEntries = [savedEntry, ...currentFeedbackEntries];
+        }
+
+        writeLocalFeedbackEntry(currentTrackedOrderId, savedEntry);
+        renderFeedbackEntries(currentFeedbackEntries);
+        textarea.value = '';
+        if (charCount) charCount.textContent = '0 / 500';
+
+        if (alertEl) {
+          alertEl.className = 'feedback-status-msg is-success';
+          alertEl.innerHTML = `<i class="bi bi-check-circle-fill" aria-hidden="true"></i><span>Thank you! Your ${escapeHtml(currentFeedbackCategory.toLowerCase())} feedback for ${escapeHtml(currentTrackedOrderId)} has been recorded.</span>`;
+          alertEl.style.display = 'flex';
+        }
+
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = '<i class="bi bi-chat-square-text" aria-hidden="true"></i><span>Submit Feedback</span>';
+        }
+      };
+
       document.addEventListener('DOMContentLoaded', () => {
+        const fbTextarea = document.getElementById('orderFeedbackTextarea');
+        const fbCount = document.getElementById('feedbackCharCount');
+        if (fbTextarea && fbCount) {
+          fbTextarea.addEventListener('input', () => {
+            fbCount.textContent = `${fbTextarea.value.length} / 500`;
+          });
+        }
+
         const urlParams = new URLSearchParams(window.location.search);
         const orderIdParam = urlParams.get('orderId') || urlParams.get('id');
-        if (orderIdParam) {
-          const input = document.getElementById('orderIdInput');
-          if (input) {
-            input.value = orderIdParam;
+        const phoneParam = urlParams.get('phone');
+        const idInput = document.getElementById('orderIdInput');
+        const phoneInput = document.getElementById('phoneInput');
+
+        if (orderIdParam && idInput) {
+          idInput.value = orderIdParam;
+          if (phoneParam && phoneInput) {
+            phoneInput.value = phoneParam;
             window.searchOrderTrack();
+          } else if (phoneInput) {
+            phoneInput.focus();
           }
         }
       });
     })();
   </script>
 </body>
+
 </html>

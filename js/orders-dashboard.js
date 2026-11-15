@@ -11510,15 +11510,13 @@ import { SEED_PRODUCTS } from "./seed-catalog.js";
     if (sections.length === 0 && pageKey === 'home') {
       sections = [
         { id: 'heroDeckSection', name: 'Hero Section (Deck)', type: 'hero', order: 1, active: true },
-        { id: 'smcgHeroBannerSlider', name: 'Hero Promotional Banner Slider', type: 'banner_slider', order: 2, active: true },
-        { id: 'about', name: 'Our Story & Experience Stats', type: 'story_stats', order: 3, active: true },
-        { id: 'clients', name: 'Our Esteemed Clients & Brands', type: 'marquee_logos', order: 4, active: true },
-        { id: 'impactfulWorkSection', name: 'Showcasing Our Most Impactful Work', type: 'portfolio_stack', order: 5, active: true },
-        { id: 'services', name: 'Our Services & Specialized Divisions', type: 'services_list', order: 6, active: true },
-        { id: 'promoStripSection', name: 'Festive Bulk Discount Strip', type: 'promo_strip', kicker: '{ Festive Bulk Discount Strip }', heading: 'Flat 10% Off on Bulk Offset Printing Orders Above ₹25,000', subtitle: 'Special Sivakasi Factory Direct Rates', description: 'Use coupon code FESTIVEPRINT at checkout or contact our sales desk.', cta_primary_text: 'Inquire Now', cta_primary_link: '/pages/contact.html', order: 7, active: true },
-        { id: 'howWeWorkSection', name: 'Strategic Execution (7-Stage Process)', type: 'process_workflow', order: 8, active: true },
-        { id: 'site-cta-section', name: 'Call to Action Banner', type: 'cta_banner', order: 9, active: true },
-        { id: 'home-seo', name: 'Homepage SEO Metadata', type: 'seo_metadata', order: 10, active: true }
+        { id: 'about', name: 'Our Story & Experience Stats', type: 'story_stats', order: 2, active: true },
+        { id: 'clients', name: 'Our Esteemed Clients & Brands', type: 'marquee_logos', order: 3, active: true },
+        { id: 'impactfulWorkSection', name: 'Showcasing Our Most Impactful Work', type: 'portfolio_stack', order: 4, active: true },
+        { id: 'services', name: 'Our Services & Specialized Divisions', type: 'services_list', order: 5, active: true },
+        { id: 'howWeWorkSection', name: 'Strategic Execution (7-Stage Process)', type: 'process_workflow', order: 6, active: true },
+        { id: 'site-cta-section', name: 'Call to Action Banner', type: 'cta_banner', order: 7, active: true },
+        { id: 'home-seo', name: 'Homepage SEO Metadata', type: 'seo_metadata', order: 8, active: true }
       ];
       if (!data.pages) data.pages = {};
       data.pages.home = { ...(data.pages.home || {}), sections };
