@@ -1918,6 +1918,14 @@ _Please confirm production schedule and dispatch details._`;
 }
 
 // Global initialization
-document.addEventListener("DOMContentLoaded", () => {
-  window.smcgCart = new SMCGCart();
-});
+const initCartEngine = () => {
+  if (!window.smcgCart) {
+    window.smcgCart = new SMCGCart();
+  }
+};
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initCartEngine);
+} else {
+  initCartEngine();
+}

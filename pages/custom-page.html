@@ -5,17 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title id="customPageMetaTitle">Page | Sri Mahavishnu Colour Graphicz</title>
   <meta name="description" id="customPageMetaDesc" content="Sri Mahavishnu Colour Graphicz - Sivakasi Printing & Packaging">
-  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
 
   <!-- Fonts & Icons -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"
+    integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
   
   <!-- CSS -->
   <link rel="stylesheet" href="/css/main.css">
   <link rel="stylesheet" href="/css/pages.css">
+  <link rel="stylesheet" href="/css/responsive.css">
+  <link rel="stylesheet" href="/css/navbar.css">
 
   <style>
     .cms-page-wrapper {
@@ -48,25 +52,88 @@
       color: #0f172a;
       margin-bottom: 16px;
     }
+    body.dark-mode .cms-page-card {
+      background: #181a1f;
+      border-color: rgba(248, 247, 242, 0.12);
+      color: #f8f7f2;
+    }
+    body.dark-mode .cms-page-content {
+      color: #cbd5e1;
+    }
+    body.dark-mode .cms-page-badge {
+      background: #23262e;
+      color: #f8f7f2;
+    }
+    body.dark-mode #cmsPageTitle,
+    body.dark-mode #pageBreadcrumbTitle,
+    body.dark-mode #cmsPageDate {
+      color: #f8f7f2 !important;
+    }
   </style>
 </head>
-<body class="bg-light">
+<body>
+  <!-- Global Interactive Dot-Grid Canvas Background -->
+  <canvas id="globalDotGridCanvas"></canvas>
 
-  <!-- Store Header & Navigation -->
-  <header class="site-header" style="background: #0f172a; padding: 14px 20px;">
-    <div class="site-container d-flex justify-content-between align-items-center" style="display: flex; justify-content: space-between; align-items: center; max-width: 1200px; margin: 0 auto;">
-      <a href="/" class="brand-link" style="display: flex; align-items: center; gap: 12px; text-decoration: none; color: #ffffff;">
-        <span style="background: #ff5426; color: #ffffff; width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 18px;">V</span>
-        <div>
-          <div style="font-weight: 800; font-size: 16px; letter-spacing: -0.02em;">Sri Mahavishnu</div>
-          <div style="font-size: 11px; opacity: 0.7; letter-spacing: 0.05em; text-transform: uppercase;">Colour Graphicz • Sivakasi</div>
-        </div>
+  <!-- Site Navigation Header -->
+  <header class="site-header" id="top">
+    <div class="site-container header-row">
+      <a class="brand" href="/index.html" aria-label="Sri Mahavishnu Colour Graphicz home">
+        <span class="brand-mark">
+          <img src="/assets/images/logo/colour-graphicz.webp" alt="Sri Mahavishnu Colour Graphicz logo">
+        </span>
+        <span class="brand-copy">
+          <span>Sri Mahavishnu</span>
+          <strong>Colour Graphicz</strong>
+        </span>
       </a>
-      <div style="display: flex; align-items: center; gap: 16px;">
-        <a href="/" style="color: #cbd5e1; text-decoration: none; font-size: 14px; font-weight: 600;">Home</a>
-        <a href="/pages/all-categories.html" style="color: #cbd5e1; text-decoration: none; font-size: 14px; font-weight: 600;">Products</a>
-        <a href="/pages/quotation.html" style="color: #cbd5e1; text-decoration: none; font-size: 14px; font-weight: 600;">Instant Quote</a>
-        <a href="/pages/orders-dashboard.html" style="background: #ff5426; color: #ffffff; text-decoration: none; font-size: 13px; font-weight: 700; padding: 7px 16px; border-radius: 9999px;">Admin Portal</a>
+
+      <div class="navbar-capsule navbar navbar-expand-lg" aria-label="Primary navigation">
+        <div class="collapse navbar-collapse" id="siteNavigation">
+          <ul class="navbar-nav nav-links">
+            <li class="nav-item"><a class="nav-link" href="/index.html">Home</a></li>
+            <li class="nav-item"><a class="nav-link" href="/pages/about.html">About</a></li>
+            <li class="nav-item"><a class="nav-link" href="/pages/services.html">Services</a></li>
+            <li class="nav-item"><a class="nav-link" href="/pages/all-categories.html">All Categories</a></li>
+            <li class="nav-item"><a class="nav-link" href="/pages/portfolio.html">Portfolio</a></li>
+            <li class="nav-item"><a class="nav-link" href="/pages/track-order.html">Track Order</a></li>
+            <li class="nav-item"><a class="nav-link" href="/pages/contact.html">Contact Us</a></li>
+          </ul>
+          <a class="quote-button" href="/pages/quotation.html">Get a Free Quotation <i class="bi bi-arrow-up-right"></i></a>
+        </div>
+      </div>
+
+      <div class="utility-tray header-actions" aria-label="Controls">
+        <button type="button" class="header-cart-btn nav-cart-btn" data-bs-toggle="offcanvas"
+          data-bs-target="#smcgCartOffcanvas" aria-label="View Cart" title="View Cart">
+          <i class="bi bi-bag-check-fill"></i>
+          <span class="cart-label">Cart</span>
+          <span class="nav-cart-badge" id="navCartBadge">0</span>
+        </button>
+
+        <button class="mobile-menu-btn nav-toggle" type="button" data-bs-toggle="collapse"
+          data-bs-target="#siteNavigation" aria-controls="siteNavigation" aria-expanded="false"
+          aria-label="Toggle navigation">
+          <i class="bi bi-list"></i>
+          <span class="menu-text">Menu</span>
+        </button>
+
+        <button class="theme-toggle" type="button" id="themeToggleBtn" aria-label="Toggle dark mode"
+          title="Toggle dark mode">
+          <i class="bi bi-moon-stars-fill"></i>
+        </button>
+
+        <div class="flip-clock" aria-label="Current India time">
+          <span class="clock-zone">IST</span>
+          <div class="clock-digits" id="indiaClock" data-value="095514">
+            <span class="clock-digit">0</span><span class="clock-digit">9</span>
+            <span class="clock-separator">:</span>
+            <span class="clock-digit">5</span><span class="clock-digit">5</span>
+            <span class="clock-separator">:</span>
+            <span class="clock-digit">1</span><span class="clock-digit">4</span>
+          </div>
+          <span class="clock-meridiem" id="clockMeridiem">AM</span>
+        </div>
       </div>
     </div>
   </header>
@@ -174,5 +241,13 @@
       }
     })();
   </script>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+    integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+  <script type="module" src="/js/theme.js"></script>
+  <script type="module" src="/js/clock.js"></script>
+  <script type="module" src="/js/canvas.js"></script>
+  <script type="module" src="/js/navbar.js"></script>
+  <script type="module" src="/js/cart.js"></script>
 </body>
 </html>
