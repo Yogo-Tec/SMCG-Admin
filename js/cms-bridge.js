@@ -19,21 +19,41 @@
    */
   function normalizeDriveUrl(url) {
     if (!url || typeof url !== 'string') return '';
-    const trimmed = url.trim();
-    if (trimmed.includes('google.com') && (trimmed.includes('/file/d/') || trimmed.includes('id='))) {
-      let fileId = '';
-      const match1 = trimmed.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
-      if (match1 && match1[1]) fileId = match1[1];
-      else {
-        const match2 = trimmed.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-        if (match2 && match2[1]) fileId = match2[1];
+    let str = url.trim();
+    // Strip iframe tags if embed code pasted
+    const iframeMatch = str.match(/src=["']([^"']+)["']/i);
+    if (iframeMatch) str = iframeMatch[1].trim();
+
+    try {
+      if (str.includes('%2F') || str.includes('%3A') || str.includes('%3D')) {
+        str = decodeURIComponent(str);
       }
-      if (fileId) {
-        return `https://drive.google.com/thumbnail?id=${fileId}&sz=w1600`;
+    } catch (_) {}
+
+    let fileId = '';
+    const matchFileD = str.match(/(?:\/file(?:\/u\/\d+)?\/d\/|\/d\/)([a-zA-Z0-9_-]{15,65})/i);
+    if (matchFileD) {
+      fileId = matchFileD[1];
+    } else {
+      const matchId = str.match(/[?&]id=([a-zA-Z0-9_-]{15,65})/i);
+      if (matchId) {
+        fileId = matchId[1];
+      } else {
+        const matchUserContent = str.match(/googleusercontent\.com\/(?:[a-zA-Z0-9_/-]*\/)?d\/([a-zA-Z0-9_-]{15,65})/i);
+        if (matchUserContent) {
+          fileId = matchUserContent[1];
+        } else if (!str.includes('/') && !str.includes('?') && !str.includes('.') && /^[a-zA-Z0-9_-]{20,60}$/.test(str)) {
+          fileId = str;
+        }
       }
     }
-    return trimmed;
+
+    if (fileId) {
+      return `/api/drive-image?id=${fileId}`;
+    }
+    return str;
   }
+  window.normalizeGoogleDriveUrl = normalizeDriveUrl;
 
   function escapeHtml(str) {
     if (!str) return '';
@@ -574,39 +594,30 @@
       letter-spacing: -0.01em;
     `;
 
-    const itemHtml = `
-      <span class="smcg-ribbon-item">
-        <span class="smcg-ribbon-msg">${escapeHtml(ann.text)}</span>
-        ${ann.link ? `
-          <a href="${escapeHtml(ann.link)}" class="ribbon-cta-btn" style="
-            background: rgba(255, 255, 255, 0.15);
-            color: ${textCol};
-            text-decoration: none;
-            padding: 2px 10px;
-            border-radius: 9999px;
-            font-size: 0.76rem;
-            font-weight: 700;
-            border: 1px solid rgba(255,255,255,0.25);
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            transition: all 0.2s ease;
-            margin-left: 10px;
-          ">
-            <span>Explore Now</span>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-          </a>
-        ` : ''}
-      </span>
-    `;
-
     ribbon.innerHTML = `
       <div class="smcg-ribbon-wrapper ribbon-text">
         <div class="smcg-ribbon-ticker-content">
-          <div class="smcg-ribbon-track">
-            ${itemHtml}
-            ${itemHtml.replace('class="smcg-ribbon-item"', 'class="smcg-ribbon-item" aria-hidden="true"')}
-          </div>
+          <span class="smcg-ribbon-msg">${escapeHtml(ann.text)}</span>
+          ${ann.link ? `
+            <a href="${escapeHtml(ann.link)}" class="ribbon-cta-btn" style="
+              background: rgba(255, 255, 255, 0.15);
+              color: ${textCol};
+              text-decoration: none;
+              padding: 2px 10px;
+              border-radius: 9999px;
+              font-size: 0.76rem;
+              font-weight: 700;
+              border: 1px solid rgba(255,255,255,0.25);
+              display: inline-flex;
+              align-items: center;
+              gap: 4px;
+              transition: all 0.2s ease;
+              margin-left: 10px;
+            ">
+              <span>Explore Now</span>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </a>
+          ` : ''}
         </div>
       </div>
       <button type="button" class="smcg-ribbon-close-btn" aria-label="Dismiss Announcement" style="
@@ -1065,6 +1076,30 @@
   }
 
   /**
+   * Render Direct WhatsApp Floating Action Button (FAB) for instant sales inquiries
+   */
+  function renderWhatsAppFab() {
+    if (document.getElementById('smcgWhatsappFab')) return;
+
+    const fab = document.createElement('a');
+    fab.id = 'smcgWhatsappFab';
+    fab.className = 'smcg-whatsapp-fab';
+    fab.href = 'https://wa.me/918438283441?text=Hello%20Sri%20Mahavishnu%20Colour%20Graphicz!%20I%20would%20like%20to%20inquire%20about%20printing%20and%20packaging%20quotes.';
+    fab.target = '_blank';
+    fab.rel = 'noopener noreferrer';
+    fab.setAttribute('aria-label', 'Direct WhatsApp Chat for Instant Sales Inquiries');
+    fab.setAttribute('title', 'Direct WhatsApp Sales Inquiry');
+
+    fab.innerHTML = `
+      <span class="smcg-whatsapp-pulse"></span>
+      <i class="bi bi-whatsapp"></i>
+      <span class="smcg-whatsapp-label">WhatsApp Sales</span>
+    `;
+
+    document.body.appendChild(fab);
+  }
+
+  /**
    * Apply full CMS content payload to DOM
    */
   function applyCmsPayload(data) {
@@ -1080,10 +1115,11 @@
       renderAnnouncementRibbon(data.settings.announcement_bar);
     }
 
-    // 3. Render ongoing offer popup modal
+    // 3. Render ongoing offer popup modal & WhatsApp FAB
     if (data.settings && data.settings.promo_popup) {
       renderOfferPopup(data.settings.promo_popup);
     }
+    renderWhatsAppFab();
 
     // 4. Hydrate Homepage Section Builder
     if (Array.isArray(data.sections)) {
@@ -1634,6 +1670,7 @@
   };
 
   const initAllCms = () => {
+    renderWhatsAppFab();
     hydrateCmsContent();
     hydrateWebsiteContent();
   };

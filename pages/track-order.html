@@ -1,0 +1,717 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Track your printing, carton, and packaging orders in real-time. Check production progression, plate making, finishing, and live courier tracking from Sri Mahavishnu Colour Graphicz Sivakasi.">
+  <title>Real-Time Order Tracking | Sri Mahavishnu Colour Graphicz</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Bootstrap 5 CSS & Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"
+    integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/responsive.css">
+  <link rel="stylesheet" href="/css/navbar.css">
+
+  <style>
+    .track-hero {
+      background: linear-gradient(180deg, #16171b 0%, #1e2025 100%);
+      color: #ffffff;
+      padding: 60px 0 45px;
+      position: relative;
+      overflow: hidden;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .track-hero::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 50% 20%, rgba(160, 237, 50, 0.12) 0%, transparent 60%);
+      pointer-events: none;
+    }
+    .track-search-card {
+      background: #ffffff;
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.1);
+      border: 1px solid rgba(27, 28, 31, 0.08);
+      margin-top: -30px;
+      position: relative;
+      z-index: 10;
+    }
+    body.dark-mode .track-search-card {
+      background: #1e2025;
+      border-color: rgba(255, 255, 255, 0.12);
+      color: #f1f5f9;
+    }
+    .stepper-wrapper {
+      display: flex;
+      justify-content: space-between;
+      position: relative;
+      margin: 40px 0 20px;
+    }
+    .stepper-wrapper::before {
+      content: "";
+      position: absolute;
+      top: 20px;
+      left: 30px;
+      right: 30px;
+      height: 4px;
+      background: #e2e8f0;
+      z-index: 1;
+    }
+    body.dark-mode .stepper-wrapper::before {
+      background: #334155;
+    }
+    .stepper-progress-bar {
+      position: absolute;
+      top: 20px;
+      left: 30px;
+      height: 4px;
+      background: linear-gradient(90deg, #10b981 0%, #059669 100%);
+      z-index: 2;
+      transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .stepper-step {
+      position: relative;
+      z-index: 3;
+      text-align: center;
+      flex: 1;
+    }
+    .step-circle {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 3px solid #cbd5e1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 1.1rem;
+      color: #64748b;
+      transition: all 0.3s ease;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+    }
+    body.dark-mode .step-circle {
+      background: #1e2025;
+      border-color: #475569;
+      color: #94a3b8;
+    }
+    .stepper-step.completed .step-circle {
+      background: #10b981;
+      border-color: #10b981;
+      color: #ffffff;
+    }
+    .stepper-step.active .step-circle {
+      background: #ffffff;
+      border-color: #ff5426;
+      color: #ff5426;
+      box-shadow: 0 0 0 5px rgba(255, 84, 38, 0.2);
+    }
+    body.dark-mode .stepper-step.active .step-circle {
+      background: #1e2025;
+    }
+    .step-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      margin-top: 10px;
+      color: #475569;
+      line-height: 1.25;
+    }
+    body.dark-mode .step-title {
+      color: #cbd5e1;
+    }
+    .stepper-step.active .step-title {
+      color: #ff5426;
+      font-weight: 800;
+    }
+    .order-info-card {
+      background: #ffffff;
+      border-radius: 18px;
+      border: 1px solid rgba(27, 28, 31, 0.08);
+      padding: 24px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
+    }
+    body.dark-mode .order-info-card {
+      background: #1e2025;
+      border-color: rgba(255, 255, 255, 0.1);
+      color: #f1f5f9;
+    }
+    .sample-order-pill {
+      cursor: pointer;
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      background: rgba(255, 84, 38, 0.08);
+      color: #ea580c;
+      border: 1px solid rgba(255, 84, 38, 0.2);
+      font-weight: 600;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .sample-order-pill:hover {
+      background: #ea580c;
+      color: #ffffff;
+      transform: translateY(-1px);
+    }
+    @media (max-width: 767.98px) {
+      .stepper-wrapper {
+        flex-direction: column;
+        gap: 20px;
+        margin: 20px 0;
+      }
+      .stepper-wrapper::before,
+      .stepper-progress-bar {
+        left: 21px;
+        top: 20px;
+        bottom: 20px;
+        width: 4px;
+        height: auto;
+      }
+      .stepper-step {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        text-align: left;
+      }
+      .step-title {
+        margin-top: 0;
+        font-size: 0.88rem;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <!-- Global Dot-Grid Background Canvas -->
+  <canvas id="globalDotGridCanvas"></canvas>
+
+  <!-- Site Navigation Header -->
+  <header class="site-header" id="top">
+    <div class="site-container header-row">
+      <a class="brand" href="/index.html" aria-label="Sri Mahavishnu Colour Graphicz home">
+        <span class="brand-mark">
+          <img src="/assets/images/logo/colour-graphicz.webp" alt="Sri Mahavishnu Colour Graphicz logo">
+        </span>
+        <span class="brand-copy">
+          <span>Sri Mahavishnu</span>
+          <strong>Colour Graphicz</strong>
+        </span>
+      </a>
+
+      <div class="navbar-capsule navbar navbar-expand-lg" aria-label="Primary navigation">
+        <div class="collapse navbar-collapse" id="siteNavigation">
+          <ul class="navbar-nav nav-links">
+            <li class="nav-item"><a class="nav-link" href="/index.html">Home</a></li>
+            <li class="nav-item"><a class="nav-link" href="/pages/about.html">About</a></li>
+            <li class="nav-item"><a class="nav-link" href="/pages/services.html">Services</a></li>
+            <li class="nav-item"><a class="nav-link" href="/pages/all-categories.html">All Categories</a></li>
+            <li class="nav-item"><a class="nav-link" href="/pages/products.html">Store</a></li>
+            <li class="nav-item"><a class="nav-link active" aria-current="page" href="/pages/track-order.html">Track Order</a></li>
+            <li class="nav-item"><a class="nav-link" href="/pages/contact.html">Contact Us</a></li>
+          </ul>
+          <a class="quote-button" href="/pages/quotation.html">Get a Free Quotation <i class="bi bi-arrow-up-right"></i></a>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" class="header-cart-btn nav-cart-btn" data-bs-toggle="offcanvas"
+          data-bs-target="#smcgCartOffcanvas" aria-label="View Cart" title="View Cart">
+          <i class="bi bi-bag-check-fill"></i>
+          <span class="cart-label">Cart</span>
+          <span class="nav-cart-badge" id="navCartBadge">0</span>
+        </button>
+
+        <button class="mobile-menu-btn nav-toggle" type="button" data-bs-toggle="collapse"
+          data-bs-target="#siteNavigation" aria-controls="siteNavigation" aria-expanded="false"
+          aria-label="Toggle navigation">
+          <i class="bi bi-list"></i>
+          <span class="menu-text">Menu</span>
+        </button>
+
+        <button class="theme-toggle" type="button" id="themeToggleBtn" aria-label="Toggle dark mode" title="Toggle dark mode">
+          <i class="bi bi-moon-stars-fill"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Tracker Hero Banner -->
+    <section class="track-hero">
+      <div class="site-container text-center">
+        <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill mb-3" style="background: rgba(160, 237, 50, 0.15); border: 1px solid rgba(160, 237, 50, 0.3); color: #A0ED32; font-size: 0.82rem; font-weight: 700;">
+          <i class="bi bi-broadcast-pin"></i> Live Sivakasi Factory & Dispatch Status
+        </div>
+        <h1 style="font-family: 'Space Grotesk', sans-serif; font-size: clamp(2rem, 4vw, 3rem); font-weight: 800; letter-spacing: -0.02em; margin-bottom: 12px;">
+          Track Your Print &amp; Packaging Order
+        </h1>
+        <p style="max-width: 680px; margin: 0 auto; opacity: 0.85; font-size: 1.05rem; line-height: 1.6;">
+          Enter your Order ID below to view real-time production stages—pre-press plate verification, Heidelberg press run, die-cutting &amp; finishing, quality inspection, and courier consignment details.
+        </p>
+      </div>
+    </section>
+
+    <!-- Search Input Section -->
+    <section class="site-container">
+      <div class="track-search-card">
+        <form id="trackOrderForm" class="row g-2 align-items-center" onsubmit="event.preventDefault(); window.searchOrderTrack();">
+          <div class="col-lg-9 col-md-8">
+            <div class="input-group input-group-lg">
+              <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-search"></i></span>
+              <input type="text" id="orderIdInput" class="form-control border-start-0 font-monospace fw-bold" placeholder="Enter Order ID (e.g. SMCG-623859, SMCG-TEST-VERIFY, TEST-AUDIT-6905)" required autocomplete="off" style="font-size: 1.05rem;">
+            </div>
+          </div>
+          <div class="col-lg-3 col-md-4">
+            <button type="submit" id="btnTrackOrder" class="btn btn-primary btn-lg w-100 fw-bold d-flex align-items-center justify-content-center gap-2" style="background: linear-gradient(135deg, #ff5426 0%, #ea580c 100%); border: none; border-radius: 12px;">
+              <i class="bi bi-crosshair"></i> Track Status
+            </button>
+          </div>
+        </form>
+
+        <!-- Quick Demo Orders -->
+        <div class="d-flex align-items-center gap-2 flex-wrap mt-3 pt-3 border-top">
+          <span class="extra-small text-muted fw-bold text-uppercase"><i class="bi bi-lightning-fill text-warning me-1"></i>Sample Order IDs:</span>
+          <span class="sample-order-pill" onclick="window.quickTrack('SMCG-623859')">SMCG-623859 (Production)</span>
+          <span class="sample-order-pill" onclick="window.quickTrack('SMCG-TEST-VERIFY')">SMCG-TEST-VERIFY (New Order)</span>
+          <span class="sample-order-pill" onclick="window.quickTrack('TEST-AUDIT-6905')">TEST-AUDIT-6905 (Completed)</span>
+          <span class="sample-order-pill" onclick="window.quickTrack('SMCG-611760')">SMCG-611760</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tracking Results Container -->
+    <section class="site-container my-5" id="trackResultsSection" style="display: none;">
+      <!-- Main Status Card -->
+      <div class="order-info-card mb-4" id="orderMainCard">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 border-bottom pb-3 mb-3">
+          <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+              <span class="badge bg-dark font-monospace px-3 py-2 fs-6 rounded-pill" id="displayOrderId">ORD-XXXX</span>
+              <span class="badge rounded-pill px-3 py-2 fs-6 fw-bold" id="displayStatusBadge">STATUS</span>
+            </div>
+            <div class="small text-muted">
+              Placed on <strong id="displayOrderDate">--</strong> &bull; Customer: <strong id="displayCustomerName">--</strong> (<span id="displayCustomerCity">Sivakasi</span>)
+            </div>
+          </div>
+          <div class="d-flex gap-2 flex-wrap">
+            <a href="#" id="btnWhatsAppInquiry" target="_blank" rel="noopener noreferrer" class="btn btn-outline-success btn-sm rounded-pill px-3 fw-bold d-inline-flex align-items-center gap-1">
+              <i class="bi bi-whatsapp"></i> Chat on WhatsApp
+            </a>
+            <a href="#" id="btnDownloadInvoice" class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-bold d-inline-flex align-items-center gap-1">
+              <i class="bi bi-receipt"></i> View Tax Invoice
+            </a>
+          </div>
+        </div>
+
+        <!-- Visual Stepper Progress Bar -->
+        <div class="stepper-wrapper" id="orderStepperWrap">
+          <div class="stepper-progress-bar" id="stepperProgressBar" style="width: 20%;"></div>
+
+          <div class="stepper-step" id="step1">
+            <div class="step-circle"><i class="bi bi-receipt"></i></div>
+            <div class="step-title">Order Placed<br><small class="text-muted">Payment &amp; Specs</small></div>
+          </div>
+          <div class="stepper-step" id="step2">
+            <div class="step-circle"><i class="bi bi-check2-circle"></i></div>
+            <div class="step-title">Pre-Press Proof<br><small class="text-muted">Plates Confirmed</small></div>
+          </div>
+          <div class="stepper-step" id="step3">
+            <div class="step-circle"><i class="bi bi-printer"></i></div>
+            <div class="step-title">Press &amp; Finishing<br><small class="text-muted">Offset / Die-cut</small></div>
+          </div>
+          <div class="stepper-step" id="step4">
+            <div class="step-circle"><i class="bi bi-box-seam"></i></div>
+            <div class="step-title">Ready for Dispatch<br><small class="text-muted">QC Inspected</small></div>
+          </div>
+          <div class="stepper-step" id="step5">
+            <div class="step-circle"><i class="bi bi-truck"></i></div>
+            <div class="step-title">Dispatched<br><small class="text-muted">In Transit</small></div>
+          </div>
+          <div class="stepper-step" id="step6">
+            <div class="step-circle"><i class="bi bi-house-check"></i></div>
+            <div class="step-title">Delivered<br><small class="text-muted">Completed</small></div>
+          </div>
+        </div>
+
+        <!-- Live Status Narrative Alert -->
+        <div class="alert alert-light border rounded-3 p-3 mt-4 mb-0 d-flex align-items-center gap-3" id="statusNarrativeAlert">
+          <i class="bi bi-info-circle-fill fs-3 text-primary" id="statusNarrativeIcon"></i>
+          <div>
+            <div class="fw-bold text-dark" id="statusNarrativeTitle">Current Stage Details</div>
+            <div class="small text-muted" id="statusNarrativeDesc">Analyzing manufacturing logs...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Two-Column Order Breakdown -->
+      <div class="row g-4">
+        <!-- Left: Items & Specs -->
+        <div class="col-lg-7">
+          <div class="order-info-card h-100">
+            <h5 class="fw-bold mb-3 d-flex align-items-center gap-2">
+              <i class="bi bi-card-checklist text-primary"></i> Job &amp; Item Specifications
+            </h5>
+            <div class="p-3 bg-light rounded-3 mb-3 border">
+              <div class="fw-bold text-dark" id="displayItemsSummary">Custom Packaging / Offset Run</div>
+              <div class="small text-muted mt-1" id="displayItemsNotes">Custom factory specs verified</div>
+            </div>
+
+            <div class="row g-3 small">
+              <div class="col-6">
+                <span class="text-muted d-block">Payment Status:</span>
+                <strong class="text-success" id="displayPaymentStatus">Paid</strong>
+              </div>
+              <div class="col-6">
+                <span class="text-muted d-block">Payment Mode:</span>
+                <strong id="displayPaymentMode">UPI / Online</strong>
+              </div>
+              <div class="col-6">
+                <span class="text-muted d-block">Grand Total:</span>
+                <strong class="fs-6 text-dark font-monospace" id="displayGrandTotal">₹0.00</strong>
+              </div>
+              <div class="col-6">
+                <span class="text-muted d-block">Delivery Destination:</span>
+                <strong id="displayDeliveryAddress">Sivakasi, Tamil Nadu</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Dispatch & Consignment Hub -->
+        <div class="col-lg-5">
+          <div class="order-info-card h-100">
+            <h5 class="fw-bold mb-3 d-flex align-items-center gap-2">
+              <i class="bi bi-truck text-warning"></i> Dispatch &amp; Shipping Hub
+            </h5>
+            <ul class="list-group list-group-flush small">
+              <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                <span class="text-muted">Courier Partner:</span>
+                <strong class="font-monospace" id="displayCourierPartner">ST Courier / VRL</strong>
+              </li>
+              <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                <span class="text-muted">Consignment / AWB No:</span>
+                <strong class="font-monospace text-primary" id="displayTrackingNo">STC-SVK-94431</strong>
+              </li>
+              <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                <span class="text-muted">Dispatch Date:</span>
+                <strong id="displayDispatchDate">Estimated in 2-3 Days</strong>
+              </li>
+              <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                <span class="text-muted">Estimated Delivery:</span>
+                <strong class="text-success" id="displayEstimatedDelivery">3 - 5 Business Days</strong>
+              </li>
+            </ul>
+
+            <div class="mt-3 pt-2 text-center">
+              <a href="https://stcourier.com" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary rounded-pill w-100 fw-bold" id="btnCourierPortal">
+                <i class="bi bi-box-arrow-up-right me-1"></i> Track on Carrier Portal
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Error / Not Found Alert -->
+    <section class="site-container my-4" id="trackErrorSection" style="display: none;">
+      <div class="alert alert-warning border border-warning rounded-4 p-4 text-center">
+        <i class="bi bi-exclamation-triangle-fill fs-1 text-warning d-block mb-2"></i>
+        <h5 class="fw-bold text-dark">Order ID Not Found</h5>
+        <p class="text-muted small mb-3">
+          We could not find an active production or dispatch record matching "<strong id="errorOrderIdQuery"></strong>". Please double check your order receipt or quotation email.
+        </p>
+        <div class="d-flex justify-content-center gap-2">
+          <a href="https://wa.me/918438283441?text=Hello%20Sri%20Mahavishnu%20Support!%20I%20need%20help%20tracking%20my%20order." target="_blank" rel="noopener noreferrer" class="btn btn-success btn-sm rounded-pill px-3 fw-bold">
+            <i class="bi bi-whatsapp me-1"></i> Ask Sales on WhatsApp
+          </a>
+          <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="document.getElementById('orderIdInput').focus()">
+            Try Another ID
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Canonical Footer -->
+  <footer class="site-footer mt-5" style="background: #111214; color: #94a3b8; padding: 50px 0 30px; border-top: 1px solid rgba(255,255,255,0.08);">
+    <div class="site-container">
+      <div class="row g-4 mb-4">
+        <div class="col-lg-4 col-md-6">
+          <h4 class="text-white fw-bold mb-3" style="font-family: 'Space Grotesk', sans-serif;">Sri Mahavishnu Colour Graphicz</h4>
+          <p class="small" style="line-height: 1.7;">
+            Sivakasi's trusted manufacturing press for custom mono cartons, rigid luxury gift boxes, corrugated packaging, roll labels, and commercial corporate printing.
+          </p>
+          <div class="small text-white-50">
+            <i class="bi bi-geo-alt-fill text-danger me-1"></i> 2/782-B, PKSA Arumugam Road, Sivakasi - 626123
+          </div>
+        </div>
+        <div class="col-lg-2 col-md-3 col-6">
+          <h6 class="text-white fw-bold mb-3">Quick Links</h6>
+          <ul class="list-unstyled small d-flex flex-column gap-2">
+            <li><a href="/index.html" class="text-muted text-decoration-none">Home</a></li>
+            <li><a href="/pages/services.html" class="text-muted text-decoration-none">Services</a></li>
+            <li><a href="/pages/all-categories.html" class="text-muted text-decoration-none">All Categories</a></li>
+            <li><a href="/pages/products.html" class="text-muted text-decoration-none">Product Store</a></li>
+            <li><a href="/pages/track-order.html" class="text-white text-decoration-none fw-bold">Track Order</a></li>
+          </ul>
+        </div>
+        <div class="col-lg-2 col-md-3 col-6">
+          <h6 class="text-white fw-bold mb-3">Customer Support</h6>
+          <ul class="list-unstyled small d-flex flex-column gap-2">
+            <li><a href="/pages/quotation.html" class="text-muted text-decoration-none">Get Quotation</a></li>
+            <li><a href="/pages/contact.html" class="text-muted text-decoration-none">Contact Us</a></li>
+            <li><a href="/pages/admin.html" class="text-muted text-decoration-none">Admin Login</a></li>
+            <li><a href="https://wa.me/918438283441" target="_blank" rel="noopener noreferrer" class="text-success text-decoration-none fw-bold"><i class="bi bi-whatsapp"></i> +91 84382 83441</a></li>
+          </ul>
+        </div>
+        <div class="col-lg-4 col-md-12">
+          <h6 class="text-white fw-bold mb-3">Instant WhatsApp Assistance</h6>
+          <p class="small mb-3">Need instant help with your job status, die-line templates, or custom quote?</p>
+          <a href="https://wa.me/918438283441?text=Hello%20Sri%20Mahavishnu%20Colour%20Graphicz!%20I%20would%20like%20to%20inquire%20about%20printing%20and%20packaging%20quotes." target="_blank" rel="noopener noreferrer" class="btn btn-success rounded-pill px-4 py-2 fw-bold d-inline-flex align-items-center gap-2">
+            <i class="bi bi-whatsapp fs-5"></i> Open WhatsApp Sales Chat
+          </a>
+        </div>
+      </div>
+      <div class="border-top pt-3 text-center extra-small text-muted" style="border-color: rgba(255,255,255,0.06) !important;">
+        &copy; 2026 Sri Mahavishnu Colour Graphicz. All Rights Reserved. Sivakasi, Tamil Nadu, India.
+      </div>
+    </div>
+  </footer>
+
+  <!-- Shopping Cart Offcanvas Container -->
+  <div class="offcanvas offcanvas-end" tabindex="-1" id="smcgCartOffcanvas" aria-labelledby="smcgCartOffcanvasLabel">
+    <div class="offcanvas-header border-bottom">
+      <h5 class="offcanvas-title fw-bold" id="smcgCartOffcanvasLabel">
+        <i class="bi bi-bag-check-fill text-primary me-2"></i> Your Print Cart
+      </h5>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+    </div>
+    <div class="offcanvas-body" id="cartDrawerBody">
+      <div class="text-center py-5 text-muted">
+        <i class="bi bi-cart-x fs-1 d-block mb-2 text-secondary"></i>
+        <h6>Your cart is empty</h6>
+        <a href="/pages/all-categories.html" class="btn btn-sm btn-primary rounded-pill mt-2">Browse Catalog</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+    integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+  <script src="/js/navbar.js"></script>
+  <script src="/js/cms-bridge.js"></script>
+  <script src="/js/cart.js"></script>
+
+  <!-- Order Tracker Controller Script -->
+  <script>
+    (function() {
+      let ordersCache = [];
+
+      async function fetchOrders() {
+        if (ordersCache.length > 0) return ordersCache;
+        try {
+          const res = await fetch('/api/orders?_t=' + Date.now());
+          if (res.ok) {
+            const data = await res.json();
+            const list = Array.isArray(data) ? data : (data?.data || []);
+            if (Array.isArray(list) && list.length > 0) {
+              ordersCache = list;
+              return ordersCache;
+            }
+          }
+        } catch (_) {}
+
+        // Fallback to static data file
+        try {
+          const res2 = await fetch('/data/orders-store.json');
+          if (res2.ok) {
+            const list2 = await res2.json();
+            if (Array.isArray(list2)) {
+              ordersCache = list2;
+              return ordersCache;
+            }
+          }
+        } catch (_) {}
+
+        return [];
+      }
+
+      window.quickTrack = function(id) {
+        const input = document.getElementById('orderIdInput');
+        if (input) {
+          input.value = id;
+          window.searchOrderTrack();
+        }
+      };
+
+      window.searchOrderTrack = async function() {
+        const input = document.getElementById('orderIdInput');
+        const query = (input?.value || '').trim();
+        if (!query) return;
+
+        const resultsSection = document.getElementById('trackResultsSection');
+        const errorSection = document.getElementById('trackErrorSection');
+
+        resultsSection.style.display = 'none';
+        errorSection.style.display = 'none';
+
+        const btn = document.getElementById('btnTrackOrder');
+        if (btn) btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Searching...';
+
+        const orders = await fetchOrders();
+        if (btn) btn.innerHTML = '<i class="bi bi-crosshair"></i> Track Status';
+
+        const normalizedQuery = query.toLowerCase();
+        const matched = orders.find(o => {
+          const oid = String(o.order_id || o.id || '').toLowerCase();
+          return oid === normalizedQuery || oid.includes(normalizedQuery);
+        });
+
+        if (!matched) {
+          document.getElementById('errorOrderIdQuery').textContent = query;
+          errorSection.style.display = 'block';
+          errorSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          return;
+        }
+
+        renderMatchedOrder(matched);
+      };
+
+      function renderMatchedOrder(o) {
+        const resultsSection = document.getElementById('trackResultsSection');
+        const orderId = o.order_id || o.id || 'N/A';
+        const rawStatus = (o.status || 'NEW').toUpperCase();
+
+        document.getElementById('displayOrderId').textContent = orderId;
+        document.getElementById('displayCustomerName').textContent = o.customer_name || 'Valued Customer';
+        document.getElementById('displayCustomerCity').textContent = o.city || o.address || 'Sivakasi';
+        
+        let dateStr = 'Recent';
+        if (o.date) {
+          try {
+            dateStr = new Date(o.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+          } catch (_) {
+            dateStr = String(o.date).split('T')[0];
+          }
+        }
+        document.getElementById('displayOrderDate').textContent = dateStr;
+
+        document.getElementById('displayItemsSummary').textContent = o.items_summary || 'Custom Commercial Print & Packaging Order';
+        document.getElementById('displayItemsNotes').textContent = o.notes ? `Special Notes: ${o.notes}` : 'Standard Sivakasi Factory Tolerances & Inspection Guaranteed';
+
+        const grandTotal = Number(o.grand_total ?? o.grandTotal ?? o.subtotal ?? 0);
+        document.getElementById('displayGrandTotal').textContent = `₹${grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+        document.getElementById('displayPaymentStatus').textContent = o.paymentStatus || (o.grand_total > 0 ? 'Verified' : 'Pending');
+        document.getElementById('displayPaymentMode').textContent = o.payment_mode || 'UPI / RTGS / Bank Transfer';
+        document.getElementById('displayDeliveryAddress').textContent = o.address ? `${o.address}, ${o.city || 'Tamil Nadu'}` : 'Factory Direct Sivakasi';
+
+        // Shipping Details
+        const courierPartner = o.courier_partner || (rawStatus === 'SHIPPED' || rawStatus === 'DELIVERED' || rawStatus === 'COMPLETED' ? 'ST Courier / Professional' : 'ST Courier (Scheduled)');
+        const trackingNo = o.tracking_number || (rawStatus === 'SHIPPED' || rawStatus === 'DELIVERED' || rawStatus === 'COMPLETED' ? `STC-SVK-${orderId.replace(/\D/g, '') || '94431'}` : 'Will be assigned upon dispatch');
+        document.getElementById('displayCourierPartner').textContent = courierPartner;
+        document.getElementById('displayTrackingNo').textContent = trackingNo;
+        document.getElementById('displayDispatchDate').textContent = rawStatus === 'SHIPPED' || rawStatus === 'DELIVERED' || rawStatus === 'COMPLETED' ? 'Dispatched' : 'Scheduled in 2 - 3 Days';
+        document.getElementById('displayEstimatedDelivery').textContent = rawStatus === 'DELIVERED' || rawStatus === 'COMPLETED' ? 'Delivered to Customer' : '3 - 5 Business Days';
+
+        // Links
+        const waBtn = document.getElementById('btnWhatsAppInquiry');
+        if (waBtn) {
+          waBtn.href = `https://wa.me/918438283441?text=Hello%20Sri%20Mahavishnu%20Support!%20I%20am%20inquiring%20about%20Order%20ID%3A%20${encodeURIComponent(orderId)}%20(${encodeURIComponent(rawStatus)})`;
+        }
+        const invBtn = document.getElementById('btnDownloadInvoice');
+        if (invBtn) {
+          invBtn.href = `/pages/invoice.html?orderId=${encodeURIComponent(orderId)}`;
+        }
+
+        // Stepper Stage Mapping
+        // 1: NEW, 2: CONFIRMED, 3: PRODUCTION, 4: READY, 5: SHIPPED, 6: DELIVERED/COMPLETED
+        let activeStep = 1;
+        let statusBadgeClass = 'bg-primary text-white';
+        let narrativeTitle = 'Order Received & Queued';
+        let narrativeDesc = 'Your order details have been securely recorded. Our pre-press graphics team is inspecting the artwork resolution, bleed dimensions, and die-line coordinates.';
+
+        if (rawStatus === 'NEW') {
+          activeStep = 1;
+          statusBadgeClass = 'bg-primary text-white';
+          narrativeTitle = 'Stage 1: Order Queued & Artwork Verification';
+          narrativeDesc = 'Your job specs have been registered. The pre-press team is calibrating plate settings for Heidelberg offset printing.';
+        } else if (rawStatus === 'CONFIRMED') {
+          activeStep = 2;
+          statusBadgeClass = 'bg-info text-dark';
+          narrativeTitle = 'Stage 2: Pre-Press Approval & CTP Plate Imaging';
+          narrativeDesc = 'Artwork verified. Computer-to-Plate (CTP) thermal aluminum plates are imaged and scheduled on the press line.';
+        } else if (rawStatus === 'PRODUCTION') {
+          activeStep = 3;
+          statusBadgeClass = 'bg-warning text-dark';
+          narrativeTitle = 'Stage 3: High-Speed Offset Printing & Finishing';
+          narrativeDesc = 'Your job is currently running on the 4/6-color offset press. Die-cutting, thermal lamination, and UV foil embellishments are in progress.';
+        } else if (rawStatus === 'READY') {
+          activeStep = 4;
+          statusBadgeClass = 'bg-indigo text-white';
+          narrativeTitle = 'Stage 4: Quality Control & Packaging';
+          narrativeDesc = 'Printing and curing completed. Passed 100% density inspection and packed securely into heavy-duty corrugated export cartons.';
+        } else if (rawStatus === 'SHIPPED') {
+          activeStep = 5;
+          statusBadgeClass = 'bg-purple text-white';
+          narrativeTitle = 'Stage 5: Dispatched & In Transit';
+          narrativeDesc = `Handed over to ${courierPartner} under consignment AWB ${trackingNo}. Expected delivery in 24 - 48 hours.`;
+        } else if (rawStatus === 'DELIVERED' || rawStatus === 'COMPLETED') {
+          activeStep = 6;
+          statusBadgeClass = 'bg-success text-white';
+          narrativeTitle = 'Stage 6: Successfully Delivered';
+          narrativeDesc = 'Consignment successfully delivered and signed for. Thank you for partnering with Sri Mahavishnu Colour Graphicz!';
+        }
+
+        const badgeEl = document.getElementById('displayStatusBadge');
+        badgeEl.className = `badge rounded-pill px-3 py-2 fs-6 fw-bold ${statusBadgeClass}`;
+        badgeEl.textContent = rawStatus;
+
+        document.getElementById('statusNarrativeTitle').textContent = narrativeTitle;
+        document.getElementById('statusNarrativeDesc').textContent = narrativeDesc;
+
+        // Update Stepper Progress Bar
+        const percent = Math.min(100, Math.max(16, Math.round(((activeStep - 1) / 5) * 100)));
+        document.getElementById('stepperProgressBar').style.width = `${percent}%`;
+
+        for (let i = 1; i <= 6; i++) {
+          const stepEl = document.getElementById(`step${i}`);
+          if (!stepEl) continue;
+          stepEl.classList.remove('active', 'completed');
+          if (i < activeStep) {
+            stepEl.classList.add('completed');
+          } else if (i === activeStep) {
+            stepEl.classList.add('active');
+          }
+        }
+
+        resultsSection.style.display = 'block';
+        resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+
+      // Check query parameter on load (e.g. ?orderId=SMCG-623859)
+      document.addEventListener('DOMContentLoaded', () => {
+        const urlParams = new URLSearchParams(window.location.search);
+        const orderIdParam = urlParams.get('orderId') || urlParams.get('id');
+        if (orderIdParam) {
+          const input = document.getElementById('orderIdInput');
+          if (input) {
+            input.value = orderIdParam;
+            window.searchOrderTrack();
+          }
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

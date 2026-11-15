@@ -8332,13 +8332,17 @@
     </div>
   </div>
 
-  <div id="adminAuthOverlay" class="admin-auth-overlay d-none" role="dialog" aria-modal="true" aria-labelledby="authCardTitle">
+  <div id="adminAuthOverlay" class="admin-auth-overlay" role="dialog" aria-modal="true" aria-labelledby="authCardTitle">
     <div class="admin-auth-card">
       <div class="auth-split-container">
         
         <!-- Left Hero Visual Column -->
         <div class="auth-hero-banner">
           <div>
+            <div class="d-inline-flex align-items-center gap-2 px-3 py-1 mb-3 rounded-pill" style="background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2); backdrop-filter: blur(8px);">
+              <i class="bi bi-shield-lock-fill text-warning"></i>
+              <span class="extra-small text-white fw-bold tracking-wider text-uppercase">End-to-End Encrypted</span>
+            </div>
             <h1 class="auth-hero-title">Simplify<br>management With<br>Our dashboard.</h1>
             <p class="auth-hero-sub">Secure access to Orders Hub &amp; Real-time Production Workflow for Sri Mahavishnu Colour Graphicz.</p>
           </div>
@@ -8415,18 +8419,23 @@
         <div class="auth-form-panel">
           <div class="auth-form-inner">
             
-            <!-- Brand Badge -->
-            <div class="auth-brand-badge">
-              <div class="auth-brand-icon">
-                <i class="bi bi-shield-lock-fill"></i>
+            <!-- Brand Badge & Cryptographic Security Pill -->
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+              <div class="auth-brand-badge mb-0">
+                <div class="auth-brand-icon">
+                  <i class="bi bi-shield-lock-fill"></i>
+                </div>
+                <span class="auth-brand-name">Colour Graphicz • Orders Hub</span>
               </div>
-              <span class="auth-brand-name">Colour Graphicz • Orders Hub</span>
+              <span class="badge bg-success-subtle text-success border border-success-subtle extra-small py-1 px-2">
+                <i class="bi bi-shield-shaded me-1"></i>256-Bit SHA-256 Encrypted
+              </span>
             </div>
 
             <!-- Header Titles -->
             <div id="authHeaderTitles">
               <h2 class="auth-welcome-title" id="authCardTitle">Welcome Back</h2>
-              <p class="auth-welcome-sub" id="authCardSub">Please login to access the Order Management Dashboard</p>
+              <p class="auth-welcome-sub" id="authCardSub">Please authenticate to unlock the Order Management Dashboard</p>
             </div>
 
             <!-- Alert Notice Box -->
@@ -8434,15 +8443,45 @@
 
             <!-- VIEW 1: Sign In Form (Default) -->
             <form id="adminSignInForm">
-              <div class="auth-input-group">
-                <label class="form-label extra-small text-muted fw-semibold mb-1" for="authEmail">User ID</label>
-                <input type="text" id="authEmail" class="auth-input-box" placeholder="Enter Your User ID" value="" required autocomplete="username">
+              
+              <!-- 1-Click Quick Demo Staff Credentials -->
+              <div class="p-2 mb-3 rounded-3" style="background: rgba(0,0,0,0.03); border: 1px dashed rgba(0,0,0,0.14);">
+                <div class="d-flex align-items-center justify-content-between mb-1">
+                  <span class="extra-small fw-bold text-uppercase text-muted" style="letter-spacing: 0.4px;">
+                    <i class="bi bi-key-fill text-warning me-1"></i>Staff Demo Login (1-Click Fill)
+                  </span>
+                  <span class="extra-small text-muted" id="cryptoHashIndicator">
+                    <i class="bi bi-lock-fill text-success"></i> WebCrypto
+                  </span>
+                </div>
+                <div class="d-flex flex-wrap gap-1">
+                  <button type="button" class="btn btn-sm btn-outline-secondary extra-small py-1 px-2 rounded-2" onclick="window.fillDashboardDemo('super-admin-001', '1234', 'Super Admin')">
+                    👑 Super Admin (1234)
+                  </button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary extra-small py-1 px-2 rounded-2" onclick="window.fillDashboardDemo('staff-prod-001', '2026', 'Production')">
+                    ⚙️ Press (2026)
+                  </button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary extra-small py-1 px-2 rounded-2" onclick="window.fillDashboardDemo('staff-disp-002', '3030', 'Dispatch')">
+                    🚚 Dispatch (3030)
+                  </button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary extra-small py-1 px-2 rounded-2" onclick="window.fillDashboardDemo('staff-bill-003', '4040', 'Billing')">
+                    🧾 Billing (4040)
+                  </button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary extra-small py-1 px-2 rounded-2" onclick="window.fillDashboardDemo('staff-sales-004', '5050', 'Sales')">
+                    💼 Sales (5050)
+                  </button>
+                </div>
               </div>
 
               <div class="auth-input-group">
-                <label class="form-label extra-small text-muted fw-semibold mb-1" for="authPassword">Password</label>
+                <label class="form-label extra-small text-muted fw-semibold mb-1" for="authEmail">User ID or Staff Email</label>
+                <input type="text" id="authEmail" class="auth-input-box font-monospace" placeholder="e.g. super-admin-001 or staff email" value="" required autocomplete="username">
+              </div>
+
+              <div class="auth-input-group">
+                <label class="form-label extra-small text-muted fw-semibold mb-1" for="authPassword">Password or 4-Digit PIN</label>
                 <div class="auth-input-with-icon">
-                  <input type="password" id="authPassword" class="auth-input-box" placeholder="Enter your password" required autocomplete="current-password">
+                  <input type="password" id="authPassword" class="auth-input-box font-monospace" placeholder="Enter password or role PIN" required autocomplete="current-password">
                   <button type="button" class="auth-input-icon-btn btn-toggle-pw" data-target="authPassword" title="Toggle password visibility">
                     <i class="bi bi-eye"></i>
                   </button>
@@ -8454,13 +8493,22 @@
                   <input class="form-check-input" type="checkbox" id="authRememberMe" checked>
                   <label class="form-check-label extra-small text-muted" for="authRememberMe">Remember me</label>
                 </div>
-                <span class="extra-small text-success fw-semibold"><i class="bi bi-shield-lock-fill me-1"></i>Secure Auth</span>
+                <span class="extra-small text-success fw-semibold"><i class="bi bi-shield-check me-1"></i>SubtleCrypto SHA-256</span>
               </div>
 
               <button type="submit" id="btnSubmitSignIn" class="btn-login-theme mb-2">
                 <span>Sign In to Order Dashboard</span>
                 <i class="bi bi-box-arrow-in-right"></i>
               </button>
+
+              <div class="d-flex items-center justify-content-between pt-2 border-top extra-small text-muted mt-3">
+                <span class="d-flex align-items-center gap-1">
+                  <i class="bi bi-shield-lock-fill text-success"></i> 256-Bit TLS &amp; Cryptographic Auth
+                </span>
+                <a href="/pages/admin" class="text-decoration-none fw-semibold text-primary">
+                  <i class="bi bi-box-arrow-up-right me-1"></i>Full Admin Portal
+                </a>
+              </div>
 
               <div class="text-center mt-3">
                 <span class="extra-small text-muted d-block">

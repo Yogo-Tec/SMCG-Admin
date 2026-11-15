@@ -59,13 +59,49 @@ document.addEventListener("DOMContentLoaded", () => {
   let masterProducts = [];
   let currentCategory = "all";
 
+  // Universal Google Drive & Image URL Normalizer
+  const normalizeProductImage = (url) => {
+    if (!url || typeof url !== 'string') return '/assets/images/products/custom-boxes.webp';
+    let str = url.trim();
+    const iframeMatch = str.match(/src=["']([^"']+)["']/i);
+    if (iframeMatch) str = iframeMatch[1].trim();
+
+    try {
+      if (str.includes('%2F') || str.includes('%3A') || str.includes('%3D')) {
+        str = decodeURIComponent(str);
+      }
+    } catch (_) {}
+
+    if (str.includes('drive.google.com') || str.includes('docs.google.com') || str.includes('googleusercontent.com') || /^[a-zA-Z0-9_-]{25,60}$/.test(str)) {
+      let fileId = '';
+      const m1 = str.match(/(?:\/file(?:\/u\/\d+)?\/d\/|\/d\/)([a-zA-Z0-9_-]{15,65})/i);
+      if (m1 && m1[1]) fileId = m1[1];
+      else {
+        const m2 = str.match(/[?&]id=([a-zA-Z0-9_-]{15,65})/i);
+        if (m2 && m2[1]) fileId = m2[1];
+        else {
+          const m3 = str.match(/googleusercontent\.com\/(?:[a-zA-Z0-9_/-]*\/)?d\/([a-zA-Z0-9_-]{15,65})/i);
+          if (m3 && m3[1]) fileId = m3[1];
+          else if (!str.includes('/') && !str.includes('?') && !str.includes('.') && /^[a-zA-Z0-9_-]{20,60}$/.test(str)) {
+            fileId = str;
+          }
+        }
+      }
+      if (fileId) {
+        return `/api/drive-image?id=${fileId}`;
+      }
+    }
+    return str;
+  };
+
   const categoryLabels = {
     all: "All Categories",
     bestseller: "Bestsellers",
     packaging: "Packaging Boxes & Cartons",
     stickers: "Stickers & Labels",
     business: "Business Cards & Publishing",
-    signage: "Signage & Displays"
+    signage: "Signage & Displays",
+    holographic: "Holographic & Metallic"
   };
 
   const escapeHtml = (str) => {
@@ -144,10 +180,14 @@ document.addEventListener("DOMContentLoaded", () => {
     if (nameLower.includes('bag') || catLower.includes('bag') || descLower.includes('bag')) {
       categoryTags.push('bags');
     }
+    if (catLower.includes('cat008') || catLower.includes('holo') || catLower.includes('metallic') || nameLower.includes('hologram') || nameLower.includes('holographic') || descLower.includes('holographic') || descLower.includes('rainbow foil')) {
+      categoryTags.push('holographic');
+    }
 
     // Product Type
     let type = 'packaging';
-    if (categoryTags.includes('stickers')) type = 'stickers';
+    if (categoryTags.includes('holographic')) type = 'speciality';
+    else if (categoryTags.includes('stickers')) type = 'stickers';
     else if (categoryTags.includes('business')) type = nameLower.includes('book') || descLower.includes('editorial') ? 'publishing' : 'business';
     else if (categoryTags.includes('signage')) type = 'signage';
     else if (categoryTags.includes('bags')) type = 'bags';
@@ -200,7 +240,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const moq = p.moq || (p.unit === 'BOX' ? '500 boxes' : (p.unit === 'SET' ? '50 sets' : '500 pcs'));
     const materialText = p.gsm || p.builder_board || p.specifications?.gsm || '350 GSM Cyber Board';
     const finishesText = p.builder_finishing || (p.specifications?.finishes?.join(', ')) || 'Spot UV, Foiling, Lamination';
-    const imageSrc = p.image || p.image_url || '/assets/images/products/custom-boxes.webp';
+    const imageSrc = normalizeProductImage(p.image || p.image_url);
     const badgeText = p.badge || p.category || p.category_name || 'Catalog Item';
     const stockVal = Number(p.stock ?? 500);
     const stockStatus = stockVal > 0 ? 'in-stock' : 'custom';

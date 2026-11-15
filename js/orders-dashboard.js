@@ -3988,8 +3988,17 @@ import { SEED_PRODUCTS } from "./seed-catalog.js";
     const status = (document.getElementById('newProdStatus')?.value || 'ACTIVE').toUpperCase();
     const unit = (document.getElementById('newProdUnit')?.value || 'PCS').toUpperCase();
     const stock = parseInt(document.getElementById('newProdStock')?.value || '0', 10) || 1000;
-    const minStock = parseInt(document.getElementById('newProdMinStock')?.value || '500', 10) || 500;
-    const image = document.getElementById('newProdImage')?.value.trim() || '/assets/images/products/custom-boxes.webp';
+    let rawImage = document.getElementById('newProdImage')?.value.trim() || '/assets/images/products/custom-boxes.webp';
+    if (rawImage.includes('drive.google.com') || rawImage.includes('docs.google.com') || rawImage.includes('googleusercontent.com') || /^[a-zA-Z0-9_-]{25,60}$/.test(rawImage)) {
+      const matchId = rawImage.match(/(?:\/file(?:\/u\/\d+)?\/d\/|\/d\/)([a-zA-Z0-9_-]{15,65})/i) ||
+                      rawImage.match(/[?&]id=([a-zA-Z0-9_-]{15,65})/i) ||
+                      rawImage.match(/googleusercontent\.com\/(?:[a-zA-Z0-9_/-]*\/)?d\/([a-zA-Z0-9_-]{15,65})/i);
+      const fileId = matchId ? matchId[1] : (/^[a-zA-Z0-9_-]{25,60}$/.test(rawImage) ? rawImage : null);
+      if (fileId) {
+        rawImage = `/api/drive-image?id=${fileId}`;
+      }
+    }
+    const image = rawImage;
     const varietyType = document.getElementById('newProdVariety')?.value || 'READYMADE';
     const desc = document.getElementById('newProdDesc')?.value.trim() || '';
 
@@ -13523,6 +13532,7 @@ import { SEED_PRODUCTS } from "./seed-catalog.js";
   window.OrderManagementDashboard = {
     state,
     setSection,
+    switchView: setSection,
     applyRolePermissions,
     // Staff Roles & Permissions Roster Handlers
     loadStaffRoster,

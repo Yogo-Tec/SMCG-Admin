@@ -61,5 +61,14 @@
     "description": "Desktop tent calendars, wire-o wall calendars, customized diaries.",
     "sort_order": 7,
     "status": "ACTIVE"
+  },
+  {
+    "category_id": "CAT008",
+    "name": "Luxury Holographic & Metallic Prints",
+    "slug": "luxury-holographic-prints",
+    "icon": "bi-stars",
+    "description": "Prismatic rainbow holographic boxes, tamper-evident 3D hologram void seals, and metallic foil packaging.",
+    "sort_order": 8,
+    "status": "ACTIVE"
   }
 ]

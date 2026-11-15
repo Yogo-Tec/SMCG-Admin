@@ -74,7 +74,7 @@ body.dark-mode {
 .site-header {
   position: sticky;
   top: 0;
-  z-index: 1030;
+  z-index: 1050;
   padding: 24px 0 12px;
   background: transparent;
   transition: padding 250ms ease, background 250ms ease, backdrop-filter 250ms ease;
