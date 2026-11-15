@@ -8341,10 +8341,10 @@
           <div>
             <div class="d-inline-flex align-items-center gap-2 px-3 py-1 mb-3 rounded-pill" style="background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2); backdrop-filter: blur(8px);">
               <i class="bi bi-shield-lock-fill text-warning"></i>
-              <span class="extra-small text-white fw-bold tracking-wider text-uppercase">End-to-End Encrypted</span>
+              <span class="extra-small text-white fw-bold tracking-wider text-uppercase">Staffs Only • End-to-End Encrypted</span>
             </div>
             <h1 class="auth-hero-title">Simplify<br>management With<br>Our dashboard.</h1>
-            <p class="auth-hero-sub">Secure access to Orders Hub &amp; Real-time Production Workflow for Sri Mahavishnu Colour Graphicz.</p>
+            <p class="auth-hero-sub">Staff workstation access to Orders Hub &amp; Real-time Production Workflow for Sri Mahavishnu Colour Graphicz.</p>
           </div>
 
           <!-- Stylized Modern Dashboard Workspace Illustration -->
@@ -8425,7 +8425,7 @@
                 <div class="auth-brand-icon">
                   <i class="bi bi-shield-lock-fill"></i>
                 </div>
-                <span class="auth-brand-name">Colour Graphicz • Orders Hub</span>
+                <span class="auth-brand-name">Colour Graphicz • Staffs Portal</span>
               </div>
               <span class="badge bg-success-subtle text-success border border-success-subtle extra-small py-1 px-2">
                 <i class="bi bi-shield-shaded me-1"></i>256-Bit SHA-256 Encrypted
@@ -8434,8 +8434,8 @@
 
             <!-- Header Titles -->
             <div id="authHeaderTitles">
-              <h2 class="auth-welcome-title" id="authCardTitle">Welcome Back</h2>
-              <p class="auth-welcome-sub" id="authCardSub">Please authenticate to unlock the Order Management Dashboard</p>
+              <h2 class="auth-welcome-title" id="authCardTitle">Staff Workstation Login</h2>
+              <p class="auth-welcome-sub" id="authCardSub">Staffs-only login for Production, Dispatch, Billing &amp; Sales</p>
             </div>
 
             <!-- Alert Notice Box -->
@@ -8444,7 +8444,7 @@
             <!-- VIEW 1: Sign In Form (Default) -->
             <form id="adminSignInForm">
               
-              <!-- 1-Click Quick Demo Staff Credentials -->
+              <!-- 1-Click Quick Demo Staff Credentials (Staffs Only) -->
               <div class="p-2 mb-3 rounded-3" style="background: rgba(0,0,0,0.03); border: 1px dashed rgba(0,0,0,0.14);">
                 <div class="d-flex align-items-center justify-content-between mb-1">
                   <span class="extra-small fw-bold text-uppercase text-muted" style="letter-spacing: 0.4px;">
@@ -8455,9 +8455,6 @@
                   </span>
                 </div>
                 <div class="d-flex flex-wrap gap-1">
-                  <button type="button" class="btn btn-sm btn-outline-secondary extra-small py-1 px-2 rounded-2" onclick="window.fillDashboardDemo('super-admin-001', '1234', 'Super Admin')">
-                    👑 Super Admin (1234)
-                  </button>
                   <button type="button" class="btn btn-sm btn-outline-secondary extra-small py-1 px-2 rounded-2" onclick="window.fillDashboardDemo('staff-prod-001', '2026', 'Production')">
                     ⚙️ Press (2026)
                   </button>
@@ -8474,14 +8471,14 @@
               </div>
 
               <div class="auth-input-group">
-                <label class="form-label extra-small text-muted fw-semibold mb-1" for="authEmail">User ID or Staff Email</label>
-                <input type="text" id="authEmail" class="auth-input-box font-monospace" placeholder="e.g. super-admin-001 or staff email" value="" required autocomplete="username">
+                <label class="form-label extra-small text-muted fw-semibold mb-1" for="authEmail">Staff User ID or Email</label>
+                <input type="text" id="authEmail" class="auth-input-box font-monospace" placeholder="e.g. staff-prod-001 or staff email" value="" required autocomplete="username">
               </div>
 
               <div class="auth-input-group">
                 <label class="form-label extra-small text-muted fw-semibold mb-1" for="authPassword">Password or 4-Digit PIN</label>
                 <div class="auth-input-with-icon">
-                  <input type="password" id="authPassword" class="auth-input-box font-monospace" placeholder="Enter password or role PIN" required autocomplete="current-password">
+                  <input type="password" id="authPassword" class="auth-input-box font-monospace" placeholder="Enter password or staff PIN" required autocomplete="current-password">
                   <button type="button" class="auth-input-icon-btn btn-toggle-pw" data-target="authPassword" title="Toggle password visibility">
                     <i class="bi bi-eye"></i>
                   </button>
@@ -8497,22 +8494,22 @@
               </div>
 
               <button type="submit" id="btnSubmitSignIn" class="btn-login-theme mb-2">
-                <span>Sign In to Order Dashboard</span>
+                <span>Sign In as Staff</span>
                 <i class="bi bi-box-arrow-in-right"></i>
               </button>
 
               <div class="d-flex items-center justify-content-between pt-2 border-top extra-small text-muted mt-3">
                 <span class="d-flex align-items-center gap-1">
-                  <i class="bi bi-shield-lock-fill text-success"></i> 256-Bit TLS &amp; Cryptographic Auth
+                  <i class="bi bi-shield-lock-fill text-success"></i> Staffs Only Access
                 </span>
                 <a href="/pages/admin" class="text-decoration-none fw-semibold text-primary">
-                  <i class="bi bi-box-arrow-up-right me-1"></i>Full Admin Portal
+                  Super Admin? Login at /pages/admin &rarr;
                 </a>
               </div>
 
               <div class="text-center mt-3">
                 <span class="extra-small text-muted d-block">
-                  Sri Mahavishnu Colour Graphicz &bull; Website Order Management
+                  Sri Mahavishnu Colour Graphicz &bull; Staff Workstation Portal
                 </span>
                 <div id="supabaseStatusNotice" class="mt-2 extra-small"></div>
               </div>

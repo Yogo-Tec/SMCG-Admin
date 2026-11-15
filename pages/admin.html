@@ -4,266 +4,1301 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Secure Staff & Admin Authentication Portal for Sri Mahavishnu Colour Graphicz. Access operations, offset print workflows, and dispatch management.">
-  <title>Admin &amp; Staff Login Portal | Sri Mahavishnu Colour Graphicz</title>
+  <meta name="description" content="Super Admin Command Center & Operations Portal for Sri Mahavishnu Colour Graphicz Sivakasi. Encrypted Super Administrator access for full ERP, CMS, orders, and audit trails.">
+  <title>Super Admin Command Center | Sri Mahavishnu Colour Graphicz</title>
 
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
 
   <!-- Bootstrap 5 CSS & Icons -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"
     integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-  <link rel="stylesheet" href="/css/main.css">
-  <link rel="stylesheet" href="/css/responsive.css">
-  <link rel="stylesheet" href="/css/navbar.css">
 
   <style>
+    :root {
+      --paper: #f8f7f2;
+      --ink: #1b1c1f;
+      --line: rgba(27, 28, 31, 0.12);
+      --accent: #A0ED32;
+      --accent-hover: #8ed42b;
+      --coral: #ff5426;
+      --subtext: #646760;
+
+      --primary: #1b1c1f;
+      --primary-hover: #ff5426;
+      --primary-subtle: rgba(160, 237, 50, 0.15);
+      --primary-glow: rgba(160, 237, 50, 0.25);
+      --indigo-dark: #111214;
+      --urgent: #f59e0b;
+      --danger: #ff5426;
+      --success: #10b981;
+      --teal: #0f766e;
+      --bg-canvas: #f8f7f2;
+      --surface-card: #ffffff;
+      --text-main: #1b1c1f;
+      --text-muted: #646760;
+      --border-line: rgba(27, 28, 31, 0.12);
+      --border-hover: rgba(27, 28, 31, 0.25);
+      --sidebar-width: 260px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
     body {
-      background: #0f1013;
-      color: #f1f5f9;
+      font-family: 'Manrope', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(ellipse 60% 50% at 80% 15%, rgba(0, 174, 239, 0.12), transparent 60%),
+        radial-gradient(ellipse 55% 45% at 15% 85%, rgba(236, 0, 140, 0.10), transparent 60%),
+        var(--paper);
+      color: var(--text-main);
       min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      font-family: 'Manrope', -apple-system, sans-serif;
+      overflow-x: hidden;
+      margin: 0;
     }
-    .admin-login-wrapper {
-      flex: 1;
+
+    .extra-small {
+      font-size: 0.76rem;
+    }
+
+    /* Top Brand Navigation Bar */
+    .top-brand-bar {
+      background: #ffffff;
+      border-bottom: 1px solid var(--border-line);
+      padding: 10px 20px;
       display: flex;
       align-items: center;
-      justify-content: center;
-      padding: 40px 16px;
-      position: relative;
-      z-index: 2;
-    }
-    .admin-card {
-      background: #18191d;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 24px;
-      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.6), 0 0 1px rgba(255, 255, 255, 0.2);
-      width: 100%;
-      max-width: 480px;
-      padding: 36px 32px;
-      position: relative;
-      overflow: hidden;
-    }
-    .admin-card::before {
-      content: "";
-      position: absolute;
+      justify-content: space-between;
+      gap: 16px;
+      position: sticky;
       top: 0;
-      left: 0;
-      right: 0;
-      height: 4px;
-      background: linear-gradient(90deg, #ff5426 0%, #A0ED32 50%, #3b82f6 100%);
+      z-index: 1030;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
     }
-    .brand-logo-wrap {
-      width: 58px;
-      height: 58px;
-      border-radius: 16px;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      display: inline-flex;
+
+    .brand-group {
+      display: flex;
       align-items: center;
-      justify-content: center;
-      margin-bottom: 16px;
+      gap: 12px;
+      text-decoration: none;
     }
-    .brand-logo-wrap img {
+
+    .brand-logo-badge {
       width: 40px;
       height: 40px;
-      object-fit: contain;
-    }
-    .form-control, .form-select {
-      background: #111215;
-      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: linear-gradient(135deg, #1e40af, #2563eb);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       color: #ffffff;
+      font-size: 1.25rem;
+      box-shadow: 0 4px 10px rgba(37, 99, 235, 0.3);
+      flex-shrink: 0;
+    }
+
+    .brand-text-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 1.05rem;
+      color: var(--text-main);
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-text-sub {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    /* Floating Capsule Pill Navigation (Frosted Glass Theme from orders-dashboard) */
+    .capsule-nav-container {
+      background: rgba(59, 59, 59, 0.85);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 30px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+      padding: 5px 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .capsule-nav-pill {
+      border-radius: 999px;
+      padding: 7px 16px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #c4c4c5;
+      text-decoration: none;
+      transition: all 180ms ease;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .capsule-nav-pill:hover {
+      background: rgba(160, 237, 50, 0.15);
+      color: #A0ED32;
+    }
+
+    .capsule-nav-pill.active {
+      background: #A0ED32;
+      color: #111214;
+      font-weight: 800;
+      box-shadow: 0 4px 14px rgba(160, 237, 50, 0.4);
+    }
+
+    .capsule-badge {
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 9999px;
+      padding: 1px 6px;
+      font-size: 0.7rem;
+      font-weight: 700;
+    }
+
+    .capsule-nav-pill.active .capsule-badge {
+      background: #111214;
+      color: #A0ED32;
+    }
+
+    .top-action-tray {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-home-return {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(160, 237, 50, 0.15);
+      border: 1.5px solid rgba(160, 237, 50, 0.4);
+      color: #4d7c0f;
+      font-size: 0.82rem;
+      font-weight: 800;
+      text-decoration: none;
+      transition: all 180ms ease;
+    }
+
+    .btn-home-return:hover {
+      background: #A0ED32;
+      color: #111214;
+    }
+
+    .btn-create-order {
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: #ffffff;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.85rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+      text-decoration: none;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .btn-create-order:hover {
+      background: linear-gradient(135deg, #1d4ed8, #1e40af);
+      transform: translateY(-1px);
+      color: #ffffff;
+    }
+
+    /* App Layout */
+    .app-layout {
+      display: flex;
+      min-height: calc(100vh - 61px);
+    }
+
+    /* Sidebar (Desktop) */
+    .dashboard-sidebar {
+      width: var(--sidebar-width);
+      background: #ffffff;
+      border-right: 1px solid var(--border-line);
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      position: sticky;
+      top: 61px;
+      height: calc(100vh - 61px);
+      z-index: 1020;
+    }
+
+    .sidebar-menu {
+      padding: 16px 12px;
+      flex-grow: 1;
+      overflow-y: auto;
+    }
+
+    .sidebar-menu-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      padding: 10px 12px 6px;
+    }
+
+    .sidebar-nav-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 9px 14px;
+      margin-bottom: 3px;
+      border-radius: 10px;
+      color: #334155;
+      font-weight: 600;
+      font-size: 0.88rem;
+      text-decoration: none;
+      transition: all 0.18s ease;
+      cursor: pointer;
+    }
+
+    .sidebar-nav-item i {
+      font-size: 1.05rem;
+      color: #64748b;
+    }
+
+    .sidebar-nav-item:hover {
+      background-color: #f1f5f9;
+      color: var(--primary);
+    }
+
+    .sidebar-nav-item.active {
+      background-color: var(--primary-subtle);
+      color: var(--primary);
+      font-weight: 700;
+    }
+
+    .sidebar-badge {
+      margin-left: auto;
+      font-size: 0.72rem;
+      padding: 2px 7px;
+      border-radius: 9999px;
+      background: #e2e8f0;
+      color: #334155;
+      font-weight: 700;
+    }
+
+    .sidebar-footer {
+      padding: 14px;
+      border-top: 1px solid var(--border-line);
+      background: #f8fafc;
+    }
+
+    /* Main Content Area */
+    .dashboard-main {
+      flex-grow: 1;
+      min-width: 0;
+      padding: 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* Executive Summary Header */
+    .summary-header-card {
+      background: #ffffff;
+      border: 1px solid var(--border-line);
+      border-radius: 18px;
+      padding: 18px 22px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.03);
+    }
+
+    .summary-metric-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.45rem;
+      flex-shrink: 0;
+    }
+
+    .summary-metric-value {
+      font-size: 1.65rem;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+    }
+
+    @media (min-width: 992px) {
+      .border-end-lg {
+        border-right: 1px solid var(--border-line);
+      }
+    }
+
+    .btn-coral {
+      background: #ff5426 !important;
+      border-color: #ff5426 !important;
+      color: #ffffff !important;
+    }
+
+    .btn-coral:hover {
+      background: #ea4518 !important;
+      border-color: #ea4518 !important;
+      color: #ffffff !important;
+    }
+
+    /* Hero Banner */
+    .dashboard-hero-banner {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      color: #ffffff;
+      border-radius: 20px;
+      padding: 24px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.2);
+    }
+
+    .dashboard-hero-banner::after {
+      content: '';
+      position: absolute;
+      right: -40px;
+      bottom: -40px;
+      width: 240px;
+      height: 240px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(37, 99, 235, 0.25) 0%, rgba(37, 99, 235, 0) 70%);
+      pointer-events: none;
+    }
+
+    /* Revenue Stat Cards */
+    .revenue-stat-card {
+      background: #ffffff;
+      border: 1px solid var(--border-line);
+      border-radius: 16px;
+      padding: 18px 20px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+      transition: all 0.2s ease;
+      height: 100%;
+    }
+
+    .revenue-stat-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px -4px rgba(0, 0, 0, 0.08);
+      border-color: var(--border-hover);
+    }
+
+    .revenue-stat-card .stat-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.3rem;
+      margin-bottom: 12px;
+    }
+
+    .revenue-stat-card .stat-value {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 1.6rem;
+      line-height: 1.2;
+      color: #0f172a;
+    }
+
+    .revenue-stat-card .stat-label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .revenue-stat-card .stat-trend {
+      font-size: 0.75rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 6px;
+    }
+
+    /* Pipeline Grid */
+    .dashboard-pipeline-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 12px;
+    }
+
+    .pipeline-card {
+      background: #ffffff;
+      border: 1px solid var(--border-line);
+      border-radius: 14px;
+      padding: 14px;
+      text-align: center;
+      text-decoration: none;
+      display: block;
+      transition: all 0.2s ease;
+    }
+
+    .pipeline-card:hover {
+      transform: translateY(-2px);
+      border-color: #2563eb;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.12);
+    }
+
+    .pipeline-card .pipeline-count {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1.5rem;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .pipeline-card .pipeline-title {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .insights-widget-card {
+      background: #ffffff;
+      border: 1px solid var(--border-line);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+      height: 100%;
+    }
+
+    .text-teal { color: #0d9488 !important; }
+    .text-indigo { color: #4f46e5 !important; }
+    .text-purple { color: #7e22ce !important; }
+
+    /* Blurred / locked content underneath */
+    .admin-content-locked {
+      filter: blur(12px) grayscale(40%);
+      pointer-events: none;
+      user-select: none;
+    }
+
+    /* ========================================================================
+       ADMIN AUTH OVERLAY (Identical Split Design to orders-dashboard.html)
+       ======================================================================== */
+    .admin-auth-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: rgba(15, 17, 21, 0.88);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow-y: auto;
+      transition: opacity 0.3s ease, visibility 0.3s ease;
+    }
+
+    .admin-auth-overlay.d-none {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .admin-auth-card {
+      width: 100%;
+      max-width: 980px;
+      background: #ffffff;
+      color: #1b1c1f;
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      border-radius: 28px;
+      box-shadow: 0 30px 70px -15px rgba(0, 0, 0, 0.35);
+      overflow: hidden;
+      padding: 16px;
+      animation: authCardPop 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .auth-split-container {
+      display: flex;
+      flex-direction: row;
+      gap: 16px;
+      min-height: 570px;
+    }
+
+    .auth-hero-banner {
+      flex: 1 1 45%;
+      border-radius: 22px;
+      background: linear-gradient(155deg, #1b1c1f 0%, #2a1b18 42%, #ff5426 100%);
+      color: #ffffff;
+      padding: 42px 34px 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+      box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.25);
+    }
+
+    .auth-hero-banner::before {
+      content: "";
+      position: absolute;
+      top: -25%;
+      right: -25%;
+      width: 320px;
+      height: 320px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 84, 38, 0.35) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .auth-hero-banner::after {
+      content: "";
+      position: absolute;
+      bottom: -20%;
+      left: -20%;
+      width: 260px;
+      height: 260px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(160, 237, 50, 0.18) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .auth-hero-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: clamp(1.8rem, 2.4vw, 2.3rem);
+      line-height: 1.15;
+      color: #ffffff;
+      margin: 0 0 14px 0;
+      letter-spacing: -0.02em;
+    }
+
+    .auth-hero-sub {
+      font-family: 'Manrope', sans-serif;
+      font-size: 0.92rem;
+      line-height: 1.5;
+      color: rgba(255, 255, 255, 0.82);
+      margin: 0;
+      max-width: 330px;
+    }
+
+    .auth-hero-illustration {
+      position: relative;
+      z-index: 2;
+      margin-top: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .auth-form-panel {
+      flex: 1 1 55%;
+      padding: 24px 36px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .auth-form-inner {
+      max-width: 390px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    .auth-brand-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .auth-brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: rgba(255, 84, 38, 0.12);
+      color: #ff5426;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.25rem;
+    }
+
+    .auth-brand-name {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 1.12rem;
+      color: #1b1c1f;
+    }
+
+    .auth-welcome-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 1.75rem;
+      color: #1b1c1f;
+      margin: 0 0 4px 0;
+      letter-spacing: -0.02em;
+    }
+
+    .auth-welcome-sub {
+      font-size: 0.92rem;
+      color: #6b7280;
+      margin: 0 0 20px 0;
+    }
+
+    .auth-input-group {
+      margin-bottom: 16px;
+    }
+
+    .auth-input-box {
+      background: #f3f4f6;
+      border: 1px solid #e5e7eb;
       border-radius: 12px;
       padding: 12px 16px;
       font-size: 0.95rem;
+      color: #1b1c1f;
+      width: 100%;
+      height: 48px;
+      outline: none;
       transition: all 0.2s ease;
     }
-    .form-control:focus, .form-select:focus {
-      background: #16171b;
+
+    .auth-input-box:focus {
+      background: #ffffff;
       border-color: #ff5426;
-      color: #ffffff;
-      box-shadow: 0 0 0 4px rgba(255, 84, 38, 0.2);
+      box-shadow: 0 0 0 3px rgba(255, 84, 38, 0.15);
     }
-    .form-label {
-      font-size: 0.85rem;
-      font-weight: 700;
-      color: #cbd5e1;
-      margin-bottom: 6px;
+
+    .auth-input-with-icon {
+      position: relative;
     }
-    .btn-admin-submit {
-      background: linear-gradient(135deg, #ff5426 0%, #ea580c 100%);
-      color: #ffffff;
-      font-weight: 800;
-      font-size: 1rem;
-      padding: 14px;
-      border-radius: 12px;
+
+    .auth-input-icon-btn {
+      position: absolute;
+      right: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
       border: none;
-      width: 100%;
+      color: #6b7280;
+      cursor: pointer;
+      padding: 0;
+      font-size: 1.1rem;
+    }
+
+    .auth-input-icon-btn:hover {
+      color: #1b1c1f;
+    }
+
+    .btn-login-theme {
+      background: #ff5426 !important;
+      color: #ffffff !important;
+      font-weight: 700 !important;
+      font-size: 1rem !important;
+      border: none !important;
+      border-radius: 12px !important;
+      height: 48px !important;
+      width: 100% !important;
+      box-shadow: 0 8px 20px rgba(255, 84, 38, 0.3) !important;
+      transition: all 0.2s ease !important;
       display: flex;
       align-items: center;
       justify-content: center;
       gap: 8px;
-      box-shadow: 0 8px 24px rgba(255, 84, 38, 0.4);
-      transition: all 0.25s ease;
-    }
-    .btn-admin-submit:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 12px 28px rgba(255, 84, 38, 0.55);
-      color: #ffffff;
-    }
-    .demo-role-btn {
-      font-size: 0.76rem;
-      padding: 4px 10px;
-      border-radius: 9999px;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      color: #cbd5e1;
+      text-decoration: none;
       cursor: pointer;
-      font-weight: 600;
-      transition: all 0.2s ease;
     }
-    .demo-role-btn:hover {
-      background: rgba(255, 84, 38, 0.2);
-      border-color: #ff5426;
-      color: #ffffff;
+
+    .btn-login-theme:hover {
+      background: #ea4518 !important;
+      transform: translateY(-1px);
+      box-shadow: 0 10px 24px rgba(255, 84, 38, 0.4) !important;
+      color: #ffffff !important;
     }
-    .active-session-banner {
-      background: rgba(16, 185, 129, 0.12);
-      border: 1px solid rgba(16, 185, 129, 0.3);
-      border-radius: 16px;
-      padding: 18px;
-      margin-bottom: 20px;
-      display: none;
+
+    @media (max-width: 820px) {
+      .auth-split-container {
+        flex-direction: column;
+      }
+      .auth-hero-banner {
+        padding: 28px 24px;
+      }
+      .auth-hero-illustration {
+        display: none;
+      }
+      .auth-form-panel {
+        padding: 16px 8px;
+      }
+      .admin-auth-card {
+        padding: 14px;
+        border-radius: 20px;
+      }
+      .dashboard-sidebar:not(.mobile-open) {
+        display: none !important;
+      }
+      .dashboard-sidebar.mobile-open {
+        display: flex !important;
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        bottom: 0 !important;
+        z-index: 1060 !important;
+      }
+      .capsule-nav-container {
+        display: none !important;
+      }
+    }
+
+    @keyframes authCardPop {
+      from {
+        opacity: 0;
+        transform: scale(0.94) translateY(16px);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
     }
   </style>
 </head>
 
 <body>
-  <!-- Global Dot-Grid Background Canvas -->
-  <canvas id="globalDotGridCanvas"></canvas>
 
-  <div class="admin-login-wrapper">
-    <div class="admin-card">
-      <div class="text-center mb-4">
-        <div class="brand-logo-wrap">
-          <img src="/assets/images/logo/colour-graphicz.webp" alt="Sri Mahavishnu Colour Graphicz">
-        </div>
-        <h3 style="font-family: 'Space Grotesk', sans-serif; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 4px;">
-          Staff &amp; Admin Portal
-        </h3>
-        <p class="small text-muted mb-0">
-          Sri Mahavishnu Colour Graphicz &bull; Operations &amp; ERP Workstation
-        </p>
-      </div>
+  <!-- TOP BRAND HEADER (orders-dashboard.html#dashboard style) -->
+  <header class="top-brand-bar">
+    <div class="d-flex align-items-center gap-3">
+      <button class="btn btn-sm btn-light border d-md-none p-2 rounded-3" id="mobileSidebarToggle" type="button" aria-label="Toggle navigation menu">
+        <i class="bi bi-list fs-5"></i>
+      </button>
 
-      <!-- Active Session Detected Box -->
-      <div class="active-session-banner" id="activeSessionBox">
-        <div class="d-flex align-items-center gap-2 mb-2">
-          <span class="badge bg-success rounded-pill px-2 py-1"><i class="bi bi-shield-check"></i> Active Session</span>
-          <strong class="text-white" id="activeSessionName">Staff Member</strong>
+      <a href="/pages/admin" class="brand-group">
+        <div class="brand-logo-badge">
+          <i class="bi bi-shield-lock-fill"></i>
         </div>
-        <div class="small text-muted mb-3" id="activeSessionEmail">Logged in to Command Center</div>
-        <div class="d-flex gap-2">
-          <a href="/pages/orders-dashboard.html" class="btn btn-sm btn-success rounded-pill px-3 fw-bold flex-grow-1">
-            <i class="bi bi-speedometer2 me-1"></i> Enter Command Center
-          </a>
-          <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold" onclick="window.adminSignOut();">
-            Sign Out
-          </button>
+        <div>
+          <div class="brand-text-title">Sri Mahavishnu</div>
+          <div class="brand-text-sub">Colour Graphicz &bull; Super Admin Command Center</div>
         </div>
-      </div>
+      </a>
+    </div>
 
-      <!-- Quick Fill Role Chips -->
-      <div class="mb-3">
-        <div class="extra-small text-muted fw-bold text-uppercase mb-2">
-          <i class="bi bi-lightning-fill text-warning me-1"></i>Quick Demo Credentials (1-Click Fill):
-        </div>
-        <div class="d-flex flex-wrap gap-2">
-          <button type="button" class="demo-role-btn" onclick="window.fillDemo('super-admin-001', '1234', 'Super Admin')">
-            👑 Super Admin (PIN: 1234)
-          </button>
-          <button type="button" class="demo-role-btn" onclick="window.fillDemo('staff-prod-001', '2026', 'Production Manager')">
-            ⚙️ Production (PIN: 2026)
-          </button>
-          <button type="button" class="demo-role-btn" onclick="window.fillDemo('staff-disp-002', '3030', 'Dispatch Officer')">
-            🚚 Dispatch (PIN: 3030)
-          </button>
-          <button type="button" class="demo-role-btn" onclick="window.fillDemo('staff-bill-003', '4040', 'Billing Cashier')">
-            🧾 Billing (PIN: 4040)
-          </button>
-          <button type="button" class="demo-role-btn" onclick="window.fillDemo('staff-sales-004', '5050', 'Sales Desk')">
-            💼 Sales (PIN: 5050)
-          </button>
-        </div>
-      </div>
+    <!-- Center: Frosted Capsule Pill Navigation -->
+    <nav class="capsule-nav-container d-none d-md-inline-flex" aria-label="Super Admin Navigation">
+      <a href="/pages/admin" class="capsule-nav-pill active">
+        <i class="bi bi-speedometer2"></i> Super Admin
+      </a>
+      <a href="/pages/orders-dashboard.html#orders" class="capsule-nav-pill">
+        <i class="bi bi-inboxes-fill"></i> Orders
+        <span class="capsule-badge" id="capsuleBadgeOrders">0</span>
+      </a>
+      <a href="/pages/orders-dashboard.html#production" class="capsule-nav-pill">
+        <i class="bi bi-kanban"></i> Production
+      </a>
+      <a href="/pages/orders-dashboard.html#products" class="capsule-nav-pill">
+        <i class="bi bi-tags-fill"></i> Products
+      </a>
+      <a href="/pages/orders-dashboard.html#cms-overview" class="capsule-nav-pill">
+        <i class="bi bi-window-sidebar text-warning"></i> Website CMS
+      </a>
+      <a href="/pages/orders-dashboard.html#activity-logs" class="capsule-nav-pill">
+        <i class="bi bi-clock-history text-danger"></i> Audit Logs
+      </a>
+      <a href="/pages/orders-dashboard.html#settings" class="capsule-nav-pill">
+        <i class="bi bi-gear-fill"></i> Settings
+      </a>
+    </nav>
 
-      <!-- Login Form -->
-      <form id="adminLoginForm" onsubmit="event.preventDefault(); window.handleAdminLogin();">
-        <div class="mb-3">
-          <label class="form-label" for="loginEmail">Staff Email or User ID</label>
-          <div class="input-group">
-            <span class="input-group-text bg-dark border-secondary text-muted"><i class="bi bi-person-badge"></i></span>
-            <input type="text" id="loginEmail" class="form-control font-monospace" placeholder="e.g. admin@colourgraphicz.com" required autocomplete="username">
-          </div>
-        </div>
-
-        <div class="mb-3">
-          <div class="d-flex justify-content-between align-items-center mb-1">
-            <label class="form-label mb-0" for="loginPassword">Password or PIN</label>
-            <span class="extra-small text-muted">PIN: 1234 or admin123</span>
-          </div>
-          <div class="input-group">
-            <span class="input-group-text bg-dark border-secondary text-muted"><i class="bi bi-lock-fill"></i></span>
-            <input type="password" id="loginPassword" class="form-control font-monospace" placeholder="Enter password or 4-digit PIN" required autocomplete="current-password">
-            <button class="btn btn-outline-secondary" type="button" id="btnTogglePassword" onclick="window.togglePasswordVisibility();" title="Toggle password visibility">
-              <i class="bi bi-eye-slash" id="pwdEyeIcon"></i>
-            </button>
-          </div>
-        </div>
-
-        <div class="mb-3">
-          <label class="form-label" for="loginRole">Assigned Department / Role</label>
-          <select id="loginRole" class="form-select">
-            <option value="Super Admin" selected>Super Admin (Full Operations &amp; CMS)</option>
-            <option value="Production Manager">Production Floor Manager</option>
-            <option value="Dispatch Officer">Dispatch &amp; Consignments Officer</option>
-            <option value="Sales Desk">Sales &amp; Customer Orders</option>
-          </select>
-        </div>
-
-        <div class="d-flex align-items-center justify-content-between mb-4 small">
-          <div class="form-check">
-            <input class="form-check-input" type="checkbox" id="rememberMe" checked>
-            <label class="form-check-label text-muted" for="rememberMe">
-              Remember this Workstation
-            </label>
-          </div>
-          <a href="https://wa.me/918438283441?text=Hello%20Super%20Admin!%20I%20need%20a%20password%20reset%20for%20my%20workstation%20login." target="_blank" rel="noopener noreferrer" class="text-decoration-none text-muted">
-            Forgot Password?
-          </a>
-        </div>
-
-        <!-- Alert Box -->
-        <div class="alert alert-danger py-2 px-3 small rounded-3 mb-3 d-none" id="loginAlertBox" role="alert">
-          <i class="bi bi-exclamation-triangle-fill me-1"></i> <span id="loginAlertMsg">Invalid credentials.</span>
-        </div>
-
-        <button type="submit" id="btnLoginSubmit" class="btn-admin-submit">
-          <i class="bi bi-box-arrow-in-right"></i>
-          <span id="btnSubmitText">Sign In to Command Center</span>
+    <!-- Right Action Tray -->
+    <div class="top-action-tray">
+      <div id="adminUserStatusPill" class="d-none align-items-center gap-2">
+        <span class="badge bg-success-subtle text-success border border-success d-inline-flex align-items-center gap-1 py-1 px-3 rounded-pill">
+          <i class="bi bi-shield-check"></i>
+          <span id="adminUserEmailDisplay" class="small fw-bold">Super Admin</span>
+        </span>
+        <button type="button" id="btnAdminSignOut" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1 py-1 px-2 rounded-pill" title="Sign Out of Super Admin Portal">
+          <i class="bi bi-box-arrow-right"></i> <span class="d-none d-sm-inline">Sign Out</span>
         </button>
-      </form>
+      </div>
 
-      <!-- Return to Store -->
-      <div class="text-center mt-4 pt-3 border-top" style="border-color: rgba(255,255,255,0.08) !important;">
-        <a href="/index.html" class="small text-muted text-decoration-none d-inline-flex align-items-center gap-1">
-          <i class="bi bi-arrow-left"></i> Return to Customer Website
+      <a href="/index.html" class="btn-home-return" title="Return to Customer Website">
+        <i class="bi bi-house-door-fill"></i>
+        <span>Store Website</span>
+      </a>
+
+      <a href="/pages/orders-dashboard.html#dashboard" class="btn-create-order d-none d-sm-inline-flex">
+        <i class="bi bi-speedometer2"></i>
+        <span>Full Operations ERP</span>
+      </a>
+    </div>
+  </header>
+
+  <!-- APP LAYOUT (Locked until Super Admin authenticated) -->
+  <div class="app-layout admin-content-locked" id="adminDashboardShell">
+    <!-- Left Navigation Sidebar matching orders-dashboard.html -->
+    <aside class="dashboard-sidebar" id="dashboardSidebar">
+      <div class="sidebar-menu">
+        <div class="sidebar-menu-label">1. Executive Command</div>
+        <a class="sidebar-nav-item active" href="/pages/admin">
+          <i class="bi bi-speedometer2"></i> Admin Command Center
         </a>
+        <a class="sidebar-nav-item" href="/pages/orders-dashboard.html#orders">
+          <i class="bi bi-inboxes-fill"></i> Active Orders Hub
+          <span class="sidebar-badge" id="sidebarBadgeOrders">0</span>
+        </a>
+        <a class="sidebar-nav-item" href="/pages/orders-dashboard.html#production">
+          <i class="bi bi-kanban"></i> Production Floor
+        </a>
+        <a class="sidebar-nav-item" href="/pages/orders-dashboard.html#dispatch">
+          <i class="bi bi-truck"></i> Dispatch Hub
+        </a>
+
+        <div class="sidebar-menu-label mt-3">2. Catalog &amp; Paper Stock</div>
+        <a class="sidebar-nav-item" href="/pages/orders-dashboard.html#products">
+          <i class="bi bi-tags-fill"></i> Products &amp; Specs
+        </a>
+        <a class="sidebar-nav-item" href="/pages/orders-dashboard.html#categories">
+          <i class="bi bi-grid-3x3-gap-fill"></i> Categories Manager
+        </a>
+        <a class="sidebar-nav-item" href="/pages/orders-dashboard.html#services">
+          <i class="bi bi-gear-wide-connected text-primary"></i> Our Services
+        </a>
+        <a class="sidebar-nav-item" href="/pages/orders-dashboard.html#inventory">
+          <i class="bi bi-boxes"></i> Raw Paper &amp; GSM Stock
+        </a>
+
+        <div class="sidebar-menu-label mt-3">3. Website Management (CMS)</div>
+        <a class="sidebar-nav-item" href="/pages/orders-dashboard.html#cms-overview">
+          <i class="bi bi-browser-chrome text-primary"></i> Website Overview
+        </a>
+        <a class="sidebar-nav-item" href="/pages/orders-dashboard.html#cms-banners">
+          <i class="bi bi-images text-warning"></i> Banners &amp; Sliders
+        </a>
+        <a class="sidebar-nav-item" href="/pages/orders-dashboard.html#cms-media">
+          <i class="bi bi-google text-danger"></i> Google Drive Media
+        </a>
+
+        <div class="sidebar-menu-label mt-3">4. Security &amp; Audit Trails</div>
+        <a class="sidebar-nav-item" href="/pages/orders-dashboard.html#activity-logs">
+          <i class="bi bi-clock-history text-danger"></i> Staff &amp; Order Audit Logs
+          <span class="sidebar-badge bg-danger text-white" id="sidebarBadgeAudit">Live</span>
+        </a>
+        <a class="sidebar-nav-item" href="/pages/orders-dashboard.html#settings">
+          <i class="bi bi-gear-wide-connected"></i> Press &amp; Staff Settings
+        </a>
+      </div>
+
+      <div class="sidebar-footer">
+        <a href="/pages/orders-dashboard.html#dashboard" class="btn btn-sm btn-primary w-100 py-1 mb-2 fw-semibold" style="font-size: 0.8rem;">
+          <i class="bi bi-box-arrow-up-right me-1"></i> Open Full ERP Dashboard
+        </a>
+        <div class="extra-small text-muted text-center">
+          Super Admin Sovereign Portal &bull; v4.0
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Panel -->
+    <main class="dashboard-main">
+
+      <!-- MASTER EXECUTIVE SUMMARY HEADER -->
+      <div class="summary-header-card">
+        <div class="row g-3 align-items-center">
+          <div class="col-lg-4 col-md-6 border-end-lg">
+            <div class="d-flex align-items-center gap-3">
+              <div class="summary-metric-icon bg-success-subtle text-success">
+                <i class="bi bi-currency-rupee"></i>
+              </div>
+              <div>
+                <div class="text-muted extra-small fw-bold text-uppercase">Total Sales Revenue</div>
+                <div class="summary-metric-value text-dark fw-bolder font-monospace" id="summaryHeaderTotalRevenue">₹0</div>
+                <div class="d-flex align-items-center gap-2 mt-1">
+                  <span class="badge bg-success-subtle text-success extra-small fw-bold">
+                    <i class="bi bi-check-circle-fill me-1"></i> Live Store Data
+                  </span>
+                  <span class="extra-small text-muted" id="summaryHeaderAOV">AOV: ₹0 / order</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-lg-4 col-md-6 border-end-lg">
+            <div class="d-flex align-items-center gap-3">
+              <div class="summary-metric-icon bg-primary-subtle text-primary">
+                <i class="bi bi-inboxes-fill"></i>
+              </div>
+              <div>
+                <div class="text-muted extra-small fw-bold text-uppercase">Current Orders Volume</div>
+                <div class="summary-metric-value text-dark fw-bolder font-monospace" id="summaryHeaderOrdersCount">0 Orders</div>
+                <div class="d-flex align-items-center gap-2 mt-1">
+                  <span class="badge bg-primary-subtle text-primary extra-small fw-bold" id="summaryHeaderActiveBadge">0 Active</span>
+                  <span class="extra-small text-muted" id="summaryHeaderDeliveredCount">0 Delivered</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-lg-4 col-md-12">
+            <div class="d-flex flex-wrap align-items-center justify-content-lg-end gap-2">
+              <a href="/pages/orders-dashboard.html#products" class="btn btn-sm btn-coral fw-bold d-inline-flex align-items-center gap-1 shadow-sm px-3 py-2 rounded-3 text-white text-decoration-none">
+                <i class="bi bi-tags-fill"></i>
+                <span>Manage Products &amp; Specs</span>
+              </a>
+              <a href="/pages/orders-dashboard.html#orders" class="btn btn-sm btn-outline-dark fw-semibold d-inline-flex align-items-center gap-1 px-3 py-2 rounded-3 text-decoration-none">
+                <i class="bi bi-inboxes-fill text-primary"></i>
+                <span>Order Register</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- DARK HERO BANNER -->
+      <div class="dashboard-hero-banner">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 position-relative" style="z-index: 2;">
+          <div>
+            <span class="badge bg-primary-subtle text-primary fw-bold px-3 py-1 rounded-pill mb-2">
+              <i class="bi bi-shield-lock-fill me-1"></i> Super Admin Executive Workspace
+            </span>
+            <h3 class="fw-bold mb-1 text-white">Super Admin Command Center</h3>
+            <p class="text-white-50 mb-0 small" style="max-width: 600px;">
+              Full administrative oversight for Sri Mahavishnu Colour Graphicz — monitor live Sivakasi print operations, GST turnover, staff audit trails, and Website CMS.
+            </p>
+          </div>
+          <div class="d-flex gap-2">
+            <a href="/pages/orders-dashboard.html#dashboard" class="btn btn-light btn-sm fw-bold px-3 py-2 rounded-3 text-dark shadow-sm">
+              <i class="bi bi-speedometer2 me-1 text-primary"></i> Launch Full ERP Dashboard
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4 KPI CARDS -->
+      <div class="row g-3">
+        <div class="col-sm-6 col-xl-3">
+          <div class="revenue-stat-card">
+            <div class="stat-icon bg-primary-subtle text-primary">
+              <i class="bi bi-currency-rupee"></i>
+            </div>
+            <div class="stat-label">Total Sales Revenue</div>
+            <div class="stat-value" id="dashValRevenue">₹0</div>
+            <div class="stat-trend text-success">
+              <i class="bi bi-shield-check"></i> Live Ledger Verified
+            </div>
+          </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-3">
+          <div class="revenue-stat-card">
+            <div class="stat-icon bg-success-subtle text-success">
+              <i class="bi bi-bag-check-fill"></i>
+            </div>
+            <div class="stat-label">Total Orders Volume</div>
+            <div class="stat-value" id="dashValOrdersCount">0 Orders</div>
+            <div class="stat-trend text-primary" id="dashValOrdersSub">
+              <i class="bi bi-inboxes"></i> Loading store...
+            </div>
+          </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-3">
+          <div class="revenue-stat-card">
+            <div class="stat-icon bg-warning-subtle text-warning-emphasis">
+              <i class="bi bi-cash-stack"></i>
+            </div>
+            <div class="stat-label">Average Order Value (AOV)</div>
+            <div class="stat-value" id="dashValAov">₹0</div>
+            <div class="stat-trend text-primary">
+              <i class="bi bi-bar-chart-fill"></i> Cartons, Boxes &amp; Print
+            </div>
+          </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-3">
+          <div class="revenue-stat-card">
+            <div class="stat-icon bg-danger-subtle text-danger">
+              <i class="bi bi-clipboard2-pulse-fill"></i>
+            </div>
+            <div class="stat-label">Order Status Audit Logs</div>
+            <div class="stat-value" id="dashValAuditCount">0 Events</div>
+            <div class="stat-trend text-danger">
+              <i class="bi bi-lock-fill"></i> Tamper-Resistant Trail
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ORDER PIPELINE SUMMARY -->
+      <div class="card p-3 bg-white border rounded-4 shadow-sm">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div>
+            <h6 class="fw-bold mb-0 text-dark">Order Pipeline Summary</h6>
+            <div class="extra-small text-muted">Click any stage to manage orders inside the full ERP</div>
+          </div>
+          <span class="badge bg-light text-dark border px-2 py-1 extra-small fw-bold">Live Synced</span>
+        </div>
+
+        <div class="dashboard-pipeline-grid">
+          <a href="/pages/orders-dashboard.html#orders" class="pipeline-card">
+            <div class="pipeline-count text-dark" id="dashSummaryTotal">0</div>
+            <div class="pipeline-title">Total Orders</div>
+          </a>
+          <a href="/pages/orders-dashboard.html#orders" class="pipeline-card">
+            <div class="pipeline-count text-primary" id="dashSummaryNew">0</div>
+            <div class="pipeline-title">New Pending</div>
+          </a>
+          <a href="/pages/orders-dashboard.html#orders" class="pipeline-card">
+            <div class="pipeline-count text-indigo" id="dashSummaryConfirmed">0</div>
+            <div class="pipeline-title">Confirmed</div>
+          </a>
+          <a href="/pages/orders-dashboard.html#production" class="pipeline-card">
+            <div class="pipeline-count text-warning" id="dashSummaryProduction">0</div>
+            <div class="pipeline-title">In Production</div>
+          </a>
+          <a href="/pages/orders-dashboard.html#orders" class="pipeline-card">
+            <div class="pipeline-count text-teal" id="dashSummaryReady">0</div>
+            <div class="pipeline-title">Ready to Ship</div>
+          </a>
+          <a href="/pages/orders-dashboard.html#dispatch" class="pipeline-card">
+            <div class="pipeline-count text-purple" id="dashSummaryShipped">0</div>
+            <div class="pipeline-title">Dispatched</div>
+          </a>
+        </div>
+      </div>
+
+      <!-- RECENT ORDER STATUS AUDIT TRAIL & QUICK ADMIN MODULES -->
+      <div class="row g-3">
+        <div class="col-lg-7">
+          <div class="insights-widget-card">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <div>
+                <h6 class="fw-bold mb-0 text-dark">Recent Order Status Audit Trail</h6>
+                <div class="extra-small text-muted">Live feed from data/order-status-logs.json</div>
+              </div>
+              <button type="button" id="btnRefreshAudit" class="btn btn-sm btn-outline-primary rounded-pill px-3 extra-small fw-bold">
+                <i class="bi bi-arrow-clockwise me-1"></i> Refresh Logs
+              </button>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-sm align-middle mb-0" style="font-size: 0.83rem;">
+                <thead class="table-light">
+                  <tr>
+                    <th>Order ID</th>
+                    <th>Staff Member</th>
+                    <th>Transition</th>
+                    <th>Timestamp</th>
+                  </tr>
+                </thead>
+                <tbody id="auditLogsTableBody">
+                  <tr>
+                    <td colspan="4" class="text-center text-muted py-4">Authenticate as Super Admin to view live status audit logs.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-5">
+          <div class="insights-widget-card">
+            <h6 class="fw-bold mb-3 text-dark">Super Admin Quick Workspaces</h6>
+            <div class="d-grid gap-2">
+              <a href="/pages/orders-dashboard.html#dashboard" class="btn btn-light border text-start d-flex align-items-center justify-content-between py-2 px-3 rounded-3">
+                <span><i class="bi bi-speedometer2 text-primary me-2"></i> <strong>Full Operations Dashboard</strong></span>
+                <i class="bi bi-arrow-right text-muted"></i>
+              </a>
+              <a href="/pages/orders-dashboard.html#cms-overview" class="btn btn-light border text-start d-flex align-items-center justify-content-between py-2 px-3 rounded-3">
+                <span><i class="bi bi-window-sidebar text-warning me-2"></i> <strong>Website CMS &amp; Banners</strong></span>
+                <i class="bi bi-arrow-right text-muted"></i>
+              </a>
+              <a href="/pages/orders-dashboard.html#products" class="btn btn-light border text-start d-flex align-items-center justify-content-between py-2 px-3 rounded-3">
+                <span><i class="bi bi-tags-fill text-success me-2"></i> <strong>Products &amp; Custom Specs</strong></span>
+                <i class="bi bi-arrow-right text-muted"></i>
+              </a>
+              <a href="/pages/orders-dashboard.html#settings" class="btn btn-light border text-start d-flex align-items-center justify-content-between py-2 px-3 rounded-3">
+                <span><i class="bi bi-people-fill text-indigo me-2"></i> <strong>Staff Accounts &amp; Roles</strong></span>
+                <i class="bi bi-arrow-right text-muted"></i>
+              </a>
+              <a href="/pages/orders-dashboard.html#sheet-bridge" class="btn btn-light border text-start d-flex align-items-center justify-content-between py-2 px-3 rounded-3">
+                <span><i class="bi bi-file-earmark-spreadsheet-fill text-success me-2"></i> <strong>Google Sheets 2-Way Sync</strong></span>
+                <i class="bi bi-arrow-right text-muted"></i>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- ========================================================================
+       SUPER ADMIN ONLY LOGIN OVERLAY (orders-dashboard.html#dashboard design)
+       ======================================================================== -->
+  <div id="adminAuthOverlay" class="admin-auth-overlay" role="dialog" aria-modal="true" aria-labelledby="authCardTitle">
+    <div class="admin-auth-card">
+      <div class="auth-split-container">
+
+        <!-- Left Hero Visual Column -->
+        <div class="auth-hero-banner">
+          <div>
+            <div class="d-inline-flex align-items-center gap-2 px-3 py-1 mb-3 rounded-pill" style="background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2); backdrop-filter: blur(8px);">
+              <i class="bi bi-shield-lock-fill text-warning"></i>
+              <span class="extra-small text-white fw-bold tracking-wider text-uppercase">Super Admin Only &bull; End-to-End Encrypted</span>
+            </div>
+            <h1 class="auth-hero-title">Simplify<br>management With<br>Our dashboard.</h1>
+            <p class="auth-hero-sub">Executive control over Orders Hub, Website CMS, Staff Permissions &amp; Audit Trails for Sri Mahavishnu Colour Graphicz.</p>
+          </div>
+
+          <!-- Stylized Modern Dashboard Workspace Illustration (from orders-dashboard.html) -->
+          <div class="auth-hero-illustration">
+            <svg width="280" height="190" viewBox="0 0 320 220" fill="none" xmlns="http://www.w3.org/2000/svg" style="max-width: 100%; height: auto; filter: drop-shadow(0 14px 28px rgba(0,0,0,0.35));">
+              <rect x="20" y="185" width="280" height="8" rx="4" fill="rgba(255,255,255,0.18)" />
+              <rect x="50" y="193" width="12" height="24" rx="2" fill="rgba(255,255,255,0.12)" />
+              <rect x="258" y="193" width="12" height="24" rx="2" fill="rgba(255,255,255,0.12)" />
+              <rect x="65" y="45" width="190" height="120" rx="10" fill="#1e2024" stroke="rgba(255,255,255,0.18)" stroke-width="2" />
+              <rect x="148" y="165" width="24" height="20" fill="#2a2c32" />
+              <rect x="135" y="183" width="50" height="4" rx="2" fill="#3a3d44" />
+              <rect x="73" y="53" width="174" height="104" rx="6" fill="#121316" />
+              <rect x="73" y="53" width="174" height="16" rx="6" fill="#1a1c20" />
+              <circle cx="83" cy="61" r="2.5" fill="#ff5426" />
+              <circle cx="91" cy="61" r="2.5" fill="#f59e0b" />
+              <circle cx="99" cy="61" r="2.5" fill="#A0ED32" />
+              <rect x="115" y="58" width="50" height="6" rx="3" fill="rgba(255,255,255,0.15)" />
+              <rect x="80" y="76" width="46" height="34" rx="4" fill="rgba(255,84,38,0.18)" stroke="rgba(255,84,38,0.4)" />
+              <rect x="85" y="82" width="22" height="5" rx="2" fill="#ff5426" />
+              <rect x="85" y="92" width="34" height="10" rx="2" fill="rgba(255,255,255,0.85)" />
+              <rect x="132" y="76" width="46" height="34" rx="4" fill="rgba(160,237,50,0.15)" stroke="rgba(160,237,50,0.35)" />
+              <rect x="137" y="82" width="22" height="5" rx="2" fill="#A0ED32" />
+              <rect x="137" y="92" width="34" height="10" rx="2" fill="rgba(255,255,255,0.85)" />
+              <rect x="184" y="76" width="56" height="34" rx="4" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.12)" />
+              <rect x="189" y="82" width="26" height="5" rx="2" fill="rgba(255,255,255,0.4)" />
+              <rect x="189" y="92" width="42" height="10" rx="2" fill="rgba(255,255,255,0.85)" />
+              <path d="M 82 142 Q 115 125, 140 134 T 195 120 T 238 116" fill="none" stroke="#A0ED32" stroke-width="2.5" stroke-linecap="round" />
+              <circle cx="238" cy="116" r="3.5" fill="#A0ED32" />
+              <g transform="translate(205, 30)">
+                <rect width="84" height="36" rx="8" fill="#ffffff" filter="drop-shadow(0 6px 14px rgba(0,0,0,0.25))" />
+                <circle cx="18" cy="18" r="9" fill="#ff5426" />
+                <path d="M15 18 L17 20 L22 15" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                <rect x="33" y="12" width="38" height="5" rx="2" fill="#1b1c1f" />
+                <rect x="33" y="20" width="24" height="4" rx="2" fill="#9ca3af" />
+              </g>
+              <g transform="translate(36, 160)">
+                <rect x="0" y="8" width="16" height="18" rx="3" fill="#ff5426" />
+                <path d="M 16 12 Q 22 12, 22 17 Q 22 22, 16 22" fill="none" stroke="#ff5426" stroke-width="2" />
+                <rect x="1" y="24" width="14" height="2" fill="#ea4518" />
+                <path d="M 5 3 Q 7 0, 5 -3" fill="none" stroke="rgba(255,255,255,0.5)" stroke-width="1.2" stroke-linecap="round" />
+                <path d="M 10 4 Q 12 1, 10 -2" fill="none" stroke="rgba(255,255,255,0.5)" stroke-width="1.2" stroke-linecap="round" />
+              </g>
+              <g transform="translate(268, 150)">
+                <rect x="4" y="22" width="18" height="14" rx="2" fill="#e5e7eb" />
+                <path d="M 13 22 Q 8 10, 3 14" fill="none" stroke="#A0ED32" stroke-width="2.5" stroke-linecap="round" />
+                <path d="M 13 22 Q 18 8, 24 12" fill="none" stroke="#A0ED32" stroke-width="2.5" stroke-linecap="round" />
+                <path d="M 13 22 Q 13 4, 13 2" fill="none" stroke="#8ed42b" stroke-width="2" stroke-linecap="round" />
+              </g>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Right Form Column -->
+        <div class="auth-form-panel">
+          <div class="auth-form-inner">
+
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+              <div class="auth-brand-badge mb-0">
+                <div class="auth-brand-icon">
+                  <i class="bi bi-shield-lock-fill"></i>
+                </div>
+                <span class="auth-brand-name">Colour Graphicz &bull; Super Admin</span>
+              </div>
+              <span class="badge bg-success-subtle text-success border border-success-subtle extra-small py-1 px-2">
+                <i class="bi bi-shield-shaded me-1"></i>256-Bit SHA-256 Encrypted
+              </span>
+            </div>
+
+            <div id="authHeaderTitles">
+              <h2 class="auth-welcome-title" id="authCardTitle">Super Admin Portal</h2>
+              <p class="auth-welcome-sub" id="authCardSub">Restricted to Super Administrator credentials only</p>
+            </div>
+
+            <!-- Alert Notice Box -->
+            <div id="authAlertBox" class="alert d-none py-2 px-3 small mb-3" role="alert"></div>
+
+            <!-- Super Admin Login Form -->
+            <form id="adminSignInForm">
+
+              <!-- 1-Click Quick Demo Super Admin Credentials -->
+              <div class="p-2 mb-3 rounded-3" style="background: rgba(0,0,0,0.03); border: 1px dashed rgba(0,0,0,0.14);">
+                <div class="d-flex align-items-center justify-content-between mb-1">
+                  <span class="extra-small fw-bold text-uppercase text-muted" style="letter-spacing: 0.4px;">
+                    <i class="bi bi-key-fill text-warning me-1"></i>Super Admin Quick Fill
+                  </span>
+                  <span class="extra-small text-muted" id="cryptoHashIndicator">
+                    <i class="bi bi-lock-fill text-success"></i> WebCrypto
+                  </span>
+                </div>
+                <div class="d-flex flex-wrap gap-1">
+                  <button type="button" id="btnQuickFillSuperAdmin" class="btn btn-sm btn-outline-secondary extra-small py-1 px-2 rounded-2">
+                    👑 Super Admin (1234)
+                  </button>
+                </div>
+              </div>
+
+              <div class="auth-input-group">
+                <label class="form-label extra-small text-muted fw-semibold mb-1" for="authEmail">Super Admin Email or User ID</label>
+                <input type="text" id="authEmail" class="auth-input-box font-monospace" placeholder="e.g. super-admin-001 or admin@colourgraphicz.com" required autocomplete="username">
+              </div>
+
+              <div class="auth-input-group">
+                <label class="form-label extra-small text-muted fw-semibold mb-1" for="authPassword">Master Password or 4-Digit PIN</label>
+                <div class="auth-input-with-icon">
+                  <input type="password" id="authPassword" class="auth-input-box font-monospace" placeholder="Enter Super Admin password or PIN" required autocomplete="current-password">
+                  <button type="button" class="auth-input-icon-btn btn-toggle-pw" data-target="authPassword" title="Toggle password visibility">
+                    <i class="bi bi-eye"></i>
+                  </button>
+                </div>
+              </div>
+
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="authRememberMe" checked>
+                  <label class="form-check-label extra-small text-muted" for="authRememberMe">Remember this workstation</label>
+                </div>
+                <span class="extra-small text-success fw-semibold"><i class="bi bi-shield-check me-1"></i>SubtleCrypto SHA-256</span>
+              </div>
+
+              <button type="submit" id="btnSubmitSignIn" class="btn-login-theme mb-2">
+                <span>Sign In as Super Admin</span>
+                <i class="bi bi-box-arrow-in-right"></i>
+              </button>
+
+              <div class="d-flex align-items-center justify-content-between pt-2 border-top extra-small text-muted mt-3 flex-wrap gap-2">
+                <span class="d-flex align-items-center gap-1">
+                  <i class="bi bi-shield-lock-fill text-danger"></i> Super Admin Only
+                </span>
+                <a href="/pages/orders-dashboard.html#dashboard" class="text-decoration-none fw-semibold text-primary">
+                  Staff Member? Staffs Login &rarr;
+                </a>
+              </div>
+
+              <div class="text-center mt-3">
+                <a href="/index.html" class="extra-small text-muted text-decoration-none">
+                  <i class="bi bi-arrow-left me-1"></i> Return to Customer Website
+                </a>
+                <div id="supabaseStatusNotice" class="mt-2 extra-small"></div>
+              </div>
+            </form>
+
+          </div>
+        </div>
+
       </div>
     </div>
   </div>
@@ -272,209 +1307,278 @@
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
     integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
 
-  <script>
-    (function() {
-      // Check existing session
-      function checkActiveSession() {
-        try {
-          const authRaw = localStorage.getItem('smcg_admin_auth') || sessionStorage.getItem('smcg_admin_auth');
-          if (authRaw) {
-            const auth = JSON.parse(authRaw);
-            if (auth && (auth.authenticated || auth.token)) {
-              const name = auth.user?.name || auth.name || 'Administrator';
-              const email = auth.user?.email || auth.email || '';
-              const role = auth.user?.role || auth.role || 'Staff';
-              document.getElementById('activeSessionName').textContent = `${name} (${role})`;
-              document.getElementById('activeSessionEmail').textContent = email;
-              document.getElementById('activeSessionBox').style.display = 'block';
-            }
-          }
-        } catch (_) {}
+  <script type="module">
+    import { adminAuth } from '/js/admin-auth.js';
+
+    const overlayEl = document.getElementById('adminAuthOverlay');
+    const shellEl = document.getElementById('adminDashboardShell');
+    const userStatusPill = document.getElementById('adminUserStatusPill');
+    const userEmailDisplay = document.getElementById('adminUserEmailDisplay');
+    const authAlertBox = document.getElementById('authAlertBox');
+    const formSignIn = document.getElementById('adminSignInForm');
+    const btnSubmitSignIn = document.getElementById('btnSubmitSignIn');
+    const authEmailInput = document.getElementById('authEmail');
+    const authPwInput = document.getElementById('authPassword');
+
+    const getAuthHeaders = () => {
+      const token =
+        localStorage.getItem('smcg_admin_token') ||
+        sessionStorage.getItem('smcg_admin_token') ||
+        localStorage.getItem('smcg_admin_auth_token') ||
+        sessionStorage.getItem('smcg_admin_auth_token') || '';
+      return {
+        'Content-Type': 'application/json',
+        ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+      };
+    };
+
+    const setAuthAlert = (type, html) => {
+      if (!authAlertBox) return;
+      if (!html) {
+        authAlertBox.className = 'alert d-none py-2 px-3 small mb-3';
+        authAlertBox.innerHTML = '';
+        return;
       }
+      const cls =
+        type === 'error' ? 'alert-danger'
+        : type === 'success' ? 'alert-success'
+        : type === 'warning' ? 'alert-warning'
+        : 'alert-info';
+      authAlertBox.className = `alert ${cls} py-2 px-3 small mb-3`;
+      authAlertBox.innerHTML = `<div>${html}</div>`;
+    };
 
-      window.fillDemo = function(email, password, role) {
-        document.getElementById('loginEmail').value = email;
-        document.getElementById('loginPassword').value = password;
-        if (role) {
-          const select = document.getElementById('loginRole');
-          for (let i = 0; i < select.options.length; i++) {
-            if (select.options[i].text.includes(role) || select.options[i].value === role) {
-              select.selectedIndex = i;
-              break;
-            }
-          }
-        }
-      };
+    const formatInr = (num) => {
+      const val = Math.round(Number(num) || 0);
+      return '₹' + val.toLocaleString('en-IN');
+    };
 
-      window.togglePasswordVisibility = function() {
-        const input = document.getElementById('loginPassword');
-        const icon = document.getElementById('pwdEyeIcon');
-        if (input.type === 'password') {
-          input.type = 'text';
-          icon.className = 'bi bi-eye';
-        } else {
-          input.type = 'password';
-          icon.className = 'bi bi-eye-slash';
-        }
-      };
+    async function hydrateSuperAdminMetrics() {
+      const headers = getAuthHeaders();
 
-      window.adminSignOut = function() {
-        try {
-          localStorage.removeItem('smcg_admin_auth');
-          localStorage.removeItem('smcg_admin_session');
-          localStorage.removeItem('smcg_admin_token');
-          sessionStorage.clear();
-        } catch (_) {}
-        document.getElementById('activeSessionBox').style.display = 'none';
-      };
+      // 1. Orders summary
+      try {
+        const res = await fetch('/api/orders', { headers });
+        if (res.ok) {
+          const json = await res.json();
+          const orders = Array.isArray(json?.data) ? json.data : (Array.isArray(json) ? json : []);
+          const totalRev = orders.reduce((acc, o) => acc + (Number(o.total_amount ?? o.totalAmount ?? o.total ?? 0) || 0), 0);
+          const count = orders.length;
+          const aov = count > 0 ? totalRev / count : 0;
 
-      window.handleAdminLogin = async function() {
-        const emailInput = document.getElementById('loginEmail');
-        const passwordInput = document.getElementById('loginPassword');
-        const roleInput = document.getElementById('loginRole');
-        const rememberInput = document.getElementById('rememberMe');
-
-        const email = (emailInput?.value || '').trim();
-        const password = (passwordInput?.value || '').trim();
-        const role = roleInput?.value || 'Super Admin';
-        const remember = !!rememberInput?.checked;
-
-        const alertBox = document.getElementById('loginAlertBox');
-        const alertMsg = document.getElementById('loginAlertMsg');
-        alertBox.classList.add('d-none');
-
-        const btn = document.getElementById('btnLoginSubmit');
-        const btnText = document.getElementById('btnSubmitText');
-        btn.disabled = true;
-        btnText.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> Encrypting &amp; Authenticating...';
-
-        try {
-          // Cryptographic client-side SHA-256 encryption
-          let passwordHash = '';
-          try {
-            if (window.crypto && window.crypto.subtle) {
-              const enc = new TextEncoder().encode(password);
-              const buf = await window.crypto.subtle.digest('SHA-256', enc);
-              passwordHash = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-            }
-          } catch (_) {}
-
-          let nonce = '';
-          if (window.crypto && window.crypto.getRandomValues) {
-            const arr = new Uint8Array(16);
-            window.crypto.getRandomValues(arr);
-            nonce = Array.from(arr).map(b => b.toString(16).padStart(2, '0')).join('');
-          }
-          const timestamp = Date.now();
-
-          const res = await fetch('/api/auth/login', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              email,
-              userId: email,
-              password,
-              password_hash: passwordHash,
-              nonce,
-              client_timestamp: timestamp,
-              encryption: 'SHA-256/WebCrypto',
-              role,
-              remember
-            })
+          const counts = { New: 0, Confirmed: 0, Production: 0, Ready: 0, Shipped: 0, Delivered: 0 };
+          orders.forEach((o) => {
+            const st = String(o.status || 'New').trim();
+            if (st === 'Dispatched' || st === 'Shipped') counts.Shipped++;
+            else if (counts[st] !== undefined) counts[st]++;
+            else counts.New++;
           });
 
-          const data = await res.json().catch(() => ({}));
+          const activeCount = Math.max(0, count - counts.Delivered);
+          document.getElementById('summaryHeaderTotalRevenue').textContent = formatInr(totalRev);
+          document.getElementById('summaryHeaderAOV').textContent = `AOV: ${formatInr(aov)} / order`;
+          document.getElementById('summaryHeaderOrdersCount').textContent = `${count} Orders`;
+          document.getElementById('summaryHeaderActiveBadge').textContent = `${activeCount} Active`;
+          document.getElementById('summaryHeaderDeliveredCount').textContent = `${counts.Delivered} Delivered`;
 
-          if (res.ok && data.success) {
-            btnText.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i> Verified! Loading Dashboard...';
-            btn.style.background = '#10b981';
+          document.getElementById('dashValRevenue').textContent = formatInr(totalRev);
+          document.getElementById('dashValOrdersCount').textContent = `${count} Orders`;
+          document.getElementById('dashValOrdersSub').innerHTML = `<i class="bi bi-inboxes"></i> ${counts.New} New &bull; ${counts.Production} In-Floor`;
+          document.getElementById('dashValAov').textContent = formatInr(aov);
 
-            const userObj = data.user || { name: 'Super Admin', email, role };
-            const tokenStr = data.token || `smcg-${Date.now()}`;
-            const sessionData = {
-              authenticated: true,
-              token: tokenStr,
-              user: userObj
-            };
+          document.getElementById('capsuleBadgeOrders').textContent = String(count);
+          document.getElementById('sidebarBadgeOrders').textContent = String(count);
 
-            const store = remember ? localStorage : sessionStorage;
-            // Write to all session storage keys for universal dashboard compatibility
-            store.setItem('smcg_admin_session', JSON.stringify(userObj));
-            sessionStorage.setItem('smcg_admin_session', JSON.stringify(userObj));
-            localStorage.setItem('sm_admin_user', JSON.stringify(userObj));
-            sessionStorage.setItem('sm_admin_user', JSON.stringify(userObj));
-            store.setItem('smcg_admin_auth', JSON.stringify(sessionData));
-            store.setItem('smcg_admin_token', tokenStr);
-            sessionStorage.setItem('smcg_admin_token', tokenStr);
-            localStorage.setItem('smcg_admin_auth_token', tokenStr);
-            sessionStorage.setItem('smcg_admin_auth_token', tokenStr);
-            localStorage.setItem('smcg_active_staff_id', userObj.auth_user_id || userObj.id || email);
-            localStorage.setItem('smcg_active_role_preview', userObj.role || role);
-
-            try {
-              document.cookie = `smcg_admin_token=${encodeURIComponent(tokenStr)}; Path=/; SameSite=Lax; Max-Age=${remember ? 604800 : 86400}`;
-            } catch (_) {}
-
-            // Redirect to Orders Dashboard Command Center
-            setTimeout(() => {
-              window.location.href = '/pages/orders-dashboard.html';
-            }, 500);
-            return;
-          } else {
-            // Client-side fallback validation against admin-profiles.json
-            try {
-              const profilesRes = await fetch('/data/admin-profiles.json');
-              if (profilesRes.ok) {
-                const profiles = await profilesRes.json();
-                const cleanIn = email.toLowerCase().trim();
-                const inDigits = email.replace(/\D/g, '');
-                const matched = profiles.find(p => {
-                  const pEmail = (p.email || '').toLowerCase().trim();
-                  const pId = (p.auth_user_id || p.id || '').toLowerCase().trim();
-                  const pUser = (p.username || '').toLowerCase().trim();
-                  const pPhoneDigits = (p.phone || '').replace(/\D/g, '');
-                  return pEmail === cleanIn || pId === cleanIn || pUser === cleanIn || (inDigits.length >= 8 && pPhoneDigits.endsWith(inDigits.slice(-10)));
-                });
-
-                const cleanPass = password.trim();
-                const isPinMatch = matched && (cleanPass === String(matched.pin || '') || ['1234', 'admin123', 'prod123', 'dispatch123', 'sales123', '2026', '3030', '4040', '5050'].includes(cleanPass));
-
-                if (matched && isPinMatch) {
-                  const tokenStr = `smcg-local-${Date.now()}`;
-                  const sessionData = {
-                    authenticated: true,
-                    token: tokenStr,
-                    user: matched
-                  };
-                  localStorage.setItem('smcg_admin_session', JSON.stringify(matched));
-                  sessionStorage.setItem('smcg_admin_session', JSON.stringify(matched));
-                  localStorage.setItem('sm_admin_user', JSON.stringify(matched));
-                  localStorage.setItem('smcg_admin_auth', JSON.stringify(sessionData));
-                  localStorage.setItem('smcg_admin_token', tokenStr);
-                  sessionStorage.setItem('smcg_admin_token', tokenStr);
-                  localStorage.setItem('smcg_active_staff_id', matched.auth_user_id || matched.id);
-                  localStorage.setItem('smcg_active_role_preview', matched.role);
-                  window.location.href = '/pages/orders-dashboard.html';
-                  return;
-                }
-              }
-            } catch (_) {}
-
-            alertMsg.textContent = data.message || 'Invalid email, user ID, or password. Please verify credentials.';
-            alertBox.classList.remove('d-none');
-            btn.disabled = false;
-            btnText.textContent = 'Sign In to Command Center';
-          }
-        } catch (err) {
-          alertMsg.textContent = 'Network authentication error. Please retry.';
-          alertBox.classList.remove('d-none');
-          btn.disabled = false;
-          btnText.textContent = 'Sign In to Command Center';
+          document.getElementById('dashSummaryTotal').textContent = String(count);
+          document.getElementById('dashSummaryNew').textContent = String(counts.New);
+          document.getElementById('dashSummaryConfirmed').textContent = String(counts.Confirmed);
+          document.getElementById('dashSummaryProduction').textContent = String(counts.Production);
+          document.getElementById('dashSummaryReady').textContent = String(counts.Ready);
+          document.getElementById('dashSummaryShipped').textContent = String(counts.Shipped);
         }
-      };
+      } catch (err) {
+        console.warn('[SuperAdmin] Orders fetch error:', err);
+      }
 
-      document.addEventListener('DOMContentLoaded', checkActiveSession);
+      // 2. Order Status Audit Trail
+      try {
+        const logsRes = await fetch('/api/order-status-logs', { headers });
+        if (logsRes.ok) {
+          const logsJson = await logsRes.json();
+          const logs = Array.isArray(logsJson?.data) ? logsJson.data : [];
+          document.getElementById('dashValAuditCount').textContent = `${logs.length} Events`;
+
+          const tbody = document.getElementById('auditLogsTableBody');
+          if (logs.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-4">No order status transitions logged yet.</td></tr>';
+          } else {
+            tbody.innerHTML = logs.slice(0, 8).map((entry) => {
+              const dt = entry.timestamp ? new Date(entry.timestamp).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' }) : '—';
+              return `
+                <tr>
+                  <td class="font-monospace fw-bold text-primary">${entry.order_id || '—'}</td>
+                  <td>
+                    <div class="fw-semibold text-dark">${entry.staff_name || entry.staff_member || 'Staff'}</div>
+                    <div class="extra-small text-muted">${entry.staff_role || ''}</div>
+                  </td>
+                  <td>
+                    <span class="badge bg-light text-dark border">${entry.previous_status || '—'}</span>
+                    <i class="bi bi-arrow-right mx-1 text-muted"></i>
+                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle">${entry.new_status || '—'}</span>
+                  </td>
+                  <td class="extra-small text-muted font-monospace">${dt}</td>
+                </tr>
+              `;
+            }).join('');
+          }
+        }
+      } catch (err) {
+        console.warn('[SuperAdmin] Audit logs fetch error:', err);
+      }
+    }
+
+    function unlockSuperAdminShell(user) {
+      if (overlayEl) overlayEl.classList.add('d-none');
+      if (shellEl) shellEl.classList.remove('admin-content-locked');
+      if (userStatusPill) userStatusPill.classList.remove('d-none');
+      if (userEmailDisplay && user) {
+        userEmailDisplay.textContent = user.name || user.username || user.email || 'Super Admin';
+      }
+      hydrateSuperAdminMetrics();
+    }
+
+    function lockSuperAdminShell(noticeType = null, noticeHtml = null) {
+      if (overlayEl) overlayEl.classList.remove('d-none');
+      if (shellEl) shellEl.classList.add('admin-content-locked');
+      if (userStatusPill) userStatusPill.classList.add('d-none');
+      if (noticeHtml) {
+        setAuthAlert(noticeType || 'info', noticeHtml);
+      }
+    }
+
+    // Toggle password visibility
+    document.querySelectorAll('.btn-toggle-pw').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const input = document.getElementById(btn.getAttribute('data-target'));
+        if (!input) return;
+        const isPw = input.type === 'password';
+        input.type = isPw ? 'text' : 'password';
+        btn.innerHTML = isPw ? '<i class="bi bi-eye-slash"></i>' : '<i class="bi bi-eye"></i>';
+      });
+    });
+
+    // Quick fill Super Admin credentials
+    document.getElementById('btnQuickFillSuperAdmin')?.addEventListener('click', () => {
+      if (authEmailInput) authEmailInput.value = 'super-admin-001';
+      if (authPwInput) authPwInput.value = '1234';
+      const indicator = document.getElementById('cryptoHashIndicator');
+      if (indicator) {
+        indicator.innerHTML = '<span class="badge bg-success text-white extra-small"><i class="bi bi-shield-lock-fill me-1"></i>SHA-256 Ready</span>';
+      }
+      setAuthAlert('info', '<strong>Super Admin</strong> credentials filled. Click "Sign In as Super Admin" to authenticate.');
+      authPwInput?.focus();
+    });
+
+    // Password live encryption pill
+    authPwInput?.addEventListener('input', () => {
+      const indicator = document.getElementById('cryptoHashIndicator');
+      if (!indicator) return;
+      indicator.innerHTML = authPwInput.value.length > 0
+        ? '<span class="badge bg-success-subtle text-success border border-success extra-small"><i class="bi bi-lock-fill me-1"></i>SHA-256 Digest Active</span>'
+        : '<span class="extra-small text-muted"><i class="bi bi-lock-fill text-success"></i> WebCrypto</span>';
+    });
+
+    // Mobile sidebar drawer toggle
+    document.getElementById('mobileSidebarToggle')?.addEventListener('click', () => {
+      document.getElementById('dashboardSidebar')?.classList.toggle('mobile-open');
+    });
+
+    // Refresh Audit Logs button
+    document.getElementById('btnRefreshAudit')?.addEventListener('click', () => {
+      hydrateSuperAdminMetrics();
+    });
+
+    // Sign Out handler
+    document.getElementById('btnAdminSignOut')?.addEventListener('click', async () => {
+      await adminAuth.signOut();
+      if (authPwInput) authPwInput.value = '';
+      lockSuperAdminShell('info', 'You have safely signed out of the Super Admin Command Center.');
+    });
+
+    // Submit Super Admin Login
+    formSignIn?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      setAuthAlert(null);
+
+      const userIdOrEmail = authEmailInput?.value?.trim() || '';
+      const password = authPwInput?.value || '';
+      const remember = document.getElementById('authRememberMe')?.checked ?? true;
+
+      if (!userIdOrEmail || !password) {
+        setAuthAlert('warning', 'Please enter your Super Admin User ID and password.');
+        return;
+      }
+
+      if (btnSubmitSignIn) {
+        btnSubmitSignIn.disabled = true;
+        btnSubmitSignIn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Encrypting &amp; Verifying...';
+      }
+
+      try {
+        const result = await adminAuth.signInWithPassword(userIdOrEmail, password, remember, 'super_admin');
+        if (btnSubmitSignIn) {
+          btnSubmitSignIn.disabled = false;
+          btnSubmitSignIn.innerHTML = '<span>Sign In as Super Admin</span> <i class="bi bi-box-arrow-in-right"></i>';
+        }
+
+        if (!result || !result.success) {
+          setAuthAlert('error', result?.message || 'Access Denied: Super Admin credentials required.');
+          authPwInput?.select();
+          return;
+        }
+
+        if (!adminAuth.isSuperAdmin(result.user)) {
+          await adminAuth.signOut();
+          setAuthAlert('error', 'Access Denied: Only Super Admin accounts can access /pages/admin. Staff members must sign in at <a href="/pages/orders-dashboard.html#dashboard" class="fw-bold text-decoration-underline">/pages/orders-dashboard.html#dashboard</a>.');
+          return;
+        }
+
+        setAuthAlert('success', '<strong>Super Admin Verified!</strong> Opening Command Center...');
+        setTimeout(() => {
+          unlockSuperAdminShell(result.user);
+        }, 300);
+      } catch (err) {
+        if (btnSubmitSignIn) {
+          btnSubmitSignIn.disabled = false;
+          btnSubmitSignIn.innerHTML = '<span>Sign In as Super Admin</span> <i class="bi bi-box-arrow-in-right"></i>';
+        }
+        setAuthAlert('error', 'Authentication error: ' + (err.message || err));
+      }
+    });
+
+    // Session initialization check
+    (async () => {
+      try {
+        const active = await adminAuth.getActiveSession();
+        if (active && active.user) {
+          if (adminAuth.isSuperAdmin(active.user)) {
+            unlockSuperAdminShell(active.user);
+          } else {
+            const staffRole = active.user.role || 'Staff';
+            lockSuperAdminShell(
+              'warning',
+              `Currently signed in as <strong>${staffRole}</strong>. This portal (/pages/admin) is restricted to <strong>Super Admin Only</strong>. ` +
+              `<a href="/pages/orders-dashboard.html#dashboard" class="fw-bold text-decoration-underline ms-1">Go to Staff Dashboard &rarr;</a>`
+            );
+          }
+        } else {
+          lockSuperAdminShell();
+        }
+      } catch (_) {
+        lockSuperAdminShell();
+      }
     })();
   </script>
 </body>
+
 </html>

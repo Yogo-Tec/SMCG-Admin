@@ -476,6 +476,60 @@ function recordActivityLog(entry: {
   }
 }
 
+async function recordOrderStatusLog(entry: {
+  order_id: string;
+  previous_status: string;
+  new_status: string;
+  staff_id?: string;
+  staff_name?: string;
+  staff_email?: string;
+  staff_role?: string;
+  notes?: string;
+  ip?: string;
+}) {
+  try {
+    const statusLogPath = path.resolve(process.cwd(), 'data/order-status-logs.json');
+    const pubStatusLogPath = path.resolve(process.cwd(), 'public/data/order-status-logs.json');
+    const newEntry = {
+      id: `ord-log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      timestamp: new Date().toISOString(),
+      order_id: String(entry.order_id || '').trim(),
+      previous_status: String(entry.previous_status || 'UNKNOWN').trim().toUpperCase(),
+      new_status: String(entry.new_status || 'UNKNOWN').trim().toUpperCase(),
+      staff_member: {
+        id: entry.staff_id || 'unknown',
+        name: entry.staff_name || 'Staff Member',
+        email: entry.staff_email || '',
+        role: entry.staff_role || 'Staff'
+      },
+      staff_id: entry.staff_id || 'unknown',
+      staff_name: entry.staff_name || 'Staff Member',
+      staff_role: entry.staff_role || 'Staff',
+      notes: entry.notes || '',
+      ip: entry.ip || '127.0.0.1'
+    };
+
+    await withFileLock(statusLogPath, () => {
+      let logs: any[] = [];
+      if (fs.existsSync(statusLogPath)) {
+        try {
+          const parsed = JSON.parse(fs.readFileSync(statusLogPath, 'utf-8'));
+          if (Array.isArray(parsed)) logs = parsed;
+        } catch (_) {}
+      }
+      logs.unshift(newEntry);
+      if (logs.length > 2000) logs = logs.slice(0, 2000);
+      atomicWriteFileSync(statusLogPath, logs);
+      try { atomicWriteFileSync(pubStatusLogPath, logs); } catch (_) {}
+    });
+
+    return newEntry;
+  } catch (err: any) {
+    console.warn('[Order Status Log Warning]', err.message);
+    return null;
+  }
+}
+
 // Active in-memory session registry (sid -> sessionData) for server-side revocation on logout
 const activeSessions = new Map<string, any>();
 
@@ -1181,12 +1235,13 @@ function sheetsBackendPlugin(): Plugin {
           req.on('data', chunk => { body += chunk; });
           req.on('end', async () => {
             try {
-              const { email: rawEmail, userId: rawUserId, password, password_hash, nonce, client_timestamp, client_signature, remember = true } = JSON.parse(body || '{}');
+              const { email: rawEmail, userId: rawUserId, password, password_hash, nonce, client_timestamp, client_signature, portal, remember = true } = JSON.parse(body || '{}');
               const rawStr = String(rawUserId || rawEmail || '').trim();
               const cleanInput = rawStr.toLowerCase();
               const inputDigits = rawStr.replace(/\D/g, '');
               const cleanPass = password ? String(password).trim() : '';
               const cleanHash = password_hash ? String(password_hash).trim().toLowerCase() : '';
+              const requestedPortal = String(portal || '').trim().toLowerCase();
 
               if (!cleanInput || (!cleanPass && !cleanHash)) {
                 res.statusCode = 400;
@@ -1335,6 +1390,32 @@ function sheetsBackendPlugin(): Plugin {
               }
 
               const userRole = isSuperAdminEmail ? 'Super Admin' : (staffProfile?.role || 'Staff');
+
+              // Enforce Portal Role Isolation:
+              // - /pages/admin is strictly Super Admin Only
+              // - /pages/orders-dashboard.html#dashboard login URL is for Staffs only
+              if (requestedPortal === 'super_admin' && userRole !== 'Super Admin') {
+                res.statusCode = 403;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({
+                  success: false,
+                  portalRestricted: true,
+                  message: `Access Denied: /pages/admin is restricted to Super Admin only. Staff role "${userRole}" must sign in at /pages/orders-dashboard.html#dashboard.`
+                }));
+                return;
+              }
+              if (requestedPortal === 'staff' && userRole === 'Super Admin') {
+                res.statusCode = 403;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({
+                  success: false,
+                  portalRestricted: true,
+                  redirectTo: '/pages/admin',
+                  message: 'Super Admin accounts must sign in at /pages/admin (Super Admin Only). The #dashboard login URL is for Staff members only.'
+                }));
+                return;
+              }
+
               const userObj = {
                 id: staffProfile?.auth_user_id || 'admin_' + email.replace(/[^a-z0-9]/g, '_'),
                 auth_user_id: staffProfile?.auth_user_id || (isSuperAdminEmail ? 'super-admin-001' : 'staff-member'),
@@ -4024,12 +4105,13 @@ function sheetsBackendPlugin(): Plugin {
 
         // 3. POST /api/update-order-status
         if (req.url?.startsWith('/api/update-order-status') && req.method === 'POST') {
-          if (!await requireRole(req, res, ['Super Admin', 'Production Manager', 'Dispatch Officer', 'Billing Cashier'])) return;
+          const staffUser = await requireRole(req, res, ['Super Admin', 'Production Manager', 'Dispatch Officer', 'Billing Cashier', 'Sales Desk']);
+          if (!staffUser) return;
           let body = '';
           req.on('data', chunk => { body += chunk; });
           req.on('end', async () => {
             try {
-              const { order_id, status } = JSON.parse(body || '{}');
+              const { order_id, status, previous_status, notes } = JSON.parse(body || '{}');
               if (!order_id || !status) {
                 res.statusCode = 400;
                 res.setHeader('Content-Type', 'application/json');
@@ -4048,20 +4130,47 @@ function sheetsBackendPlugin(): Plugin {
                 return;
               }
 
+              let capturedPreviousStatus = previous_status ? String(previous_status).trim().toUpperCase() : 'UNKNOWN';
               const ordersStorePath = path.resolve(process.cwd(), 'data/orders-store.json');
+              const pubOrdersStorePath = path.resolve(process.cwd(), 'public/data/orders-store.json');
               await withFileLock(ordersStorePath, () => {
                 if (fs.existsSync(ordersStorePath)) {
                   try {
                     const orders = JSON.parse(fs.readFileSync(ordersStorePath, 'utf-8'));
                     if (Array.isArray(orders)) {
-                      const match = orders.find(o => (o.order_id === order_id || o.id === order_id));
+                      const match = orders.find(o => (String(o.order_id || o.id || '').trim().toUpperCase() === String(order_id).trim().toUpperCase()));
                       if (match) {
+                        capturedPreviousStatus = String(match.status || previous_status || 'NEW').trim().toUpperCase();
                         match.status = cleanStatus;
                         atomicWriteFileSync(ordersStorePath, orders);
+                        try { atomicWriteFileSync(pubOrdersStorePath, orders); } catch (_) {}
                       }
                     }
                   } catch (_) {}
                 }
+              });
+
+              const clientIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || (req.socket?.remoteAddress as string) || '127.0.0.1';
+              const statusLogEntry = await recordOrderStatusLog({
+                order_id: String(order_id).trim(),
+                previous_status: capturedPreviousStatus,
+                new_status: cleanStatus,
+                staff_id: staffUser.id || staffUser.auth_user_id || staffUser.email || 'staff',
+                staff_name: staffUser.name || staffUser.username || staffUser.email || 'Staff Member',
+                staff_email: staffUser.email || '',
+                staff_role: staffUser.role || 'Staff',
+                notes: notes ? String(notes).trim() : '',
+                ip: clientIp
+              });
+
+              recordActivityLog({
+                staff_id: staffUser.id || staffUser.auth_user_id || staffUser.email || 'staff',
+                staff_name: staffUser.name || staffUser.username || staffUser.email || 'Staff Member',
+                role: staffUser.role || 'Staff',
+                action_type: 'STATUS_CHANGE',
+                resource: 'Orders',
+                details: `Changed Order #${order_id} status from ${capturedPreviousStatus} to ${cleanStatus}`,
+                ip: clientIp
               });
 
               // Forward status to Apps Script with server signature
@@ -4074,19 +4183,59 @@ function sheetsBackendPlugin(): Plugin {
                     fetch(cfg.appsScriptUrl, {
                       method: 'POST',
                       headers: { 'Content-Type': 'text/plain' },
-                      body: JSON.stringify({ action: 'update_order_status', order_id, status: cleanStatus, ...authParams })
+                      body: JSON.stringify({
+                        action: 'update_order_status',
+                        order_id,
+                        previous_status: capturedPreviousStatus,
+                        status: cleanStatus,
+                        staff_name: staffUser.name || staffUser.email,
+                        ...authParams
+                      })
                     }).catch(() => {});
                   }
                 } catch (_) {}
               }
 
               res.setHeader('Content-Type', 'application/json');
-              res.end(JSON.stringify({ success: true, order_id, status: cleanStatus }));
+              res.end(JSON.stringify({
+                success: true,
+                order_id,
+                previous_status: capturedPreviousStatus,
+                status: cleanStatus,
+                log: statusLogEntry
+              }));
             } catch (err: any) {
               res.statusCode = 400;
               res.end(JSON.stringify({ error: err.message }));
             }
           });
+          return;
+        }
+
+        // 3.2. GET /api/order-status-logs - Retrieve Order Status Audit Trail
+        if ((req.url === '/api/order-status-logs' || req.url?.startsWith('/api/order-status-logs?')) && req.method === 'GET') {
+          if (!await requireAnyStaffOrAdmin(req, res)) return;
+          try {
+            const urlObj = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+            const filterOrderId = (urlObj.searchParams.get('order_id') || '').trim().toUpperCase();
+            const statusLogPath = path.resolve(process.cwd(), 'data/order-status-logs.json');
+            let logs: any[] = [];
+            if (fs.existsSync(statusLogPath)) {
+              try {
+                const parsed = JSON.parse(fs.readFileSync(statusLogPath, 'utf-8'));
+                if (Array.isArray(parsed)) logs = parsed;
+              } catch (_) {}
+            }
+            if (filterOrderId) {
+              logs = logs.filter(l => String(l.order_id || '').trim().toUpperCase() === filterOrderId);
+            }
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ success: true, count: logs.length, data: logs }));
+          } catch (err: any) {
+            res.statusCode = 500;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ success: false, error: err.message }));
+          }
           return;
         }
 

@@ -1,5 +1,49 @@
 [
   {
+    "id": "log-1794753049382-lik1",
+    "timestamp": "2026-11-15T14:30:49.382Z",
+    "staff_id": "staff-prod-001",
+    "staff_name": "Murugan P. (Press Floor Master)",
+    "role": "Production Manager",
+    "action_type": "STATUS_CHANGE",
+    "resource": "Orders",
+    "details": "Changed Order #TEST-AUDIT-2000 status from READY to PRODUCTION",
+    "ip": "127.0.0.1"
+  },
+  {
+    "id": "log-1794753049365-ld0k",
+    "timestamp": "2026-11-15T14:30:49.365Z",
+    "staff_id": "staff-prod-001",
+    "staff_name": "Murugan P. (Press Floor Master)",
+    "role": "Production Manager",
+    "action_type": "STATUS_CHANGE",
+    "resource": "Orders",
+    "details": "Changed Order #TEST-AUDIT-2000 status from PRODUCTION to READY",
+    "ip": "127.0.0.1"
+  },
+  {
+    "id": "log-1794753033995-xq23",
+    "timestamp": "2026-11-15T14:30:33.995Z",
+    "staff_id": "staff-prod-001",
+    "staff_name": "Murugan P. (Press Floor Master)",
+    "role": "Production Manager",
+    "action_type": "STATUS_CHANGE",
+    "resource": "Orders",
+    "details": "Changed Order #TEST-AUDIT-2000 status from PRODUCTION to PRODUCTION",
+    "ip": "127.0.0.1"
+  },
+  {
+    "id": "log-1794753033936-v1wj",
+    "timestamp": "2026-11-15T14:30:33.936Z",
+    "staff_id": "staff-prod-001",
+    "staff_name": "Murugan P. (Press Floor Master)",
+    "role": "Production Manager",
+    "action_type": "STATUS_CHANGE",
+    "resource": "Orders",
+    "details": "Changed Order #TEST-AUDIT-2000 status from PRODUCTION to PRODUCTION",
+    "ip": "127.0.0.1"
+  },
+  {
     "id": "log-1793025991466-85d1",
     "timestamp": "2026-10-26T14:46:31.466Z",
     "staff_id": "staff-prod-001",

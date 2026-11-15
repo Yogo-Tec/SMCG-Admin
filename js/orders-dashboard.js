@@ -1228,6 +1228,7 @@ import { SEED_PRODUCTS } from "./seed-catalog.js";
     const order = state.orders.find(o => (o.id === orderId || o.order_id === orderId));
     if (!order) return;
 
+    const previousStatus = order.status;
     order.status = newStatus;
 
     // Auto-create initial courier dispatch tracking when advancing to Shipped
@@ -1246,12 +1247,12 @@ import { SEED_PRODUCTS } from "./seed-catalog.js";
     renderAllViews();
     showToast(`Updating order ${orderId} status to "${newStatus}" in Store & Google Sheets...`, 'info');
 
-    // 1. API Call to backend server store & forwarded Sheets webhook
+    // 1. API Call to backend server store & audit log + forwarded Sheets webhook
     try {
       await fetch('/api/update-order-status', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ order_id: orderId, status: newStatus })
+        headers: getCmsAuthHeaders(),
+        body: JSON.stringify({ order_id: orderId, status: newStatus, previous_status: previousStatus })
       });
     } catch (e) {
       console.warn('API update-order-status warning:', e);
@@ -1260,7 +1261,7 @@ import { SEED_PRODUCTS } from "./seed-catalog.js";
     // 2. Direct client SheetsBridge update to Google Sheets Web App
     if (typeof sheetsBridge !== 'undefined' && sheetsBridge.updateOrderStatus) {
       try {
-        await sheetsBridge.updateOrderStatus(orderId, newStatus);
+        await sheetsBridge.updateOrderStatus(orderId, newStatus, previousStatus);
       } catch (sbErr) {
         console.warn('SheetsBridge updateOrderStatus warning:', sbErr);
       }
@@ -3120,6 +3121,7 @@ import { SEED_PRODUCTS } from "./seed-catalog.js";
       return;
     }
 
+    const previousStatus = order.status;
     order.status = nextStage;
 
     // Auto-create initial dispatch tracking when advancing to Shipped
@@ -3135,7 +3137,7 @@ import { SEED_PRODUCTS } from "./seed-catalog.js";
     }
 
     saveState();
-    sheetsBridge.updateOrderStatus(order.id, nextStage).catch(() => {});
+    sheetsBridge.updateOrderStatus(order.id, nextStage, previousStatus).catch(() => {});
     renderAllViews();
     if (nextStage === 'Production') {
       showToast(`Order ${order.id} sent to Production floor & substrate stock reserved!`, 'info');
@@ -3149,6 +3151,7 @@ import { SEED_PRODUCTS } from "./seed-catalog.js";
     const order = state.orders.find(o => o.id === orderId);
     if (!order) return;
 
+    const previousStatus = order.status;
     order.status = targetStatus;
     if (targetStatus === 'Shipped' && !order.dispatch) {
       order.dispatch = {
@@ -3162,7 +3165,7 @@ import { SEED_PRODUCTS } from "./seed-catalog.js";
     }
 
     saveState();
-    sheetsBridge.updateOrderStatus(order.id, targetStatus).catch(() => {});
+    sheetsBridge.updateOrderStatus(order.id, targetStatus, previousStatus).catch(() => {});
     renderAllViews();
     showToast(`Order ${order.id} updated to ${targetStatus}`);
 
@@ -10077,6 +10080,8 @@ import { SEED_PRODUCTS } from "./seed-catalog.js";
       userInitialsId: "dashboardUserInitials",
       userEmailDetailId: "dashboardUserEmailDisplay",
       signOutBtnIds: ["btnAdminSignOut", "btnOrdersSignOut"],
+      portalMode: "staff",
+      submitBtnHtml: '<span>Sign In as Staff</span> <i class="bi bi-box-arrow-in-right"></i>',
       onUnlock: (user) => {
         if (!isInitialized) {
           isInitialized = true;

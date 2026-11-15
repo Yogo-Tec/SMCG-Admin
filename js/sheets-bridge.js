@@ -809,8 +809,9 @@ class GoogleSheetsBridge {
   /**
    * UPDATE ORDER STATUS (e.g., NEW -> PROCESSING -> SHIPPED -> DELIVERED)
    */
-  async updateOrderStatus(orderId, newStatus) {
+  async updateOrderStatus(orderId, newStatus, explicitPreviousStatus = null) {
     const order = this.cachedOrders.find((o) => o.order_id === orderId);
+    const previousStatus = explicitPreviousStatus || (order ? order.status : undefined);
     if (order) {
       order.status = newStatus;
       localStorage.setItem("smcg_sheet_orders", JSON.stringify(this.cachedOrders));
@@ -821,7 +822,7 @@ class GoogleSheetsBridge {
       fetch("/api/update-order-status", {
         method: "POST",
         headers: this.getAuthHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify({ order_id: orderId, status: newStatus })
+        body: JSON.stringify({ order_id: orderId, status: newStatus, previous_status: previousStatus })
       }).catch(() => {});
     } catch (_) {}
 
@@ -831,7 +832,7 @@ class GoogleSheetsBridge {
           method: "POST",
           mode: "no-cors",
           headers: { "Content-Type": "text/plain" },
-          body: JSON.stringify({ action: "update_order_status", order_id: orderId, status: newStatus })
+          body: JSON.stringify({ action: "update_order_status", order_id: orderId, status: newStatus, previous_status: previousStatus })
         });
       } catch (err) {
         console.warn("[SheetsBridge] Could not update order status in Apps Script:", err);

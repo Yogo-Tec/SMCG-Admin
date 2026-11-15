@@ -98,8 +98,14 @@ export class AdminAuth {
     sessionStorage.removeItem(LOCAL_SESSION_KEY);
     localStorage.removeItem("sm_admin_user");
     sessionStorage.removeItem("sm_admin_user");
+    localStorage.removeItem("smcg_admin_auth");
+    sessionStorage.removeItem("smcg_admin_auth");
     localStorage.removeItem("smcg_admin_token");
     sessionStorage.removeItem("smcg_admin_token");
+    localStorage.removeItem("smcg_admin_auth_token");
+    sessionStorage.removeItem("smcg_admin_auth_token");
+    localStorage.removeItem("smcg_active_staff_id");
+    localStorage.removeItem("smcg_active_role_preview");
     this.currentUser = null;
     this.session = null;
   }
@@ -188,7 +194,7 @@ export class AdminAuth {
   /**
    * Sign In via Supabase with Login Email Verification and Backend Admin Fallback
    */
-  async signIn(usernameOrEmail, password, remember = true) {
+  async signIn(usernameOrEmail, password, remember = true, portalMode = null) {
     const rawInput = (usernameOrEmail || "").trim();
     const targetEmail = this.resolveEmail(rawInput);
 
@@ -226,15 +232,35 @@ export class AdminAuth {
         if (raceRes && !raceRes.timeout && !raceRes.error) {
           const { data, error } = raceRes;
           if (!error && data?.session?.user) {
-            this.session = data.session;
             const meta = data.session.user.user_metadata || {};
+            const resolvedRole = meta.role || "Super Admin";
+            if (portalMode === "staff" && resolvedRole === "Super Admin") {
+              await supabase.auth.signOut().catch(() => {});
+              return {
+                success: false,
+                portalRestricted: true,
+                redirectTo: "/pages/admin",
+                message: 'Super Admin accounts must sign in at <a href="/pages/admin" class="fw-bold text-decoration-underline">/pages/admin</a> (Super Admin Only).'
+              };
+            }
+            if (portalMode === "super_admin" && resolvedRole !== "Super Admin") {
+              await supabase.auth.signOut().catch(() => {});
+              return {
+                success: false,
+                portalRestricted: true,
+                redirectTo: "/pages/orders-dashboard.html#dashboard",
+                message: 'Access Denied: /pages/admin is restricted to Super Admin only. Staff members must sign in at <a href="/pages/orders-dashboard.html#dashboard" class="fw-bold text-decoration-underline">/pages/orders-dashboard.html#dashboard</a>.'
+              };
+            }
+
+            this.session = data.session;
             const userObj = {
               id: data.session.user.id,
               auth_user_id: data.session.user.id,
               email: data.session.user.email,
               username: meta.username || meta.full_name || "Sri Mahavishnu Traders",
               name: meta.full_name || meta.username || "Sri Mahavishnu Traders",
-              role: meta.role || "Super Admin",
+              role: resolvedRole,
               loginAt: new Date().toISOString(),
             };
 
@@ -293,6 +319,7 @@ export class AdminAuth {
           client_timestamp: clientTimestamp,
           client_signature: clientSignature,
           encryption: "SHA-256/WebCrypto",
+          portal: portalMode || undefined,
           remember
         })
       });
@@ -339,6 +366,8 @@ export class AdminAuth {
         const errJson = await res.json().catch(() => null);
         return {
           success: false,
+          portalRestricted: Boolean(errJson?.portalRestricted),
+          redirectTo: errJson?.redirectTo || null,
           message: errJson?.message || "Invalid User ID or Password. Access denied."
         };
       }
@@ -356,8 +385,8 @@ export class AdminAuth {
    * Supabase Email + Password Login
    * Official pattern: supabase.auth.signInWithPassword({ email, password })
    */
-  async signInWithPassword(email, password, remember = true) {
-    return this.signIn(email, password, remember);
+  async signInWithPassword(email, password, remember = true, portalMode = null) {
+    return this.signIn(email, password, remember, portalMode);
   }
 
   /**
@@ -1363,15 +1392,19 @@ export async function wireAdminAuthOverlay(options = {}) {
     const remember = document.getElementById("authRememberMe")?.checked ?? true;
 
     try {
-      const loginResult = await adminAuth.signInWithPassword(userIdOrEmail, password, remember);
+      const loginResult = await adminAuth.signInWithPassword(userIdOrEmail, password, remember, options.portalMode || null);
 
       if (btnSubmitSignIn) {
         btnSubmitSignIn.disabled = false;
-        btnSubmitSignIn.innerHTML = `<span>Sign In to Dashboard</span> <i class="bi bi-box-arrow-in-right"></i>`;
+        btnSubmitSignIn.innerHTML = options.submitBtnHtml || `<span>Sign In to Dashboard</span> <i class="bi bi-box-arrow-in-right"></i>`;
       }
 
       if (!loginResult || !loginResult.success) {
-        setAuthAlert("error", loginResult?.message || "Invalid password or User ID. Access denied.");
+        let errMsg = loginResult?.message || "Invalid password or User ID. Access denied.";
+        if (loginResult?.redirectTo === "/pages/admin") {
+          errMsg += ` <a href="/pages/admin" class="fw-bold text-decoration-underline ms-1">Go to /pages/admin &rarr;</a>`;
+        }
+        setAuthAlert("error", errMsg);
         document.getElementById("authPassword")?.select();
         return;
       }
@@ -1385,7 +1418,7 @@ export async function wireAdminAuthOverlay(options = {}) {
     } catch (err) {
       if (btnSubmitSignIn) {
         btnSubmitSignIn.disabled = false;
-        btnSubmitSignIn.innerHTML = `<span>Sign In to Dashboard</span> <i class="bi bi-box-arrow-in-right"></i>`;
+        btnSubmitSignIn.innerHTML = options.submitBtnHtml || `<span>Sign In to Dashboard</span> <i class="bi bi-box-arrow-in-right"></i>`;
       }
       setAuthAlert("error", "Login verification error: " + (err.message || err));
     }
