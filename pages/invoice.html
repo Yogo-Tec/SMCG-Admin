@@ -720,7 +720,7 @@
     document.addEventListener("DOMContentLoaded", async () => {
       const urlParams = new URLSearchParams(window.location.search);
       const docType = urlParams.get("type") || "invoice";
-      let orderId = urlParams.get("id") || (docType === "quotation" 
+      let orderId = urlParams.get("id") || urlParams.get("orderId") || (docType === "quotation" 
         ? "QUOT-SMCG-" + Math.floor(100000 + Math.random() * 900000)
         : "INV-SMCG-" + Math.floor(100000 + Math.random() * 900000));
       

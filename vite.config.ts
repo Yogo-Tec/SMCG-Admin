@@ -3919,16 +3919,21 @@ function sheetsBackendPlugin(): Plugin {
                 order_id: ord.order_id || ord.id,
                 status: String(ord.status || 'ORDER RECEIVED').toUpperCase(),
                 customer_name: ord.customer_name || ord.customer?.name || 'Valued Client',
+                phone: String(ord.phone || ord.customer?.phone || ''),
                 city: ord.city || ord.address || 'Sivakasi',
                 address: ord.address || ord.customer?.address || 'Sivakasi, Tamil Nadu',
                 email: ord.email || ord.customer?.email || '',
+                customer_gstin: ord.customer_gstin || ord.gstin || ord.customer?.gstin || '',
                 product: productName,
                 quantity: quantityLabel,
                 order_date: orderDateIso,
                 expected_delivery: expectedDelivery,
                 items_summary: summaryStr || productName,
                 items: Array.isArray(ord.items) ? ord.items : [],
+                subtotal: Number(ord.subtotal ?? 0),
+                discount: Number(ord.discount ?? 0),
                 grand_total: Number(ord.grand_total ?? ord.grandTotal ?? ord.subtotal ?? 0),
+                hsn_code: ord.hsn_code || '4819',
                 payment_status: ord.paymentStatus || (Number(ord.grand_total || 0) > 0 ? 'Paid' : 'Pending'),
                 payment_mode: ord.payment_mode || 'UPI / Online',
                 courier_partner: ord.courier_partner || '',
@@ -3948,18 +3953,7 @@ function sheetsBackendPlugin(): Plugin {
                 const oLast10 = oDigits.length >= 10 ? oDigits.slice(-10) : oDigits;
                 return oDigits === inputDigits || (oLast10.length >= 6 && inputLast10 === oLast10);
               })
-              .map((o: any) => {
-                const f = buildOrderFields(o);
-                return {
-                  order_id: f.order_id,
-                  status: f.status,
-                  product: f.product,
-                  quantity: f.quantity,
-                  order_date: f.order_date,
-                  expected_delivery: f.expected_delivery,
-                  grand_total: f.grand_total
-                };
-              })
+              .map((o: any) => buildOrderFields(o))
               .sort((a: any, b: any) => new Date(b.order_date || 0).getTime() - new Date(a.order_date || 0).getTime());
 
             // Read customer feedback for this order if available

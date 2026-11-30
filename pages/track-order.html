@@ -169,47 +169,6 @@
       outline-offset: 2px;
     }
 
-    .track-sample-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px 14px;
-      margin-top: 18px;
-      padding-top: 16px;
-      border-top: 1px solid var(--trk-border);
-      font-size: 0.82rem;
-      color: var(--trk-muted);
-    }
-
-    .track-sample-btn {
-      background: var(--trk-surface-muted);
-      border: 1px solid var(--trk-border);
-      color: var(--trk-text);
-      border-radius: 8px;
-      padding: 6px 11px;
-      font-size: 0.8rem;
-      font-weight: 600;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      cursor: pointer;
-      white-space: nowrap;
-      transition: border-color 150ms ease, background-color 150ms ease;
-    }
-
-    .track-sample-btn:hover {
-      border-color: var(--trk-accent);
-      background: var(--trk-accent-soft);
-    }
-
-    .track-sample-btn code {
-      font-family: var(--trk-mono);
-      font-size: 0.78rem;
-      color: inherit;
-      background: transparent;
-      padding: 0;
-    }
-
     /* Alert / Verification State */
     .track-error-box {
       background: var(--trk-surface);
@@ -286,12 +245,25 @@
       font-weight: 600;
       text-decoration: none;
       white-space: nowrap;
-      transition: border-color 150ms ease, background-color 150ms ease;
+      cursor: pointer;
+      transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
     }
 
     .track-action-link:hover {
       border-color: var(--trk-text);
       color: var(--trk-text);
+    }
+
+    .track-action-link.is-primary {
+      background: var(--trk-accent);
+      border-color: var(--trk-accent);
+      color: #ffffff;
+    }
+
+    .track-action-link.is-primary:hover {
+      background: var(--trk-accent-hover);
+      border-color: var(--trk-accent-hover);
+      color: #ffffff;
     }
 
     .track-action-link.is-whatsapp:hover {
@@ -736,6 +708,14 @@
       background: var(--trk-accent-soft);
     }
 
+    .history-action-group {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      flex-wrap: nowrap;
+    }
+
     .history-view-btn {
       background: transparent;
       border: 1px solid var(--trk-border);
@@ -746,16 +726,38 @@
       color: var(--trk-text);
       white-space: nowrap;
       cursor: pointer;
-      transition: border-color 140ms ease, background-color 140ms ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
     }
 
-    .history-row.is-current .history-view-btn {
+    .history-view-btn:hover {
+      border-color: var(--trk-text);
+    }
+
+    .history-view-btn.is-bill:hover {
+      border-color: var(--trk-accent);
+      background: var(--trk-accent-soft);
+      color: var(--trk-accent);
+    }
+
+    .history-row.is-current .history-view-btn:not(.is-bill) {
       border-color: var(--trk-accent);
       color: var(--trk-accent);
     }
 
     .history-mobile-list {
       display: none;
+    }
+
+    .history-mobile-card-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--trk-border);
     }
 
     /* Customer Delivery & Print Quality Feedback Panel */
@@ -1108,20 +1110,13 @@
   <main>
     <div class="site-container track-shell">
       <!-- Verification & Tracking Lookup Card -->
-      <section class="track-panel" aria-labelledby="trackPageHeading">
-        <div class="mb-4">
-          <h1 class="track-heading" id="trackPageHeading">Track Your Print &amp; Packaging Order</h1>
-          <p class="track-subtitle">
-            Enter your Tracking ID and registered phone number to verify ownership and follow every stage from artwork design to final delivery.
-          </p>
-        </div>
-
+      <section class="track-panel" aria-label="Order Tracking Verification">
         <form id="trackOrderForm" class="row g-3 align-items-end" onsubmit="event.preventDefault(); window.searchOrderTrack();">
           <div class="col-lg-5 col-md-6">
             <label for="orderIdInput" class="track-field-label">Tracking ID / Order ID</label>
             <div class="track-input-wrap">
               <i class="bi bi-upc-scan track-input-icon" aria-hidden="true"></i>
-              <input type="text" id="orderIdInput" class="track-input is-mono" placeholder="e.g. SMCG-623859" required autocomplete="off">
+              <input type="text" id="orderIdInput" class="track-input is-mono" placeholder="Enter your Order / Tracking ID" required autocomplete="off">
             </div>
           </div>
 
@@ -1140,26 +1135,6 @@
             </button>
           </div>
         </form>
-
-        <!-- Sample Verified Presets -->
-        <div class="track-sample-bar">
-          <span>Try sample order:</span>
-          <button type="button" class="track-sample-btn" onclick="window.quickTrack('SMCG-623859', '8778483441')">
-            <code>SMCG-623859</code>
-            <span aria-hidden="true">·</span>
-            <span>8778483441</span>
-          </button>
-          <button type="button" class="track-sample-btn" onclick="window.quickTrack('TEST-AUDIT-1020', '9876543210')">
-            <code>TEST-AUDIT-1020</code>
-            <span aria-hidden="true">·</span>
-            <span>9876543210</span>
-          </button>
-          <button type="button" class="track-sample-btn" onclick="window.quickTrack('TEST-AUDIT-6905', '9876543210')">
-            <code>TEST-AUDIT-6905</code>
-            <span aria-hidden="true">·</span>
-            <span>9876543210</span>
-          </button>
-        </div>
       </section>
 
       <!-- Verification / Not Found Error -->
@@ -1205,13 +1180,17 @@
             </div>
 
             <div class="d-flex flex-wrap gap-2">
+              <button type="button" id="btnViewOrderBill" class="track-action-link is-primary" onclick="window.viewOrderBill()">
+                <i class="bi bi-receipt-cutoff" aria-hidden="true"></i>
+                <span>View Order Bill</span>
+              </button>
+              <a href="#" id="btnDownloadInvoice" class="track-action-link">
+                <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
+                <span>Full Tax Invoice</span>
+              </a>
               <a href="#" id="btnWhatsAppInquiry" target="_blank" rel="noopener noreferrer" class="track-action-link is-whatsapp">
                 <i class="bi bi-whatsapp" aria-hidden="true"></i>
                 <span>WhatsApp Support</span>
-              </a>
-              <a href="#" id="btnDownloadInvoice" class="track-action-link">
-                <i class="bi bi-receipt" aria-hidden="true"></i>
-                <span>View Invoice</span>
               </a>
             </div>
           </div>
@@ -1334,6 +1313,17 @@
                 <div class="spec-item-label">Delivery Address</div>
                 <div class="spec-item-val" id="displayDeliveryAddress">Sivakasi, Tamil Nadu</div>
               </div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 mt-3 pt-3" style="border-top: 1px solid var(--trk-border);">
+              <button type="button" class="track-action-link is-primary" onclick="window.viewOrderBill()">
+                <i class="bi bi-receipt-cutoff" aria-hidden="true"></i>
+                <span>View Order Bill</span>
+              </button>
+              <a href="#" id="btnDriveBillCopy" target="_blank" rel="noopener noreferrer" class="track-action-link" style="display: none;">
+                <i class="bi bi-cloud-arrow-down" aria-hidden="true"></i>
+                <span>Drive Bill PDF</span>
+              </a>
             </div>
           </div>
 
@@ -1512,6 +1502,7 @@
   <script type="module" src="/js/navbar.js"></script>
   <script type="module" src="/js/cms-bridge.js"></script>
   <script type="module" src="/js/cart.js"></script>
+  <script type="module" src="/js/printable-invoice-modal.js"></script>
 
   <!-- Order Tracker Controller -->
   <script>
@@ -1676,15 +1667,21 @@
             order_id: ord.order_id || ord.id,
             status: String(ord.status || 'ORDER RECEIVED').toUpperCase(),
             customer_name: ord.customer_name || ord.customer?.name || 'Valued Client',
+            phone: String(ord.phone || ord.customer?.phone || ''),
             city: ord.city || ord.address || 'Sivakasi',
             address: ord.address || ord.customer?.address || 'Sivakasi, Tamil Nadu',
             email: ord.email || ord.customer?.email || '',
+            customer_gstin: ord.customer_gstin || ord.gstin || ord.customer?.gstin || '',
             product: productName,
             quantity: quantityLabel,
             order_date: orderDateIso,
             expected_delivery: expectedIso,
             items_summary: summaryStr || productName,
+            items: Array.isArray(ord.items) ? ord.items : [],
+            subtotal: Number(ord.subtotal ?? 0),
+            discount: Number(ord.discount ?? 0),
             grand_total: Number(ord.grand_total ?? ord.grandTotal ?? ord.subtotal ?? 0),
+            hsn_code: ord.hsn_code || '4819',
             payment_status: ord.paymentStatus || (Number(ord.grand_total || 0) > 0 ? 'Paid' : 'Pending'),
             payment_mode: ord.payment_mode || 'UPI / Online',
             courier_partner: ord.courier_partner || '',
@@ -1702,18 +1699,7 @@
             const oLast10 = oDigits.length >= 10 ? oDigits.slice(-10) : oDigits;
             return oDigits === inputDigits || (oLast10.length >= 6 && inputLast10 === oLast10);
           })
-          .map(o => {
-            const f = extractFields(o);
-            return {
-              order_id: f.order_id,
-              status: f.status,
-              product: f.product,
-              quantity: f.quantity,
-              order_date: f.order_date,
-              expected_delivery: f.expected_delivery,
-              grand_total: f.grand_total
-            };
-          })
+          .map(o => extractFields(o))
           .sort((a, b) => new Date(b.order_date || 0).getTime() - new Date(a.order_date || 0).getTime());
 
         let stageLogs = [];
@@ -1736,18 +1722,6 @@
           order_history: orderHistory
         };
       }
-
-      window.quickTrack = function(id, phone) {
-        const idInput = document.getElementById('orderIdInput');
-        const phoneInput = document.getElementById('phoneInput');
-        if (idInput) idInput.value = id || '';
-        if (phoneInput) phoneInput.value = phone || '';
-        if (id && phone) {
-          window.searchOrderTrack();
-        } else if (phoneInput) {
-          phoneInput.focus();
-        }
-      };
 
       window.searchOrderTrack = async function() {
         const idInput = document.getElementById('orderIdInput');
@@ -1830,9 +1804,109 @@
       const SUB_STORAGE_KEY = 'smcg_mock_email_subscriptions';
       const FEEDBACK_STORAGE_KEY = 'smcg_order_feedback';
       let currentTrackedOrderId = '';
+      let currentTrackedOrder = null;
+      let currentHistoryMap = {};
       let currentVerifiedPhone = '';
       let currentFeedbackCategory = 'Print Quality';
       let currentFeedbackEntries = [];
+
+      function parseQuantityAndUnit(rawQty, itemsArr) {
+        if (typeof rawQty === 'number' && !isNaN(rawQty) && rawQty > 0) {
+          return { quantity: rawQty, unit: 'PCS' };
+        }
+        const str = String(rawQty || '').trim();
+        const numMatch = str.match(/(\d[\d,]*)/);
+        const unitMatch = str.match(/[a-zA-Z]+/);
+        if (numMatch) {
+          const parsed = parseInt(numMatch[1].replace(/,/g, ''), 10);
+          if (!isNaN(parsed) && parsed > 0) {
+            return { quantity: parsed, unit: (unitMatch ? unitMatch[0].toUpperCase() : 'PCS') };
+          }
+        }
+        const firstQty = Array.isArray(itemsArr) && itemsArr[0] ? Number(itemsArr[0].qty || itemsArr[0].quantity) : 0;
+        if (firstQty > 0) return { quantity: firstQty, unit: 'PCS' };
+        return { quantity: 1, unit: 'BATCH' };
+      }
+
+      function buildBillOrderPayload(order) {
+        const grandTotal = Number(order.grand_total ?? order.grandTotal ?? order.subtotal ?? 0);
+        const rawSub = Number(order.subtotal ?? 0);
+        const taxableSubtotal = (rawSub > 0 && rawSub < grandTotal)
+          ? rawSub
+          : Math.round((grandTotal / 1.18) * 100) / 100;
+        const { quantity, unit } = parseQuantityAndUnit(order.quantity, order.items);
+        return {
+          order_id: order.order_id || order.id || currentTrackedOrderId || 'SMCG-BILL',
+          date: order.order_date || order.date || new Date().toISOString(),
+          customer_name: order.customer_name || 'Valued Client',
+          phone: order.phone || currentVerifiedPhone || '',
+          address: order.address
+            ? (order.city && !order.address.toLowerCase().includes(order.city.toLowerCase()) ? `${order.address}, ${order.city}` : order.address)
+            : (order.city || 'Sivakasi, Tamil Nadu'),
+          customer_gstin: order.customer_gstin || order.gstin || '',
+          items_summary: order.items_summary || order.product || 'Custom Print & Packaging Order',
+          items: Array.isArray(order.items) ? order.items : [],
+          quantity,
+          unit,
+          hsn_code: order.hsn_code || '4819',
+          subtotal: taxableSubtotal,
+          grand_total: grandTotal,
+          status: order.status || 'CONFIRMED',
+          paymentStatus: order.payment_status || 'Verified',
+          bill_drive_link: order.bill_drive_link || '',
+          notes: order.notes || ''
+        };
+      }
+
+      function buildStandaloneInvoiceHref(order) {
+        const orderId = order.order_id || order.id || '';
+        const grandTotal = Number(order.grand_total ?? order.grandTotal ?? order.subtotal ?? 0);
+        const { quantity } = parseQuantityAndUnit(order.quantity, order.items);
+        const billItems = (Array.isArray(order.items) && order.items.length > 0)
+          ? order.items
+          : [{
+              name: order.product || order.items_summary || 'Custom Print & Packaging Order',
+              spec: order.items_summary || `${quantity} pcs`,
+              qty: 1,
+              rate: grandTotal,
+              total: grandTotal,
+              hsn: order.hsn_code || '4819'
+            }];
+        const payload = {
+          id: orderId,
+          order_id: orderId,
+          date: order.order_date || order.date || new Date().toISOString(),
+          customer: {
+            name: order.customer_name || 'Valued Client',
+            phone: order.phone || currentVerifiedPhone || '',
+            address: order.address || order.city || 'Sivakasi, Tamil Nadu',
+            state: 'Tamil Nadu',
+            stateCode: '33',
+            gstin: order.customer_gstin || order.gstin || ''
+          },
+          items: billItems,
+          coupon: order.discount ? { discount: Number(order.discount) } : undefined
+        };
+        try {
+          const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+          return `/pages/invoice.html?id=${encodeURIComponent(orderId)}&data=${encodeURIComponent(encoded)}`;
+        } catch (_) {
+          return `/pages/invoice.html?id=${encodeURIComponent(orderId)}`;
+        }
+      }
+
+      window.viewOrderBill = function(targetOrderId) {
+        const key = targetOrderId ? String(targetOrderId).trim().toUpperCase() : '';
+        const orderObj = (key && currentHistoryMap[key]) ? currentHistoryMap[key] : currentTrackedOrder;
+        if (!orderObj) return;
+
+        const billOrder = buildBillOrderPayload(orderObj);
+        if (typeof window.openPrintableInvoiceModal === 'function') {
+          window.openPrintableInvoiceModal(billOrder, window.DEFAULT_BILL_SETTINGS || {});
+        } else {
+          window.location.href = buildStandaloneInvoiceHref(orderObj);
+        }
+      };
 
       function readEmailSubs() {
         try {
@@ -1964,6 +2038,12 @@
           return;
         }
 
+        currentHistoryMap = {};
+        historyList.forEach(item => {
+          const k = String(item.order_id || '').trim().toUpperCase();
+          if (k) currentHistoryMap[k] = item;
+        });
+
         countEl.textContent = `${historyList.length} ${historyList.length === 1 ? 'order' : 'orders'}`;
 
         tbody.innerHTML = historyList.map(item => {
@@ -1979,9 +2059,15 @@
               <td class="font-monospace fw-bold">₹${totalNum.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
               <td>${escapeHtml(stageName)}</td>
               <td class="text-end">
-                <button type="button" class="history-view-btn" onclick="event.stopPropagation(); window.selectHistoryOrder('${escapeHtml(item.order_id)}')">
-                  ${isCurrent ? 'Viewing' : 'View Timeline'}
-                </button>
+                <div class="history-action-group">
+                  <button type="button" class="history-view-btn is-bill" onclick="event.stopPropagation(); window.viewOrderBill('${escapeHtml(item.order_id)}')" title="View Order Bill">
+                    <i class="bi bi-receipt-cutoff" aria-hidden="true"></i>
+                    <span>Bill</span>
+                  </button>
+                  <button type="button" class="history-view-btn" onclick="event.stopPropagation(); window.selectHistoryOrder('${escapeHtml(item.order_id)}')">
+                    ${isCurrent ? 'Viewing' : 'View Timeline'}
+                  </button>
+                </div>
               </td>
             </tr>
           `;
@@ -1992,7 +2078,7 @@
           const stageName = getStageDisplayLabel(item.status);
           const totalNum = Number(item.grand_total || 0);
           return `
-            <button type="button" class="history-mobile-card ${isCurrent ? 'is-current' : ''}" onclick="window.selectHistoryOrder('${escapeHtml(item.order_id)}')">
+            <div class="history-mobile-card ${isCurrent ? 'is-current' : ''}" onclick="window.selectHistoryOrder('${escapeHtml(item.order_id)}')">
               <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
                 <span class="font-monospace fw-bold">${escapeHtml(item.order_id)}</span>
                 <span class="small fw-bold" style="color: ${isCurrent ? 'var(--trk-accent)' : 'var(--trk-muted)'};">${escapeHtml(stageName)}</span>
@@ -2001,7 +2087,16 @@
               <div class="small" style="color: var(--trk-muted);">
                 ${escapeHtml(item.quantity)} · ${escapeHtml(formatDisplayDate(item.order_date))} · ₹${totalNum.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </div>
-            </button>
+              <div class="history-mobile-card-actions">
+                <button type="button" class="history-view-btn is-bill" onclick="event.stopPropagation(); window.viewOrderBill('${escapeHtml(item.order_id)}')">
+                  <i class="bi bi-receipt-cutoff" aria-hidden="true"></i>
+                  <span>View Order Bill</span>
+                </button>
+                <button type="button" class="history-view-btn" onclick="event.stopPropagation(); window.selectHistoryOrder('${escapeHtml(item.order_id)}')">
+                  ${isCurrent ? 'Viewing' : 'View Timeline'}
+                </button>
+              </div>
+            </div>
           `;
         }).join('');
 
@@ -2018,6 +2113,7 @@
 
       function renderMatchedOrder(order, historyList, verifiedPhone) {
         currentTrackedOrderId = order.order_id || 'N/A';
+        currentTrackedOrder = order;
         if (verifiedPhone) currentVerifiedPhone = verifiedPhone;
         const resultsSection = document.getElementById('trackResultsSection');
         const orderId = order.order_id || 'N/A';
@@ -2089,7 +2185,17 @@
         }
         const invBtn = document.getElementById('btnDownloadInvoice');
         if (invBtn) {
-          invBtn.href = `/pages/invoice.html?orderId=${encodeURIComponent(orderId)}`;
+          invBtn.href = buildStandaloneInvoiceHref(order);
+        }
+        const driveBillBtn = document.getElementById('btnDriveBillCopy');
+        if (driveBillBtn) {
+          const driveLink = String(order.bill_drive_link || '').trim();
+          if (driveLink && !driveLink.includes('Drive Error')) {
+            driveBillBtn.href = driveLink;
+            driveBillBtn.style.display = 'inline-flex';
+          } else {
+            driveBillBtn.style.display = 'none';
+          }
         }
 
         // Render 7-Stage Timeline with smooth CSS highlight transition & active step pulse
